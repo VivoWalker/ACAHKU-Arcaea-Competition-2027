@@ -1,0 +1,13 @@
+{
+  "name": "acahku-arcaea-competition-2027",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.2.0 <25"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}
