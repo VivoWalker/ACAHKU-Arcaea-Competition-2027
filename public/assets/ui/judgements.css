@@ -1,0 +1,72 @@
+/* Arcaea Broadcast Kit — Judgement & Difficulty Semantic Tokens
+ * Mirrors ACAHKU public/assets/ui/judgements.css conventions with Arcaea PURE / FAR / LOST & PST/PRS/FTR/BYD/ETR palettes
+ */
+
+:root {
+  /* Arcaea Judgement Palette */
+  --judgement-pure-shiny: #7EE3FF;
+  --judgement-pure: #C86DD7;
+  --judgement-far: #F5A623;
+  --judgement-lost: #E84A5F;
+
+  /* ACAHKU legacy aliases mapped cleanly to Arcaea equivalents */
+  --judgement-perfect: var(--judgement-pure-shiny);
+  --judgement-good: var(--judgement-far);
+  --judgement-bad: var(--judgement-lost);
+  --judgement-miss: #8E849C;
+
+  /* Arcaea Difficulty Palette */
+  --diff-pst: var(--arc-diff-pst, #498BB5);
+  --diff-prs: var(--arc-diff-prs, #7BA853);
+  --diff-ftr: var(--arc-diff-ftr, #8A4A7C);
+  --diff-byd: var(--arc-diff-byd, #9F3142);
+  --diff-etr: var(--arc-diff-etr, #5A497C);
+}
+
+.judgement-pure,
+.judgement-perfect,
+[data-judgement="pure"],
+[data-judgement="perfect"] {
+  --judgement-color: var(--judgement-pure-shiny);
+}
+
+.judgement-far,
+.judgement-good,
+[data-judgement="far"],
+[data-judgement="good"] {
+  --judgement-color: var(--judgement-far);
+}
+
+.judgement-lost,
+.judgement-bad,
+.judgement-miss,
+[data-judgement="lost"],
+[data-judgement="miss"] {
+  --judgement-color: var(--judgement-lost);
+}
+
+/* Difficulty badge classes */
+.diff-pst,
+.diff-badge-pst { --diff-col: var(--diff-pst); }
+.diff-prs,
+.diff-badge-prs { --diff-col: var(--diff-prs); }
+.diff-ftr,
+.diff-badge-ftr { --diff-col: var(--diff-ftr); }
+.diff-byd,
+.diff-badge-byd { --diff-col: var(--diff-byd); }
+.diff-etr,
+.diff-badge-etr { --diff-col: var(--diff-etr); }
+
+.diff-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 14px;
+  background: var(--diff-col, var(--diff-ftr));
+  color: #ffffff;
+  font-family: var(--arc-font-display);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}

@@ -1,0 +1,1553 @@
+/* Arcaea Broadcast Kit — Unified Component, HUD, Results, SideDialog & Transition CSS
+ * Drop-in companion for ACAHKU Broadcast System; strictly zero external URLs, OBS alpha-safe.
+ */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  color: var(--arc-theme-ink, #EEE7EF);
+  font-family: var(--arc-font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Logical 1920x1080 Broadcast Stage */
+#stage-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: transparent;
+}
+
+#canvas.arc-app,
+#canvas.phi-app {
+  position: relative;
+  width: var(--arc-canvas-width, 1920px);
+  height: var(--arc-canvas-height, 1080px);
+  flex: 0 0 auto;
+  overflow: hidden;
+  transform-origin: center center;
+  isolation: isolate;
+  background: transparent;
+  pointer-events: auto;
+}
+
+.arc-scene-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('../arcaea/bg/bg_select_dark.jpg') center / cover no-repeat;
+}
+
+.arc-scene-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('../arcaea/bg/main_glass.png') center / cover no-repeat;
+  opacity: 0.42;
+  mix-blend-mode: screen;
+}
+
+.arc-scene-bg.res-bg {
+  background-image: url('../arcaea/results/results_bg.png');
+}
+
+html[data-theme="light"] .arc-scene-bg {
+  background-image: url('../arcaea/bg/bg_select_light.jpg');
+}
+
+html[data-theme="beyond"] .arc-scene-bg {
+  filter: hue-rotate(-32deg) saturate(1.38) brightness(0.84);
+}
+
+body.bg-game #stage-root {
+  background-color: #16111e !important;
+}
+
+body.bg-dark #stage-root {
+  background: radial-gradient(ellipse at 50% 25%, rgba(117, 71, 161, 0.28), rgba(14, 10, 20, 0.96) 72%) !important;
+}
+
+body.bg-checker #stage-root {
+  background-color: #201c28 !important;
+  background-image:
+    linear-gradient(45deg, #2b2638 25%, transparent 25%),
+    linear-gradient(-45deg, #2b2638 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2b2638 75%),
+    linear-gradient(-45deg, transparent 75%, #2b2638 75%);
+  background-size: 40px 40px;
+  background-position: 0 0, 0 20px, 20px -20px, -20px 0;
+}
+
+body.obs-mode #stage-root,
+body.obs-mode #canvas.arc-app,
+body.obs-mode #canvas.phi-app {
+  background: transparent !important;
+}
+
+body.obs-mode .arc-scene-bg,
+body.bg-checker .arc-scene-bg {
+  display: none !important;
+}
+
+/* Primitives */
+.arc-glass-panel {
+  background: var(--arc-theme-surface);
+  color: var(--arc-theme-ink);
+  border: 1px solid var(--arc-theme-border);
+  box-shadow: var(--arc-shadow-panel);
+  backdrop-filter: var(--arc-backdrop-blur);
+  position: relative;
+}
+
+.arc-slash-card {
+  clip-path: var(--arc-clip-slash-card);
+  background: var(--arc-theme-surface);
+  color: var(--arc-theme-ink);
+  box-shadow: var(--arc-shadow-panel);
+}
+
+.arc-chamfer-pill {
+  clip-path: var(--arc-clip-chamfer-panel);
+  background: linear-gradient(135deg, rgba(76, 69, 85, 0.94), rgba(53, 45, 61, 0.96));
+  color: var(--arc-ink-white);
+}
+
+.arc-diamond-frame {
+  transform: rotate(var(--arc-angle-diamond, 45deg));
+  border: 2px solid var(--arc-border-glass);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arc-diamond-frame > .arc-diamond-inner {
+  transform: rotate(calc(var(--arc-angle-diamond, 45deg) * -1));
+  width: 142%;
+  height: 142%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arc-score-num {
+  font-family: var(--arc-font-score);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: var(--arc-shadow-text);
+  letter-spacing: 0.02em;
+}
+
+.arc-isolation-glow {
+  isolation: isolate;
+}
+
+/* ============================================================================
+ * 1. Top Broadcast Bar (TopBar.csb) — CRITICAL: .tb-hex is fixed 128x64
+ * ============================================================================ */
+.arc-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 38px 0 34px;
+  background:
+    url('../arcaea/topbar/top_bar_bg.png') center top / 100% 69px no-repeat,
+    linear-gradient(180deg, rgba(242, 239, 247, 0.96), rgba(218, 214, 224, 0.92));
+  color: var(--arc-ink-primary-dark, #351827);
+  box-shadow: 0 3px 16px rgba(14, 10, 24, 0.30);
+  z-index: 30;
+}
+
+.arc-topbar .tb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--arc-font-ui);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #351827;
+  white-space: nowrap;
+}
+
+.arc-topbar .tb-diamond {
+  width: 14px;
+  height: 14px;
+  background: var(--arc-theme-accent);
+  transform: rotate(45deg);
+  flex: 0 0 auto;
+}
+
+.arc-topbar .tb-status {
+  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+  padding: 7px 38px;
+  background: linear-gradient(90deg, rgba(58, 42, 76, 0.92), rgba(74, 51, 92, 0.94), rgba(58, 42, 76, 0.92));
+  border-bottom: 2px solid rgba(255, 255, 255, 0.45);
+  font-family: var(--arc-font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.arc-topbar .tb-pills {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  height: 100%;
+}
+
+.arc-topbar .tb-pill-group {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+}
+
+.arc-topbar .tb-pill-lbl {
+  align-self: center;
+  font-family: var(--arc-font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  color: #352d3d;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.arc-topbar .tb-hex {
+  width: 128px;
+  min-width: 128px;
+  height: 64px;
+  padding: 0 16px;
+  margin-top: 0;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-family: var(--arc-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  background: url('../arcaea/topbar/top_button.png') center top / 100% 100% no-repeat;
+}
+
+.arc-topbar .tb-hex.cyan { background-image: url('../arcaea/topbar/top_button.png'); }
+.arc-topbar .tb-hex.magenta { background-image: url('../arcaea/topbar/top_button_max.png'); }
+.arc-topbar .tb-hex.plum { background-image: url('../arcaea/topbar/top_button_special.png'); }
+
+/* Potential Diamond Badge (119x119 -> span translateY(-20%) sits cleanly above bottom stars) */
+.arc-ptt-badge {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url('../arcaea/player/rating_6.png') center / contain no-repeat;
+}
+.arc-ptt-badge.rating-0 { background-image: url('../arcaea/player/rating_0.png'); }
+.arc-ptt-badge.rating-1 { background-image: url('../arcaea/player/rating_1.png'); }
+.arc-ptt-badge.rating-2 { background-image: url('../arcaea/player/rating_2.png'); }
+.arc-ptt-badge.rating-3 { background-image: url('../arcaea/player/rating_3.png'); }
+.arc-ptt-badge.rating-4 { background-image: url('../arcaea/player/rating_4.png'); }
+.arc-ptt-badge.rating-5 { background-image: url('../arcaea/player/rating_5.png'); }
+.arc-ptt-badge.rating-6 { background-image: url('../arcaea/player/rating_6.png'); }
+
+.arc-ptt-badge span {
+  font-family: var(--arc-font-display);
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transform: translateY(-20%);
+  text-shadow:
+    -1px -1px 0 #1c0c24,
+     1px -1px 0 #1c0c24,
+    -1px  1px 0 #1c0c24,
+     1px  1px 0 #1c0c24,
+     0    2px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* ============================================================================
+ * 2. Live Match Scoreboard & OBS Capture Slots
+ * ============================================================================ */
+.aperture-svg {
+  position: absolute;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.sb-header {
+  position: absolute;
+  top: 82px;
+  left: 64px;
+  right: 64px;
+  height: 112px;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: 1fr 226px 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+.player-bar {
+  position: relative;
+  height: 111px;
+  overflow: visible;
+  filter: drop-shadow(0 10px 22px rgba(10, 6, 18, 0.50));
+  transition: filter 240ms var(--arc-ease-cubic-out, ease-out);
+}
+
+.player-bar .bar-sprite {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('../arcaea/player/roomplayer-basic.png') left center / 100% 100% no-repeat;
+}
+
+.player-bar.p2 .bar-sprite {
+  transform: scaleX(-1);
+}
+
+.player-bar.leading {
+  filter: drop-shadow(0 0 18px rgba(212, 177, 88, 0.62));
+}
+
+.p-top-row {
+  position: absolute;
+  left: 50px;
+  right: 24px;
+  top: 0;
+  height: 80px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.player-bar.p2 .p-top-row {
+  left: 24px;
+  right: 50px;
+  flex-direction: row-reverse;
+}
+
+.p-identity {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-width: 0;
+}
+
+.player-bar.p2 .p-identity {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.partner-emblem {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.partner-emblem .frame-bg {
+  position: absolute;
+  inset: 0;
+  background: url('../arcaea/player/char_diamond.png') center / contain no-repeat;
+}
+
+.partner-emblem img.char-pic {
+  position: relative;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.partner-emblem .arc-ptt-badge {
+  position: absolute;
+  right: -14px;
+  bottom: -6px;
+  z-index: 4;
+  width: 46px;
+  height: 46px;
+  font-size: 12px;
+}
+
+.player-bar.p2 .partner-emblem .arc-ptt-badge {
+  right: auto;
+  left: -14px;
+}
+
+.p-name {
+  font-family: var(--arc-font-score);
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p-live-score {
+  font-size: 52px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.p-bot-strip {
+  position: absolute;
+  left: 108px;
+  right: 32px;
+  bottom: 4px;
+  height: 24px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-bar.p2 .p-bot-strip {
+  left: 32px;
+  right: 108px;
+  flex-direction: row-reverse;
+}
+
+.p-lead-tag {
+  display: none;
+  width: 67px;
+  height: 20px;
+  background: url('../arcaea/player/tag-host-player1.png') center / contain no-repeat;
+}
+
+.player-bar.leading .p-lead-tag {
+  display: inline-block;
+}
+
+.p-sets {
+  font-family: var(--arc-font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+  text-shadow: -1px -1px 0 #261b35, 1px -1px 0 #261b35, -1px 1px 0 #261b35, 1px 1px 0 #261b35, 0 2px 5px rgba(0, 0, 0, 0.85);
+}
+
+.vs-center-box {
+  position: relative;
+  height: 98px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(24, 17, 36, 0.94);
+  border: 1px solid rgba(232, 226, 244, 0.42);
+  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+}
+
+.vs-ind-l,
+.vs-ind-r {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 54px;
+  pointer-events: none;
+  background: center / contain no-repeat;
+}
+
+.vs-ind-l { left: 10px; background-image: url('../arcaea/results/indicator-s-light.png'); }
+.vs-ind-r { right: 10px; background-image: url('../arcaea/results/indicator-s-conf.png'); }
+
+.vs-sets-big {
+  font-family: var(--arc-font-score);
+  font-size: 38px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.vs-diff-chip {
+  margin-top: 4px;
+  padding: 2px 12px;
+  font-family: var(--arc-font-score);
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--arc-diff-lead-outline, #bd2d2d);
+  color: #ffd4d4;
+  background: rgba(189, 45, 45, 0.36);
+}
+
+.aperture-frame {
+  position: absolute;
+  z-index: 15;
+  pointer-events: none;
+  border: 2px solid rgba(232, 226, 244, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 0 26px rgba(14, 10, 24, 0.45);
+}
+.frame-main-p1 { left: 64px; top: 210px; width: 872px; height: 491px; border-top: 4px solid var(--arc-theme-light-accent); }
+.frame-main-p2 { left: 984px; top: 210px; width: 872px; height: 491px; border-top: 4px solid var(--arc-theme-conflict-accent); }
+.frame-cam-p1 { left: 64px; top: 738px; width: 256px; height: 144px; border-top: 3px solid var(--arc-theme-light-accent); }
+.frame-cam-p2 { left: 1600px; top: 738px; width: 256px; height: 144px; border-top: 3px solid var(--arc-theme-conflict-accent); }
+
+.lower-song-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 162px;
+  transform: translateX(-50%);
+  width: 690px;
+  height: 138px;
+  z-index: 25;
+  background: url('../arcaea/player/namecard-profile.png') center / 100% 100% no-repeat;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 76px;
+  filter: drop-shadow(0 12px 28px rgba(10, 6, 18, 0.62));
+}
+
+.lower-song-pill .jacket-mini {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  flex: 0 0 auto;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+}
+
+.lower-song-pill .jacket-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.lower-song-pill .corner-mini {
+  position: absolute;
+  left: -12px;
+  top: -8px;
+  width: 64px;
+  height: 40px;
+  background: url('../arcaea/song-select/song_cell_corner_3.png') center / 100% 100% no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px 3px 4px;
+  font-family: var(--arc-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.lower-song-pill .meta-title {
+  font-family: var(--arc-font-score);
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  line-height: 1.05;
+}
+
+.lower-song-pill .meta-diff {
+  font-family: var(--arc-font-display);
+  font-size: 17px;
+  color: #ffb3bf;
+  font-weight: 600;
+  margin-top: 4px;
+  letter-spacing: 0.05em;
+}
+
+/* ============================================================================
+ * 3. Results Comparison Screen (Results.csb)
+ * ============================================================================ */
+.res-stage {
+  position: relative;
+  z-index: 5;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+.res-song-banner {
+  position: absolute;
+  top: 70px;
+  left: 0;
+  right: 0;
+  height: 132px;
+  z-index: 8;
+  background: url('../arcaea/results/res_banner.png') center top / 1920px 944px no-repeat;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.res-banner-left {
+  position: absolute;
+  left: 42px;
+  top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.res-jacket-wrap {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  flex: 0 0 auto;
+  padding: 5px;
+  background: url('../arcaea/song-select/song_jacket_back_dark.png') center / 100% 100% no-repeat;
+}
+
+.res-jacket-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+.res-maxrecall-plate {
+  position: relative;
+  width: 312px;
+  height: 88px;
+  flex: 0 0 auto;
+  z-index: 1;
+  background: url('../arcaea/difficulty/max-recall-ftr.png') left top / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+}
+.res-maxrecall-plate.diff-pst { background-image: url('../arcaea/difficulty/max-recall-pst.png'); }
+.res-maxrecall-plate.diff-prs { background-image: url('../arcaea/difficulty/max-recall-prs.png'); }
+.res-maxrecall-plate.diff-ftr { background-image: url('../arcaea/difficulty/max-recall-ftr.png'); }
+.res-maxrecall-plate.diff-byd { background-image: url('../arcaea/difficulty/max-recall-byd.png'); }
+.res-maxrecall-plate.diff-etr { background-image: url('../arcaea/difficulty/max-recall-etr.png'); }
+
+.res-maxrecall-plate::before {
+  content: '';
+  position: absolute;
+  left: 56px;
+  top: 8px;
+  bottom: 8px;
+  width: 256px;
+  z-index: -1;
+  clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+  background: linear-gradient(90deg, rgba(246, 243, 252, 0.94) 0%, rgba(242, 238, 250, 0.88) 76%, rgba(242, 238, 250, 0.25) 100%);
+}
+
+.mr-lvl {
+  position: absolute;
+  left: 60px;
+  top: 44px;
+  transform: translate(-50%, -50%);
+  font-family: var(--arc-font-display);
+  font-size: 32px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+}
+
+.mr-diff {
+  position: absolute;
+  left: 118px;
+  top: 15px;
+  font-family: var(--arc-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: #6F5270;
+  letter-spacing: 0.04em;
+}
+
+.mr-val {
+  position: absolute;
+  left: 118px;
+  top: 47px;
+  font-family: var(--arc-font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: #4C4360;
+  letter-spacing: 0.03em;
+}
+
+.res-song-center { text-align: center; }
+.res-song-title {
+  font-family: var(--arc-font-ui);
+  font-size: 50px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.05;
+  text-shadow: var(--arc-shadow-text);
+}
+.res-song-sub {
+  font-family: var(--arc-font-ui);
+  font-size: 22px;
+  color: #e2d5f0;
+  margin-top: 2px;
+}
+
+.res-grid {
+  position: absolute;
+  top: 218px;
+  left: 56px;
+  right: 56px;
+  bottom: 28px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  align-items: stretch;
+}
+
+.res-card {
+  position: relative;
+  padding: 0 28px 22px;
+  background: linear-gradient(180deg, rgba(248, 246, 253, 0.94), rgba(232, 227, 242, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 16px 40px rgba(10, 6, 18, 0.55);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.res-card.winner {
+  border: 2px solid var(--arc-rank-1st, #D4B158);
+  box-shadow: 0 0 0 1px rgba(255, 238, 178, 0.7), 0 18px 46px rgba(212, 177, 88, 0.36);
+}
+
+.res-head {
+  margin: 0 -28px;
+  padding: 12px 28px;
+  background: linear-gradient(90deg, rgba(46, 33, 62, 0.96), rgba(68, 50, 88, 0.90));
+  border-bottom: 2px solid rgba(255, 255, 255, 0.45);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.res-p-ident { display: flex; align-items: center; gap: 22px; }
+.res-p-char {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url('../arcaea/player/char_diamond.png') center / contain no-repeat;
+}
+.res-p-char img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.res-p-char .arc-ptt-badge {
+  position: absolute;
+  right: -16px;
+  bottom: -10px;
+  width: 44px;
+  height: 44px;
+  font-size: 11px;
+}
+
+.res-player {
+  font-family: var(--arc-font-score);
+  font-size: 34px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.res-win-pill {
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  padding: 7px 24px;
+  font-family: var(--arc-font-display);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.05em;
+  background: var(--arc-rank-1st, #D4B158);
+  color: #16111e;
+}
+
+.res-clear-sprite {
+  width: 100%;
+  height: 64px;
+  margin: 2px 0 -4px;
+  background: center / contain no-repeat;
+  filter: drop-shadow(0 0 14px rgba(47, 115, 123, 0.42));
+}
+.clear-pm-img { background-image: url('../arcaea/results/clear_pure.png'); }
+.clear-fr-img { background-image: url('../arcaea/results/clear_full.png'); }
+.clear-nc-img { background-image: url('../arcaea/results/clear_normal.png'); }
+.clear-fail-img { background-image: url('../arcaea/results/clear_fail.png'); }
+
+.score-section-box {
+  position: relative;
+  width: 622px;
+  height: 355px;
+  margin: 0 auto;
+  background: url('../arcaea/results/res_scoresection.png') left top / 100% 100% no-repeat;
+  filter: drop-shadow(0 8px 18px rgba(40, 26, 62, 0.25));
+}
+.res-card.winner .score-section-box {
+  background-image: url('../arcaea/results/res_scoresection_high.png');
+}
+
+.big-score {
+  position: absolute;
+  left: 45.4%;
+  top: 22.7%;
+  transform: translate(-50%, -50%);
+  font-family: var(--arc-font-score);
+  font-size: 60px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.hs-prev {
+  position: absolute;
+  left: 53.5%;
+  top: 46.2%;
+  transform: translate(-50%, -50%);
+  font-family: var(--arc-font-score);
+  font-size: 25px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.hs-delta {
+  position: absolute;
+  left: 79.8%;
+  top: 46.2%;
+  transform: translate(-50%, -50%);
+  font-family: var(--arc-font-score);
+  font-size: 19px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.grade-sprite {
+  position: absolute;
+  left: 44.2%;
+  top: 73.1%;
+  transform: translate(-55%, -50%);
+  width: 206px;
+  height: 100px;
+  background: url('../arcaea/results/grade_explus.png') center / contain no-repeat;
+  filter: drop-shadow(0 2px 6px rgba(40, 20, 64, 0.35));
+}
+.grade-sprite.grade-ex {
+  width: 100px;
+  height: 100px;
+  transform: translate(-50%, -50%);
+  background-image: url('../arcaea/results/grade_ex.png');
+}
+.grade-sprite.grade-explus { background-image: url('../arcaea/results/grade_explus.png'); }
+.grade-sprite.grade-aa { background-image: url('../arcaea/results/grade_aa.png'); }
+.grade-sprite.grade-a { background-image: url('../arcaea/results/grade_a.png'); }
+.grade-sprite.grade-b { background-image: url('../arcaea/results/grade_b.png'); }
+.grade-sprite.grade-c { background-image: url('../arcaea/results/grade_c.png'); }
+.grade-sprite.grade-d { background-image: url('../arcaea/results/grade_d.png'); }
+
+.judge-list {
+  width: 456px;
+  margin: 2px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.judge-row {
+  position: relative;
+  width: 456px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  background-position: left center;
+  background-size: 276px 46px;
+  background-repeat: no-repeat;
+}
+
+.j-pure { background-image: url('../arcaea/results/pure-count.png'); }
+.j-far { background-image: url('../arcaea/results/far-count.png'); }
+.j-lost { background-image: url('../arcaea/results/lost-count.png'); }
+
+.j-lbl {
+  width: 158px;
+  padding-left: 48px;
+  font-family: var(--arc-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.05em;
+  text-shadow: -1px -1px 0 #4d2666, 1px -1px 0 #4d2666, -1px 1px 0 #4d2666, 1px 1px 0 #4d2666, 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+.j-far .j-lbl { text-shadow: -1px -1px 0 #8a4a12, 1px -1px 0 #8a4a12, -1px 1px 0 #8a4a12, 1px 1px 0 #8a4a12; }
+.j-lost .j-lbl { text-shadow: -1px -1px 0 #8c243a, 1px -1px 0 #8c243a, -1px 1px 0 #8c243a, 1px 1px 0 #8c243a; }
+
+.j-val {
+  width: 96px;
+  margin-left: 16px;
+  text-align: center;
+  font-family: var(--arc-font-score);
+  font-variant-numeric: tabular-nums;
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: -1px -1px 0 #483c5c, 1px -1px 0 #483c5c, -1px 1px 0 #483c5c, 1px 1px 0 #483c5c, 0 2px 5px rgba(30, 20, 45, 0.45);
+}
+
+.j-sub {
+  padding-left: 14px;
+  font-family: var(--arc-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: #7d7390;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+ * 4. Player Intro SideDialog (SideDialog.csb)
+ * ============================================================================ */
+.drawer-wrap {
+  position: absolute;
+  top: 58px;
+  left: 0;
+  width: 840px;
+  height: 964px;
+  z-index: 5;
+}
+
+.drawer-bottom {
+  position: absolute;
+  left: 515px;
+  top: 0;
+  width: 219px;
+  height: 541px;
+  background: url('../arcaea/frames/sidedialog_bottom.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+}
+
+.drawer-top {
+  position: relative;
+  width: 756px;
+  height: 964px;
+  padding: 196px 190px 54px 48px;
+  background: url('../arcaea/frames/sidedialog_top.png') left top / 100% 100% no-repeat;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.52));
+}
+
+.p-tag {
+  font-family: var(--arc-font-display);
+  font-size: 18px;
+  color: #7ee3ff;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+
+.avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin-top: 16px;
+}
+
+.char-diamond-wrap {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url('../arcaea/player/char_diamond.png') center / contain no-repeat;
+}
+
+.char-diamond-wrap img.portrait {
+  width: 114px;
+  height: 114px;
+  object-fit: contain;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.ptt-seal {
+  position: absolute;
+  right: -12px;
+  bottom: -8px;
+  width: 62px;
+  height: 62px;
+  font-size: 15px;
+}
+
+.p-alias {
+  font-family: var(--arc-font-score);
+  font-size: 50px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 2px 0;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.p-uid {
+  font-family: var(--arc-font-display);
+  font-size: 19px;
+  color: #dcd0ea;
+  line-height: 1.4;
+}
+
+.stat-blocks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.stat-cell {
+  padding: 13px 18px;
+  background: rgba(16, 11, 24, 0.56);
+  border-left: 4px solid #7ee3ff;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+.stat-label {
+  font-family: var(--arc-font-display);
+  font-size: 13px;
+  color: #c4b7d2;
+  letter-spacing: 0.08em;
+}
+
+.stat-val {
+  font-family: var(--arc-font-score);
+  font-size: 27px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-top: 4px;
+}
+
+.timing-note {
+  font-family: var(--arc-font-ui);
+  font-size: 16px;
+  line-height: 1.45;
+  color: #d2c6df;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  padding-top: 14px;
+  max-width: 490px;
+}
+
+/* ============================================================================
+ * 5. Clear Strike & Score Rollup (GameEnd.csb)
+ * ============================================================================ */
+.clear-banner-stage {
+  position: relative;
+  width: 1920px;
+  height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stripe {
+  position: absolute;
+  width: 1673px;
+  height: 31px;
+  left: 50%;
+  margin-left: -836.5px;
+  background: center / 100% 100% no-repeat;
+}
+.stripe.top { top: 44px; background-image: url('../arcaea/results/end_stripe_top_p.png'); }
+.stripe.bot { bottom: 44px; background-image: url('../arcaea/results/end_stripe_bottom_p.png'); }
+
+.burst-glow {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: url('../arcaea/fx/burst_blue.png') center / contain no-repeat;
+}
+
+.burst-gold {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.72;
+  background: url('../arcaea/fx/burst.png') center / contain no-repeat;
+}
+
+.end-diamond {
+  position: absolute;
+  width: 310px;
+  height: 310px;
+  mix-blend-mode: screen;
+  opacity: 0.90;
+  background: url('../arcaea/results/end_mid_p.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 24px rgba(126, 227, 255, 0.72));
+}
+
+.clear-sprite {
+  position: relative;
+  z-index: 4;
+  width: 920px;
+  height: 114px;
+  background: url('../arcaea/results/clear_pure.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.65));
+}
+
+.anim-stage {
+  position: relative;
+  z-index: 5;
+  width: 1920px;
+  height: 1080px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+}
+
+.lower-deck {
+  display: flex;
+  align-items: center;
+  gap: 38px;
+}
+
+.rollup-section {
+  position: relative;
+  width: 691px;
+  height: 394px;
+  background: url('../arcaea/results/res_scoresection_high.png') left top / 100% 100% no-repeat;
+  filter: drop-shadow(0 16px 38px rgba(0, 0, 0, 0.55));
+  overflow: hidden;
+}
+
+.shimmer-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 48%, transparent 72%);
+  background-size: 220% 100%;
+  animation: arcMaskShimmer 6s linear infinite;
+}
+
+@keyframes arcMaskShimmer {
+  0% { background-position: 180% 0; }
+  100% { background-position: -120% 0; }
+}
+
+.rollup-num {
+  position: absolute;
+  left: 45.4%;
+  top: 22.7%;
+  transform: translate(-50%, -50%);
+  font-size: 66px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rollup-prev {
+  position: absolute;
+  left: 53.5%;
+  top: 46.2%;
+  transform: translate(-50%, -50%);
+  font-family: var(--arc-font-score);
+  font-size: 27px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.rollup-meta {
+  position: absolute;
+  left: 79.8%;
+  top: 46.2%;
+  transform: translate(-50%, -50%);
+  font-family: var(--arc-font-score);
+  font-size: 21px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.rollup-grade {
+  position: absolute;
+  left: 44.2%;
+  top: 73.1%;
+  transform: translate(-55%, -50%);
+  width: 226px;
+  height: 110px;
+  background: url('../arcaea/results/grade_explus.png') center / contain no-repeat;
+  filter: drop-shadow(0 2px 6px rgba(40, 20, 64, 0.35));
+}
+
+.spinner-card {
+  width: 268px;
+  height: 344px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(24, 18, 35, 0.88);
+  border: 1px solid rgba(232, 226, 244, 0.34);
+  backdrop-filter: blur(10px);
+  padding: 18px;
+}
+
+.spinner-diamond {
+  width: 66px;
+  height: 66px;
+  background: url('../arcaea/player/char_diamond.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 18px rgba(48, 181, 223, 0.58));
+}
+
+.rating-up-badge {
+  position: relative;
+  width: 164px;
+  height: 164px;
+  background: url('../arcaea/results/rating_up.png') center / contain no-repeat;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
+}
+.rating-up-badge.keep { background-image: url('../arcaea/results/rating_keep.png'); }
+.rating-up-badge.down { background-image: url('../arcaea/results/rating_down.png'); }
+
+.ptt-word {
+  width: 82px;
+  height: 18px;
+  margin-top: -8px;
+  background: url('../arcaea/results/potentialtext.png') center / contain no-repeat;
+}
+
+.ptt-delta-val {
+  font-family: var(--arc-font-display);
+  font-size: 24px;
+  font-weight: 600;
+  color: #9cf2ff;
+  line-height: 1;
+  text-shadow: -1px -1px 0 #1b1128, 1px -1px 0 #1b1128, -1px 1px 0 #1b1128, 1px 1px 0 #1b1128, 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+/* ============================================================================
+ * 6. Match Countdown & TransitionShutter FSM
+ * ============================================================================ */
+.cd-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.cd-core {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.cd-wreath {
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  opacity: 0.72;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: url('../arcaea/transitions/start_wreath.png') center / contain no-repeat;
+}
+
+.cd-burst {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  background: url('../arcaea/fx/burst_blue.png') center / contain no-repeat;
+}
+
+.gate-wing {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: 1080px;
+  will-change: transform;
+}
+
+.gate-left {
+  left: -40px;
+  width: 1400px;
+  z-index: 2;
+  transform: translate3d(-1440px, 0, 0);
+}
+.gate-left::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 96px;
+  background: #e8e5ed;
+}
+.gate-left::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 1361px;
+  height: 1080px;
+  background: url('../arcaea/transitions/shutter_l.png') right center / 100% 100% no-repeat;
+  filter: drop-shadow(8px 0 18px rgba(18, 12, 30, 0.45));
+}
+
+.gate-right {
+  right: -40px;
+  width: 1080px;
+  z-index: 1;
+  transform: translate3d(1120px, 0, 0);
+}
+.gate-right::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 476px;
+  height: 1080px;
+  background: url('../arcaea/transitions/shutter_r.png') left center / 100% 100% no-repeat;
+}
+.gate-right::after {
+  content: '';
+  position: absolute;
+  left: 472px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #332947 0%, #342948 45%, #3b3255 72%, #3f3256 100%);
+}
+
+.cd-sub {
+  margin-top: 16px;
+  font-family: var(--arc-font-display);
+  font-size: 24px;
+  letter-spacing: 0.22em;
+  color: #ffffff;
+  background: rgba(22, 16, 34, 0.90);
+  padding: 9px 36px;
+  border: 1px solid rgba(126, 227, 255, 0.5);
+}
+
+.cd-diamond {
+  position: relative;
+  width: 250px;
+  height: 250px;
+  background: url('../arcaea/player/char_diamond.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 30px rgba(48, 181, 223, 0.85));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cd-diamond-bg {
+  width: 152px;
+  height: 152px;
+  transform: rotate(45deg);
+  background: rgba(24, 17, 36, 0.90);
+  border: 2px solid #7ee3ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cd-num {
+  transform: rotate(-45deg);
+  margin-top: -6px;
+  font-family: var(--arc-font-score);
+  font-size: 108px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.cd-strip {
+  margin-top: 54px;
+  width: 520px;
+  height: 10px;
+  background: url('../arcaea/transitions/ingame-loadingstrip.png') center / 100% 100% no-repeat;
+}
+
+/* TransitionShutter (UI-0438_shutter_l + UI-0440_shutter_r; seam vertex x=1332) */
+.shutter-root {
+  position: absolute;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.shutter-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: 1080px;
+  will-change: transform;
+}
+
+.shutter-l {
+  left: -40px;
+  width: 1400px;
+  z-index: 2;
+  transform: translate3d(-1440px, 0, 0);
+}
+
+.shutter-l .left-ext {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 96px;
+  background: #e8e5ed;
+}
+
+.shutter-l .left-sprite {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 1361px;
+  height: 1080px;
+  background: url('../arcaea/transitions/shutter_l.png') right center / 100% 100% no-repeat;
+  filter: drop-shadow(8px 0 18px rgba(18, 12, 30, 0.45));
+}
+
+.shutter-r {
+  right: -40px;
+  width: 1080px;
+  z-index: 1;
+  transform: translate3d(1120px, 0, 0);
+}
+
+.shutter-r .right-ext {
+  position: absolute;
+  left: 472px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #332947 0%, #342948 45%, #3b3255 72%, #3f3256 100%);
+}
+
+.shutter-r .right-sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 476px;
+  height: 1080px;
+  background: url('../arcaea/transitions/shutter_r.png') left center / 100% 100% no-repeat;
+}
+
+.shutter-seam {
+  position: absolute;
+  left: 1332px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 190px;
+  height: 190px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.seam-wreath {
+  position: absolute;
+  inset: -45px;
+  background: url('../arcaea/fx/burst_blue.png') center / contain no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.78;
+}
+
+.seam-diamond {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  transform: rotate(45deg);
+  background: rgba(34, 24, 52, 0.94);
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 26px rgba(48, 181, 223, 0.9), inset 0 0 14px rgba(126, 227, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shutter-emblem {
+  transform: rotate(-45deg);
+  width: 58px;
+  height: 58px;
+  background: url('../arcaea/transitions/start_icon.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 12px rgba(126, 227, 255, 0.95));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

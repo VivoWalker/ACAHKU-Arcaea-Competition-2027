@@ -3,14 +3,129 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ACAHKU Arcaea Competition 2027</title>
+  <title>ACAHKU Arcaea Competition 2027 · Broadcast Hub</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main>
-    <p>ACAHKU · 2027</p>
-    <h1>Arcaea Competition</h1>
-    <a href="/overlay/">Open broadcast standby screen <span aria-hidden="true">→</span></a>
-  </main>
+  <div class="studio-wrap">
+    <header class="studio-topbar">
+      <div class="studio-brand">
+        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU Emblem">
+        <div>
+          <div class="studio-eyebrow">ACAHKU · Session 2026–2027</div>
+          <h1 class="studio-title">Arcaea Competition Broadcast System</h1>
+        </div>
+      </div>
+      <nav class="studio-nav">
+        <a class="nav-pill active" href="/">Hub</a>
+        <a class="nav-pill" href="/control/">Director Control</a>
+        <a class="nav-pill" href="/scorekeeper/">Scorekeeper</a>
+        <a class="nav-pill" href="/host/">MC / Host</a>
+        <a class="nav-pill" href="/overlay/">Standby</a>
+        <span class="status-dot" id="hubStatus">SSE CONNECTING...</span>
+      </nav>
+    </header>
+
+    <section class="hub-hero">
+      <div class="studio-card">
+        <h2>OBS Studio Browser Source Setup (1920 × 1080)</h2>
+        <p style="margin:0 0 12px;color:var(--studio-muted);font-size:14px;">
+          Add a single persistent OBS <strong>Browser Source</strong> at <code>1920 × 1080</code> pointing to the transparent Master Router below. All gameplay and webcam apertures cut clean <code>alpha = 0</code> windows automatically via SVG <code>#capture-mask</code>.
+        </p>
+        <code class="code-line" id="obsLiveUrl">http://127.0.0.1:3000/overlay/live.html?obs=1</code>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+          <a class="btn primary" href="/overlay/live.html?obs=1&bg=checker" target="_blank">Preview Transparent Overlay</a>
+          <a class="btn" href="/overlay/live.html" target="_blank">Preview Full-Canvas Overlay</a>
+          <a class="btn" href="/overlay/">Open broadcast standby screen →</a>
+        </div>
+      </div>
+
+      <div class="studio-card">
+        <h2>Live Event Summary</h2>
+        <div id="eventSummary" style="font-size:14px;color:var(--studio-muted);display:flex;flex-direction:column;gap:8px;">
+          <div>Loading state...</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hub-grid">
+      <article class="role-card">
+        <div>
+          <h3>Director Control Desk</h3>
+          <p>Switch all 19 live broadcast scenes, select Light/Conflict/Beyond themes, run the 3-2-1 countdown &amp; song roulette, draw 8-song pools, manage Ban/Pick, and advance the 14-match Double Elimination bracket.</p>
+        </div>
+        <a class="role-cta" href="/control/">Open Director Control →</a>
+      </article>
+
+      <article class="role-card">
+        <div>
+          <h3>UG103 Arbiter Scorekeeper</h3>
+          <p>Touch-ready scoring terminal for Qualifier 4-player LinkPlay groups and 1v1 Double Elimination matches using the official <code>PURE / Shiny PURE / FAR / LOST</code> formula.</p>
+        </div>
+        <a class="role-cta" href="/scorekeeper/">Open Scorekeeper →</a>
+      </article>
+
+      <article class="role-card">
+        <div>
+          <h3>MC &amp; Host Desk</h3>
+          <p>Live match cue sheet, Qualifier Top-4 cutlines, chart constants &amp; BPM, prize list, and private preview of the pre-designated Host Secret 3rd Song before stream reveal.</p>
+        </div>
+        <a class="role-cta" href="/host/">Open Host Desk →</a>
+      </article>
+    </section>
+
+    <section class="studio-card">
+      <h2>Direct Scene Preview Links</h2>
+      <div class="scene-chips" id="sceneLinks"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const origin = window.location.origin;
+      document.getElementById('obsLiveUrl').textContent = `${origin}/overlay/live.html?obs=1`;
+
+      const scenes = [
+        'start', 'intermission', 'arcaea-trailer', 'qualifier-waiting', 'qualifier-match',
+        'qualifier-processing', 'qualifier-tiebreak-announcement', 'double-elimination-waiting',
+        'song-selection', 'double-elimination-match', 'double-elimination-processing',
+        'song-result', 'result', 'double-elimination-tiebreak-announcement', 'bracket',
+        'grand-final-announcement', 'grand-final-totals', 'grand-final-video', 'final-standings'
+      ];
+      document.getElementById('sceneLinks').innerHTML = scenes.map((s) =>
+        `<a class="scene-chip" href="/overlay/live.html?scene=${encodeURIComponent(s)}" target="_blank">${s}</a>`
+      ).join('');
+
+      const statusEl = document.getElementById('hubStatus');
+      const summaryEl = document.getElementById('eventSummary');
+
+      function renderSummary(st) {
+        if (!st) return;
+        const ev = st.event || {};
+        const qCount = st.qualifier?.players?.length || 0;
+        const plan = st.derived?.plan === 'plan-b' ? 'Plan B (>20 players)' : 'Plan A (≤20 players)';
+        const mid = st.tournament?.currentMatchId || '—';
+        summaryEl.innerHTML = `
+          <div><strong>Event:</strong> ${ev.title || 'ACAHKU Arcaea Competition 2027'}</div>
+          <div><strong>Schedule:</strong> ${ev.date || '2027-01-16'} · ${ev.time || '13:00 - 19:30'}</div>
+          <div><strong>Venue:</strong> ${ev.venue || 'UG103 / UG104'}</div>
+          <div><strong>Active Scene:</strong> <code>${st.scene}</code> · Theme: <code>${ev.theme || 'conflict'}</code></div>
+          <div><strong>Qualifier:</strong> ${qCount} players · ${plan} · Active Match: <code>${mid}</code></div>
+        `;
+      }
+
+      fetch('/api/public-state').then((r) => r.ok ? r.json() : null).then(renderSummary).catch(() => {});
+      const es = new EventSource('/api/events');
+      es.addEventListener('state', (evt) => {
+        statusEl.textContent = 'SSE LIVE';
+        statusEl.classList.remove('offline');
+        try { renderSummary(JSON.parse(evt.data)); } catch {}
+      });
+      es.onerror = () => {
+        statusEl.textContent = 'SSE RECONNECTING';
+        statusEl.classList.add('offline');
+      };
+    })();
+  </script>
 </body>
 </html>

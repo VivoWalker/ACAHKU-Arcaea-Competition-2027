@@ -1,0 +1,441 @@
+/* Arcaea Broadcast Kit — Song Selection Stage & Faceted Draw Roulette Layout
+ * Pairs with song-card.css for ACAHKU song-selection, draft, and waiting scenes.
+ */
+
+.song-stage {
+  position: relative;
+  z-index: 5;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+/* Pack Header Badge (UI-0083_song_currentpack.png 439x173 -> 352x139) */
+.pack-header-card {
+  position: absolute;
+  left: 738px;
+  top: 88px;
+  width: 352px;
+  height: 139px;
+  z-index: 11;
+  background: url('../arcaea/song-select/song_currentpack.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 8px 18px rgba(10, 6, 18, 0.42));
+}
+
+.pack-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  text-align: center;
+  font-family: var(--arc-font-display);
+  font-size: 13px;
+  color: #d8cceb;
+  letter-spacing: 0.14em;
+}
+
+.pack-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 53px;
+  text-align: center;
+  font-family: var(--arc-font-ui);
+  font-size: 22px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.pack-stat-f,
+.pack-stat-c {
+  position: absolute;
+  top: 99px;
+  font-family: var(--arc-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: #4f4162;
+}
+.pack-stat-f { left: 96px; }
+.pack-stat-c { left: 186px; }
+
+/* Left Song Meta & Compact Leaderboard */
+.song-meta-col {
+  position: absolute;
+  left: 36px;
+  top: 334px;
+  width: 346px;
+  z-index: 10;
+}
+
+.song-title-lg {
+  font-family: var(--arc-font-ui);
+  font-size: 44px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.08;
+  margin: 0;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.82);
+}
+
+.song-artist {
+  font-family: var(--arc-font-ui);
+  font-size: 23px;
+  color: #efe7f7;
+  margin-top: 6px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.78);
+}
+
+.song-bpm {
+  font-family: var(--arc-font-display);
+  font-size: 17px;
+  color: #cfc3df;
+  margin-top: 4px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.78);
+}
+
+html[data-theme="light"] .song-title-lg { color: #2f263c; text-shadow: 0 2px 10px rgba(255, 255, 255, 0.85); }
+html[data-theme="light"] .song-artist { color: #4b3e5e; text-shadow: none; }
+html[data-theme="light"] .song-bpm { color: #5b4d6f; text-shadow: none; }
+
+.seed-board {
+  margin-top: 26px;
+  width: 336px;
+}
+
+.seed-board-head {
+  width: 280px;
+  height: 42px;
+  padding-left: 18px;
+  display: flex;
+  align-items: center;
+  background: url('../arcaea/song-select/scorelist_header.png') left center / 100% 100% no-repeat;
+  font-family: var(--arc-font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: #362f42;
+  letter-spacing: 0.06em;
+}
+
+.seed-rows {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.seed-row {
+  height: 52px;
+  padding: 0 18px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(90deg, rgba(66, 51, 88, 0.92), rgba(46, 35, 65, 0.86));
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.seed-row-l {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.seed-rank {
+  font-family: var(--arc-font-score);
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffd97d;
+  width: 14px;
+  text-align: center;
+}
+
+.seed-ava {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: #261b35;
+}
+
+.seed-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.seed-nm {
+  font-family: var(--arc-font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.seed-sc {
+  font-family: var(--arc-font-score);
+  font-size: 19px;
+  font-weight: 700;
+  color: #e9e2f5;
+  line-height: 1.1;
+}
+
+.seed-tag {
+  font-family: var(--arc-font-display);
+  font-size: 13px;
+  font-weight: 600;
+  color: #9de8ff;
+}
+
+/* Square Focused Jacket Stage */
+.jacket-stage {
+  position: absolute;
+  left: 400px;
+  top: 344px;
+  width: 492px;
+  height: 493px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jacket-aura {
+  position: absolute;
+  width: 620px;
+  height: 620px;
+  pointer-events: none;
+  opacity: 0.72;
+  mix-blend-mode: screen;
+  background: url('../arcaea/fx/jacket_glow.png') center / contain no-repeat;
+}
+
+.jacket-back {
+  position: absolute;
+  inset: 0;
+  background: url('../arcaea/song-select/song_jacket_back_dark.png') center / 100% 100% no-repeat;
+}
+
+html[data-theme="light"] .jacket-back {
+  background-image: url('../arcaea/song-select/song_jacket_back_light.png');
+}
+
+.jacket-card {
+  position: relative;
+  width: 422px;
+  height: 422px;
+  transform: translate(-11px, -11px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 12px 28px rgba(10, 6, 18, 0.45);
+}
+
+.jacket-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ============================================================================
+ * Faceted Roulette Draw Stage (Song Draw / Pool Lottery)
+ * ============================================================================ */
+.draw-stage {
+  position: relative;
+  z-index: 5;
+  width: 1920px;
+  height: 1080px;
+  padding: 96px 64px 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+}
+
+.draw-header {
+  font-family: var(--arc-font-display);
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: #ffffff;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.78);
+  padding: 9px 48px;
+  background: rgba(24, 17, 36, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+}
+
+.pool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 560px);
+  gap: 34px 28px;
+}
+
+.draw-card {
+  position: relative;
+  width: 560px;
+  height: 174px;
+  filter: drop-shadow(0 12px 24px rgba(10, 6, 18, 0.55));
+  transition: transform 120ms ease-out, filter 120ms, opacity 180ms;
+}
+
+.draw-card.eliminated {
+  opacity: 0.34;
+  filter: grayscale(0.75);
+}
+
+.draw-plate {
+  position: absolute;
+  inset: 4px 0 4px 48px;
+  z-index: 1;
+  overflow: hidden;
+  clip-path: polygon(32px 0, 100% 0, calc(100% - 32px) 100%, 0 100%);
+  background: linear-gradient(90deg, rgba(28, 20, 42, 0.96) 0%, rgba(40, 29, 58, 0.90) 62%, rgba(56, 42, 78, 0.82) 100%);
+  border: 1px solid rgba(232, 226, 244, 0.28);
+}
+
+.draw-plate::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 340px;
+  pointer-events: none;
+  opacity: 0.28;
+  background: url('../arcaea/song-select/song_cell_right.png') right center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000000 32%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000000 32%);
+}
+
+.draw-card.diff-byd .draw-plate::after {
+  background-image: url('../arcaea/song-select/song_cell_right_beyond.png');
+}
+
+.draw-card.active {
+  transform: scale(1.04) translateY(-4px);
+  filter: drop-shadow(0 0 24px rgba(126, 227, 255, 0.85));
+}
+
+.draw-card.active .draw-plate {
+  border-color: #7ee3ff;
+}
+
+.draw-card.winner,
+.draw-card.locked {
+  filter: drop-shadow(0 0 30px rgba(212, 177, 88, 0.95));
+}
+
+.draw-card.winner .draw-plate,
+.draw-card.locked .draw-plate {
+  border: 2px solid var(--arc-rank-1st, #D4B158);
+  box-shadow: inset 0 0 28px rgba(212, 177, 88, 0.34);
+}
+
+.draw-jacket-wrap {
+  position: absolute;
+  left: 50px;
+  top: 13px;
+  width: 148px;
+  height: 148px;
+  z-index: 2;
+  overflow: hidden;
+  clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+  border-top: 2px solid rgba(255, 255, 255, 0.72);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.72);
+}
+
+.draw-jacket-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.draw-corner {
+  position: absolute;
+  left: 4px;
+  top: 14px;
+  width: 96px;
+  height: 60px;
+  z-index: 4;
+  background: url('../arcaea/song-select/song_cell_corner_2.png') center / 100% 100% no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-right: 4px;
+  font-family: var(--arc-font-display);
+  font-size: 28px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.draw-side-corner {
+  position: absolute;
+  left: 4px;
+  top: 74px;
+  width: 96px;
+  height: 25px;
+  z-index: 4;
+  pointer-events: none;
+  background: url('../arcaea/song-select/song_cell_corner_dark.png') center / 100% 100% no-repeat;
+}
+
+.draw-card.diff-pst .draw-corner { background-image: url('../arcaea/song-select/song_cell_corner_0.png'); }
+.draw-card.diff-prs .draw-corner { background-image: url('../arcaea/song-select/song_cell_corner_1.png'); }
+.draw-card.diff-ftr .draw-corner { background-image: url('../arcaea/song-select/song_cell_corner_2.png'); }
+.draw-card.diff-byd .draw-corner { background-image: url('../arcaea/song-select/song_cell_corner_3.png'); }
+.draw-card.diff-etr .draw-corner { background-image: url('../arcaea/song-select/song_cell_corner_4.png'); }
+
+.draw-info {
+  position: absolute;
+  left: 214px;
+  right: 38px;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.draw-card .c-diff { font-family: var(--arc-font-display); font-size: 15px; font-weight: 600; color: #9de8ff; letter-spacing: 0.08em; }
+.draw-card.diff-prs .c-diff { color: #b7eb68; }
+.draw-card.diff-byd .c-diff { color: #ff8e9e; }
+.draw-card.diff-ftr .c-diff { color: #e2a4e8; }
+.draw-card.diff-etr .c-diff { color: #c4b3f5; }
+
+.draw-card .c-title {
+  font-family: var(--arc-font-score);
+  font-size: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-top: 3px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.draw-card .c-bpm {
+  font-family: var(--arc-font-ui);
+  font-size: 16px;
+  color: #dfd4eb;
+  margin-top: 5px;
+}
+
+.draw-card .flash {
+  position: absolute;
+  inset: 4px 0 4px 48px;
+  z-index: 6;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  clip-path: polygon(32px 0, 100% 0, calc(100% - 32px) 100%, 0 100%);
+}

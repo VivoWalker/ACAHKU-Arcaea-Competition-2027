@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Director Control · ACAHKU Arcaea Competition 2027</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/control/control.css">
+</head>
+<body>
+  <div class="studio-wrap control-wrap">
+    <header class="studio-topbar">
+      <div class="studio-brand">
+        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU">
+        <div>
+          <div class="studio-eyebrow">Broadcast Operations · Room UG103 / UG104</div>
+          <h1 class="studio-title">Director Control Desk</h1>
+        </div>
+      </div>
+      <nav class="studio-nav">
+        <a class="nav-pill" href="/">Hub</a>
+        <a class="nav-pill active" href="/control/">Director Control</a>
+        <a class="nav-pill" href="/scorekeeper/">Scorekeeper</a>
+        <a class="nav-pill" href="/host/">MC / Host</a>
+        <span class="status-dot" id="connStatus">SSE CONNECTING...</span>
+      </nav>
+    </header>
+
+    <div id="toastBanner" class="toast-banner" hidden></div>
+
+    <div class="control-grid">
+      <!-- Left: Program Monitor + Scene Cues -->
+      <section class="control-left">
+        <div class="studio-card">
+          <div class="monitor-head">
+            <h2>Program Monitor (Live OBS Router)</h2>
+            <a class="btn" href="/overlay/live.html?obs=1" target="_blank">Pop Out ?obs=1 ↗</a>
+          </div>
+          <div class="monitor-frame">
+            <iframe id="livePreviewFrame" src="/overlay/live.html" title="Live Broadcast Preview"></iframe>
+          </div>
+          <div class="broadcast-bar">
+            <div class="field">
+              <label>Theme</label>
+              <div class="btn-group" id="themeGroup">
+                <button type="button" class="btn" data-theme="light">Light</button>
+                <button type="button" class="btn" data-theme="conflict">Conflict</button>
+                <button type="button" class="btn" data-theme="beyond">Beyond</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Transition</label>
+              <div class="btn-group" id="transitionGroup">
+                <button type="button" class="btn" data-transition="shutter">Shutter</button>
+                <button type="button" class="btn" data-transition="crystal-beam">Crystal Beam</button>
+                <button type="button" class="btn" data-transition="cut">Cut</button>
+              </div>
+            </div>
+          </div>
+          <div class="broadcast-actions">
+            <button type="button" class="btn primary" id="btnTriggerCountdown">Start 3-2-1 Countdown</button>
+            <button type="button" class="btn" id="btnClearCountdown">Clear Countdown</button>
+            <button type="button" class="btn warn" id="btnTriggerRoulette">Spin Song Roulette</button>
+            <button type="button" class="btn" id="btnClearRoulette">Stop Roulette</button>
+            <button type="button" class="btn" id="btnToggleFrames">Toggle Capture Frames</button>
+          </div>
+        </div>
+
+        <div class="studio-card">
+          <h2>Scene Cue Matrix (19 Scenes)</h2>
+          <div id="sceneCueGroups" class="cue-groups"></div>
+        </div>
+      </section>
+
+      <!-- Right: Tournament Tabs -->
+      <section class="control-right">
+        <div class="studio-card">
+          <div class="tab-bar">
+            <button type="button" class="btn active" data-tab="qualifier">Qualifier (Plan A / B)</button>
+            <button type="button" class="btn" data-tab="bracket">Double Elimination (14 Matches)</button>
+            <button type="button" class="btn" data-tab="library">Library &amp; Event</button>
+          </div>
+
+          <div id="tabQualifier" class="tab-pane"></div>
+          <div id="tabBracket" class="tab-pane" hidden></div>
+          <div id="tabLibrary" class="tab-pane" hidden></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/js/arcaea-score-rules.js"></script>
+  <script src="/control/control.js"></script>
+</body>
+</html>
