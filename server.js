@@ -3,10 +3,12 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTournamentStore } from './lib/store.js';
+import { codeMatches, createPairingCodes, isPaired, mayAct, staffCookie } from './lib/staff-access.js';
 import {
   applyAction,
   buildOperatorState,
   buildPublicState,
+  expireAbsences,
 } from './lib/tournament-engine.js';
 import { SCHEMA_VERSION } from './lib/arcaea-tournament-schema.js';
 
@@ -55,6 +57,10 @@ function sendJson(response, statusCode, payload) {
 }
 
 async function readJsonBody(request) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] || '')) {
+    request.resume();
+    throw new Error('Send the command as JSON.');
+  }
   return new Promise((resolve, reject) => {
     let bytes = 0;
     const chunks = [];
@@ -113,31 +119,55 @@ export function createApp(options = {}) {
     dataDir,
     initialState: options.initialState,
   });
+  const codes = options.codes ?? createPairingCodes();
+  const now = options.now ?? Date.now;
 
   const sseClients = new Set();
+  let absenceTimer;
+
+  function snapshot(state, role) {
+    if (role === 'control') return buildOperatorState(state);
+    return buildPublicState(state, { hostMatchId: role === 'host' ? state.tournament.currentMatchId : undefined });
+  }
+
+  function refreshAbsences(at) {
+    if (store.getState().qualifier.players.some((p) => Number.isFinite(p.absentUntil) && p.absentUntil <= at)) {
+      store.mutate((state) => { expireAbsences(state, at); });
+    }
+  }
+
+  function scheduleAbsences(state, retryDelay = 0) {
+    clearTimeout(absenceTimer);
+    const deadlines = state.qualifier.players.filter((p) => Number.isFinite(p.absentUntil)).map((p) => p.absentUntil);
+    if (!deadlines.length) return;
+    const earliest = Math.min(...deadlines);
+    absenceTimer = setTimeout(() => {
+      try {
+        refreshAbsences(now());
+        scheduleAbsences(store.getState());
+      } catch (error) {
+        console.error('Unable to save an expired absence wait:', error.message);
+        scheduleAbsences(store.getState(), 1000);
+      }
+    }, Math.min(2_147_483_647, Math.max(retryDelay, earliest - now()))).unref();
+  }
 
   const unsubscribe = store.subscribe((nextState) => {
+    scheduleAbsences(nextState);
     if (sseClients.size === 0) return;
-    let publicFrame = null;
-    let operatorFrame = null;
+    const frames = new Map();
     for (const client of sseClients) {
       try {
-        if (client.scope === 'operator') {
-          if (!operatorFrame) {
-            operatorFrame = `event: state\ndata: ${JSON.stringify(buildOperatorState(nextState))}\n\n`;
-          }
-          client.res.write(operatorFrame);
-        } else {
-          if (!publicFrame) {
-            publicFrame = `event: state\ndata: ${JSON.stringify(buildPublicState(nextState))}\n\n`;
-          }
-          client.res.write(publicFrame);
+        if (!frames.has(client.role)) {
+          frames.set(client.role, `event: state\ndata: ${JSON.stringify(snapshot(nextState, client.role))}\n\n`);
         }
+        client.res.write(frames.get(client.role));
       } catch {
         // Ignore write failures on closing sockets
       }
     }
   });
+  scheduleAbsences(store.getState());
 
   const heartbeatTimer = setInterval(() => {
     for (const client of sseClients) {
@@ -153,6 +183,7 @@ export function createApp(options = {}) {
   const server = createServer(async (request, response) => {
     const urlObj = new URL(request.url, 'http://127.0.0.1');
     const pathname = urlObj.pathname;
+    const role = urlObj.searchParams.get('role') ?? 'control';
 
     if (pathname === '/favicon.ico') {
       response.writeHead(204).end();
@@ -173,12 +204,25 @@ export function createApp(options = {}) {
       return;
     }
 
+    if (pathname === '/api/pair') {
+      if (request.method !== 'POST') return response.writeHead(405, { Allow: 'POST' }).end();
+      try {
+        const body = await readJsonBody(request);
+        if (!codeMatches(codes, role, body?.code)) return sendJson(response, 401, { error: 'Enter the pairing code for this role.' });
+        response.writeHead(204, { 'Set-Cookie': staffCookie(role, codes[role]), 'Cache-Control': 'no-store' }).end();
+      } catch (error) {
+        sendJson(response, 400, { error: error.message });
+      }
+      return;
+    }
+
     if (pathname === '/api/state') {
       if (request.method !== 'GET') {
         response.writeHead(405, { Allow: 'GET' }).end();
         return;
       }
-      sendJson(response, 200, buildOperatorState(store.getState()));
+      if (!isPaired(request, codes, role)) return sendJson(response, 401, { error: 'Pair this staff role first.' });
+      sendJson(response, 200, snapshot(store.getState(), role));
       return;
     }
 
@@ -196,7 +240,8 @@ export function createApp(options = {}) {
         response.writeHead(405, { Allow: 'GET' }).end();
         return;
       }
-      const scope = urlObj.searchParams.get('scope') === 'operator' ? 'operator' : 'public';
+      const staff = urlObj.searchParams.get('scope') === 'operator';
+      if (staff && !isPaired(request, codes, role)) return sendJson(response, 401, { error: 'Pair this staff role first.' });
       response.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
@@ -204,12 +249,10 @@ export function createApp(options = {}) {
         'X-Accel-Buffering': 'no',
       });
 
-      const client = { res: response, scope };
+      const client = { res: response, role: staff ? role : 'public' };
       sseClients.add(client);
 
-      const initialPayload = scope === 'operator'
-        ? buildOperatorState(store.getState())
-        : buildPublicState(store.getState());
+      const initialPayload = snapshot(store.getState(), client.role);
       response.write(`event: state\ndata: ${JSON.stringify(initialPayload)}\n\n`);
 
       request.on('close', () => {
@@ -223,10 +266,18 @@ export function createApp(options = {}) {
         response.writeHead(405, { Allow: 'POST' }).end();
         return;
       }
+      if (!isPaired(request, codes, role)) {
+        request.resume();
+        return sendJson(response, 401, { error: 'Pair this staff role first.' });
+      }
       try {
         const body = await readJsonBody(request);
-        const nextState = store.mutate((draft) => applyAction(draft, body));
-        sendJson(response, 200, { ok: true, state: buildOperatorState(nextState) });
+        if (!body || typeof body.type !== 'string') return sendJson(response, 400, { error: 'Choose a tournament action.' });
+        const at = now();
+        refreshAbsences(at);
+        if (!mayAct(store.getState(), role, body)) return sendJson(response, 403, { error: 'That action is unavailable for this role.' });
+        const nextState = store.mutate((draft) => applyAction(draft, body, { now: at }));
+        sendJson(response, 200, { ok: true, state: snapshot(nextState, role) });
       } catch (err) {
         sendJson(response, 400, { ok: false, error: err?.message || 'Action failed.' });
       }
@@ -277,6 +328,7 @@ export function createApp(options = {}) {
   const origClose = server.close.bind(server);
   server.close = (cb) => {
     clearInterval(heartbeatTimer);
+    clearTimeout(absenceTimer);
     unsubscribe();
     for (const client of sseClients) {
       try {
@@ -296,8 +348,10 @@ export function createApp(options = {}) {
 if (import.meta.main) {
   const host = process.env.HOST || '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);
-  const server = createApp();
+  const codes = createPairingCodes();
+  const server = createApp({ codes });
   server.listen(port, host, () => {
     console.log('Broadcast server listening at http://' + host + ':' + server.address().port);
+    for (const [role, code] of Object.entries(codes)) console.log(`/${role}/ pairing code: ${code}`);
   });
 }
