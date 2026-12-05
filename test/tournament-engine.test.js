@@ -7,6 +7,7 @@ import {
   buildPublicState,
   computeQualifierTop8,
   computeScoreEntry,
+  expireAbsences,
   getQualifierLinkPlayGroups,
   rankQualifierRound,
   resolveQualifierPlan,
@@ -27,6 +28,21 @@ function seedPlayers(state, count) {
     });
   }
   return s;
+}
+
+function seedBracket() {
+  const state = seedPlayers(createDefaultArcaeaState(), 8);
+  const seededTop8 = state.qualifier.players.map(({ id, checkInNo }) => ({ playerId: id, seed: checkInNo }));
+  return applyAction(state, { type: 'lock-qualifier-top8', seededTop8, reason: 'Rehearsal seed order.' });
+}
+
+function prepareMatch(state, matchId) {
+  const choose = (s, picks) => applyAction(s, { type: 'ban-pick-action', matchId, ...picks });
+  let next = matchId === 'GF' ? state : choose(state, { hostPick: 'tb-1' });
+  next = applyAction(next, { type: 'draw-match-pool', matchId, seed: 'test-pool' });
+  const [first, second] = next.tournament.matches.find((m) => m.id === matchId).songSelection.drawnPool;
+  return choose(next, matchId === 'GF' ? { audiencePick1: first, audiencePick2: second, audienceMethod: 'vote', hostPick: 'tb-1', revealHostPick: true } :
+    { p1Ban: null, p2Ban: null, p1Pick: first, p2Pick: second, revealHostPick: true });
 }
 
 test('computeScoreEntry implements exact Proposal formula and detects note sum mismatch', () => {
@@ -65,6 +81,8 @@ test('Qualifier Plan A (<=20): Stage 1 Top 4 advance, Revival has zero carryover
 
   const s1Rank = rankQualifierRound(state, 'stage1');
   assert.equal(s1Rank.rows.slice(0, 4).map((r) => r.playerId).join(','), 'pl-1,pl-2,pl-3,pl-4');
+  assert.throws(() => applyAction(state, { type: 'set-qualifier-round', round: 'revival' }), /confirm stage 1/i);
+  state = applyAction(state, { type: 'confirm-qualifier-stage1' });
 
   // Revival LinkPlay groups must automatically exclude Stage 1 Top 4 (6 remaining -> 4, 2)
   const revGroups = getQualifierLinkPlayGroups(state, 'revival');
@@ -135,7 +153,7 @@ test('Qualifier Plan B (>20 players): splits Group A and Group B and advances to
 
   for (const p of state.qualifier.players) {
     const round = p.group === 'A' ? 'groupA' : 'groupB';
-    const base = 9980000 - p.checkInNo * 1000;
+    const base = (p.group === 'A' ? 8890000 : 9980000) - p.checkInNo * 1000;
     for (let slot = 0; slot < 3; slot++) {
       state = applyAction(state, {
         type: 'record-qualifier-score',
@@ -153,6 +171,7 @@ test('Qualifier Plan B (>20 players): splits Group A and Group B and advances to
   assert.equal(top8.seededTop8.length, 8);
   assert.equal(top8.seededTop8.filter((x) => x.sourceRound === 'groupA').length, 4);
   assert.equal(top8.seededTop8.filter((x) => x.sourceRound === 'groupB').length, 4);
+  assert.deepEqual(top8.seededTop8.map((e) => e.playerId), ['pl-1', 'pl-2', 'pl-3', 'pl-4', 'pl-5', 'pl-6', 'pl-7', 'pl-8']);
 
   // Auto-normalize activeRound in derived snapshot and on set-qualifier-plan
   assert.equal(buildOperatorState(state).derived.activeRound, 'groupA');
@@ -176,6 +195,7 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
       });
     }
   }
+  state = applyAction(state, { type: 'confirm-qualifier-stage1' });
   for (let i = 5; i <= 8; i++) {
     for (let slot = 0; slot < 3; slot++) {
       state = applyAction(state, {
@@ -192,6 +212,7 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
 
   // Helper to record 3 songs for a match and complete it (p1Wins=true -> p1 gets higher score)
   const playMatch = (matchId, winnerSide) => {
+    state = prepareMatch(state, matchId);
     const s1 = winnerSide === 'p1' ? 9980000 : 9950000;
     const s2 = winnerSide === 'p2' ? 9980000 : 9950000;
     for (let slot = 0; slot < 3; slot++) {
@@ -241,6 +262,7 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
   assert.deepEqual(byId().get('GF').seeds, [1, 2]);
 
   // Test exact tie in GF -> must reject complete-match until tiebreak confirmed
+  state = prepareMatch(state, 'GF');
   for (let slot = 0; slot < 3; slot++) {
     state = applyAction(state, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 0, manualScore: true, score: 9975000 });
     state = applyAction(state, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 1, manualScore: true, score: 9975000 });
@@ -266,12 +288,14 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
 });
 
 test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redaction', () => {
-  let state = seedPlayers(createDefaultArcaeaState(), 8);
-  state = applyAction(state, { type: 'lock-qualifier-top8' });
+  let state = seedBracket();
+  assert.throws(() => applyAction(state, { type: 'draw-match-pool', matchId: 'W-R1-M1' }), /designate the host song/i);
+  state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', hostPick: 'de-12' });
   state = applyAction(state, { type: 'draw-match-pool', matchId: 'W-R1-M1', seed: 'test-seed-1' });
 
   const pool = state.tournament.matches.find((m) => m.id === 'W-R1-M1').songSelection.drawnPool;
   assert.equal(pool.length, 8);
+  assert.ok(!pool.includes('de-12'));
 
   // Ban two songs, pick banned song must throw
   state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', p1Ban: pool[0], p2Ban: pool[1] });
@@ -286,7 +310,7 @@ test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redactio
     matchId: 'W-R1-M1',
     p1Pick: pool[2],
     p2Pick: pool[3],
-    hostPick: 'gf-8',
+    hostPick: 'de-12',
     revealHostPick: false,
   });
 
@@ -304,6 +328,74 @@ test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redactio
   const pubAfter = buildPublicState(state);
   const pubMatchAfter = pubAfter.tournament.matches.find((m) => m.id === 'W-R1-M1');
   assert.equal(pubMatchAfter.hostPickStatus, 'revealed');
-  assert.equal(pubMatchAfter.songSelection.hostPick, 'gf-8');
-  assert.equal(pubMatchAfter.songs[2], 'gf-8');
+  assert.equal(pubMatchAfter.songSelection.hostPick, 'de-12');
+  assert.equal(pubMatchAfter.songs[2], 'de-12');
+});
+
+test('a recorded Grand Final slot cannot be replaced, reordered or redrawn', () => {
+  let state = seedBracket();
+  const matchId = 'GF';
+  // Isolate selection from the bracket routing covered by the full bracket test.
+  state.tournament.matches.find((m) => m.id === matchId).players = ['pl-1', 'pl-2'];
+  state = applyAction(state, { type: 'draw-match-pool', matchId, seed: 'final-pool' });
+  const [a, b, c] = state.tournament.matches.find((m) => m.id === matchId).songSelection.drawnPool;
+  const pick = (s, one, two) => applyAction(s, { type: 'ban-pick-action', matchId, audiencePick1: one, audiencePick2: two, audienceMethod: 'mc' });
+  state = pick(state, a, b);
+  state = applyAction(state, { type: 'record-match-score', matchId, slot: 0, playerIndex: 0, songId: a, score: 0 });
+  assert.throws(() => pick(state, c, b), /track 1 already has a result/i);
+  assert.throws(() => pick(state, b, a), /track 1 already has a result/i);
+  assert.throws(() => applyAction(state, { type: 'draw-match-pool', matchId }), /redrawn after scores/i);
+  assert.throws(() => applyAction(state, { type: 'record-match-score', matchId, songId: c, slot: 0, playerIndex: 0, score: 1 }), /song changed/i);
+  state = pick(state, a, c);
+  const gf = state.tournament.matches.find((m) => m.id === matchId);
+  assert.deepEqual(gf.songs, [a, c, null]);
+  assert.equal(gf.scores[0][0], 0);
+});
+
+test('random call order assigns balanced Plan B groups and locks the roster', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 21);
+  state = applyAction(state, { type: 'draw-qualifier-order', seed: 'registered field' });
+  assert.equal(resolveQualifierPlan(state.qualifier), 'plan-b');
+  assert.notEqual(state.qualifier.players[0].id, 'pl-1');
+  assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupA').map((group) => group.players.length), [4, 4, 3]);
+  assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupB').map((group) => group.players.length), [4, 4, 2]);
+  assert.ok(state.qualifier.players.every((p) => p.group === (p.checkInNo % 2 ? 'A' : 'B')));
+  assert.throws(() => applyAction(state, { type: 'set-qualifier-group', groupIndex: 1 }), /earlier qualifier batches/i);
+  assert.throws(() => applyAction(state, { type: 'draw-qualifier-order' }), /once/i);
+});
+
+test('staggered absence deadlines wait for the second competitor before awarding a walkover', () => {
+  let state = seedBracket();
+  const matchId = 'W-R1-M1';
+  state = applyAction(state, { type: 'select-match', matchId });
+  state = applyAction(state, { type: 'start-absence-wait', playerId: 'pl-1' }, { now: 1 });
+  state = applyAction(state, { type: 'start-absence-wait', playerId: 'pl-8' }, { now: 100 });
+  assert.equal(expireAbsences(state, 600000), false);
+  assert.equal(expireAbsences(state, 600001), true);
+  assert.equal(state.tournament.matches.find((m) => m.id === matchId).status, 'pending');
+  const bothAbsent = structuredClone(state);
+  assert.equal(expireAbsences(bothAbsent, 600100), true);
+  assert.equal(bothAbsent.tournament.matches.find((m) => m.id === matchId).forfeitReason, 'vacant');
+  state = applyAction(state, { type: 'mark-player-present', playerId: 'pl-8' }, { now: 600050 });
+  const result = state.tournament.matches.find((m) => m.id === matchId);
+  assert.equal(result.forfeitReason, 'walkover');
+  assert.equal(result.winnerId, 'pl-8');
+  assert.equal(result.loserId, null);
+});
+
+test('a four-person field with a withdrawal waits for an arbiter draw', () => {
+  let state = seedBracket();
+  for (let index = 1; index <= 4; index++) {
+    state = applyAction(state, { type: 'set-match-forfeit', matchId: `W-R1-M${index}`, forfeitWinner: 'p1', reason: 'Rehearsal result.' });
+  }
+  state = applyAction(state, { type: 'set-player-dq', playerId: 'pl-1', dq: true, reason: 'Arbiter ruling.' });
+  assert.deepEqual(state.tournament.vacancies.map(({ id }) => id), ['W-R2']);
+  const [firstId, secondId] = ['W-R2-M1', 'W-R2-M2'];
+  const match = (id) => state.tournament.matches.find((m) => m.id === id);
+  assert.deepEqual(match(firstId).players, [null, null]);
+  state = applyAction(state, { type: 'draw-vacancy-byes', fieldId: 'W-R2', seed: 'arbiter draw' });
+  assert.equal(match(firstId).forfeitReason, 'bye');
+  assert.ok(['pl-2', 'pl-3', 'pl-4'].includes(match(firstId).winnerId));
+  assert.deepEqual([...match(secondId).players, match(firstId).winnerId].sort(), ['pl-2', 'pl-3', 'pl-4']);
+  assert.ok(match(secondId).seeds[0] < match(secondId).seeds[1]);
 });

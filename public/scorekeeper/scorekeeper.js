@@ -4,6 +4,7 @@
   const R = window.ArcaeaScoreRules;
   let state = null;
   let mode = 'de'; // 'de' | 'qualifier'
+  let localSlot;
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,19 +20,15 @@
   }
 
   async function postAction(type, payload) {
-    const res = await fetch('/api/actions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type, payload }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) {
-      showToast(data.error || 'Failed to save score', true);
+    try {
+      const next = await window.StudioStaff.post('scorekeeper', type, payload);
+      if (!state || next.revision >= state.revision) state = next;
+      render();
+      return state;
+    } catch (error) {
+      showToast(error.message || 'Failed to save score', true);
       return null;
     }
-    state = data.state;
-    render();
-    return state;
   }
 
   function songById(id) {
@@ -40,6 +37,16 @@
 
   function playerById(id) {
     return (state?.qualifier?.players || []).find((p) => p.id === id) || null;
+  }
+
+  function scoreInput(form) {
+    const input = new FormData(form);
+    const gauge = input.get('gauge');
+    const counts = Object.fromEntries(['pure', 'shinyPure', 'far', 'lost'].filter((key) => input.get(key) !== '')
+      .map((key) => [key, Number(input.get(key))]));
+    const displayed = input.get('manualScore').trim();
+    return { ...counts, hardMode: gauge === 'hard', easyMode: gauge === 'easy', gaugeFailed: gauge === 'lost',
+      ...(displayed === '' ? {} : { manualScore: true, score: Number(displayed) }) };
   }
 
   function attachLiveCalc(cardEl, totalNotes) {
@@ -83,6 +90,7 @@
 
   function buildJudgeCardHtml(opts) {
     const j = opts.judgement || {};
+    const counts = j.judgementsRecorded === false ? {} : j;
     const gauge = j.gaugeFailed ? 'lost' : (j.hardMode ? 'hard' : (j.easyMode ? 'easy' : 'normal'));
     const savedText = opts.savedScore !== null && opts.savedScore !== undefined ? R.formatScore(opts.savedScore) : 'NOT SAVED';
 
@@ -100,10 +108,10 @@
         </div>
 
         <div class="sk-judge-grid">
-          <div class="field"><label>PURE (Max ${opts.totalNotes})</label><input name="pure" type="number" min="0" value="${j.pure ?? opts.totalNotes}"></div>
-          <div class="field"><label>Shiny PURE</label><input name="shinyPure" type="number" min="0" value="${j.shinyPure ?? Math.max(0, opts.totalNotes - 10)}"></div>
-          <div class="field"><label>FAR</label><input name="far" type="number" min="0" value="${j.far ?? 0}"></div>
-          <div class="field"><label>LOST</label><input name="lost" type="number" min="0" value="${j.lost ?? 0}"></div>
+          <label class="field">PURE (Max ${opts.totalNotes})<input name="pure" type="number" min="0" value="${counts.pure ?? ''}"></label>
+          <label class="field">Shiny PURE<input name="shinyPure" type="number" min="0" value="${counts.shinyPure ?? ''}"></label>
+          <label class="field">FAR<input name="far" type="number" min="0" value="${counts.far ?? ''}"></label>
+          <label class="field">LOST<input name="lost" type="number" min="0" value="${counts.lost ?? ''}"></label>
           <div class="field">
             <label>Gauge / Clear Mode</label>
             <select name="gauge">
@@ -113,7 +121,7 @@
               <option value="lost"${gauge === 'lost' ? ' selected' : ''}>Track Lost (Failed)</option>
             </select>
           </div>
-          <div class="field"><label>Manual Score Override</label><input name="manualScore" type="number" min="0" placeholder="Optional"></div>
+          <label class="field">Game score<input name="manualScore" type="number" min="0" value="${j.manualScore ? (opts.savedScore ?? '') : ''}"></label>
         </div>
 
         <div class="sk-preview-box">
@@ -136,7 +144,7 @@
   function renderDeMode(container) {
     const matches = state.tournament?.matches || [];
     const m = matches.find((item) => item.id === state.tournament?.currentMatchId) || matches[0];
-    const slot = Math.max(0, Math.min(2, state.tournament?.currentSongSlot || 0));
+    const slot = localSlot ?? state.tournament?.currentSongSlot ?? 0;
     const song = songById(m?.songs?.[slot]);
     const totalNotes = song?.totalNotes || 1000;
     const p1 = playerById(m?.players?.[0]);
@@ -148,7 +156,7 @@
       <div class="studio-card sk-selector-bar">
         <div class="field">
           <label>Match</label>
-          <select id="skMatchSelect">
+          <select id="skMatchSelect" disabled>
             ${matches.map((item) => `<option value="${esc(item.id)}"${item.id === m.id ? ' selected' : ''}>${esc(item.id)} · ${esc(item.title)}</option>`).join('')}
           </select>
         </div>
@@ -161,7 +169,7 @@
       </div>
 
       <div class="sk-cards">
-        ${[0, 1].map((pi) => {
+        ${song && p1 && p2 ? [0, 1].map((pi) => {
           const p = pi === 0 ? p1 : p2;
           return buildJudgeCardHtml({
             subLabel: `PLAYER ${pi + 1} · SEED #${m.seeds?.[pi] || '?'}`,
@@ -170,43 +178,25 @@
             savedScore: m.scores?.[pi]?.[slot],
             judgement: m.judgements?.[pi]?.[slot],
           });
-        }).join('')}
+        }).join('') : '<div class="studio-card">Awaiting a called match and an available track.</div>'}
       </div>
     `;
 
-    container.querySelector('#skMatchSelect').addEventListener('change', (e) => postAction('select-match', { matchId: e.target.value }));
-    container.querySelector('#skMatchSlot').addEventListener('change', (e) => postAction('select-match', { matchId: m.id, songSlot: Number(e.target.value) }));
+    container.querySelector('#skMatchSlot').addEventListener('change', (e) => { localSlot = Number(e.target.value); render(); });
 
     container.querySelectorAll('[data-entry-form]').forEach((form, pi) => {
+      const p = pi === 0 ? p1 : p2;
+      if (m.status === 'completed' || p.dq || p.absentUntil) form.querySelectorAll('button').forEach((button) => { button.disabled = true; });
       attachLiveCalc(form, totalNotes);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const fd = new FormData(form);
-        const gauge = fd.get('gauge');
-        const manualRaw = String(fd.get('manualScore') || '').trim();
-        const payload = {
-          matchId: m.id,
-          slot,
-          playerIndex: pi,
-          totalNotes,
-          pure: Number(fd.get('pure')),
-          shinyPure: Number(fd.get('shinyPure')),
-          far: Number(fd.get('far')),
-          lost: Number(fd.get('lost')),
-          hardMode: gauge === 'hard',
-          easyMode: gauge === 'easy',
-          gaugeFailed: gauge === 'lost',
-        };
-        if (manualRaw !== '') {
-          payload.manualScore = true;
-          payload.score = Number(manualRaw);
-        }
+        const payload = { ...scoreInput(form), matchId: m.id, slot, playerIndex: pi, playerId: m.players[pi], songId: song.id };
         const ok = await postAction('record-match-score', payload);
         if (ok) showToast(`Saved Player ${pi + 1} score for ${m.id} Track ${slot + 1}.`);
       });
 
       form.querySelector('[data-clear-score]').addEventListener('click', () => {
-        postAction('record-match-score', { matchId: m.id, slot, playerIndex: pi, clear: true });
+        postAction('record-match-score', { matchId: m.id, slot, playerIndex: pi, playerId: m.players[pi], songId: song.id, clear: true });
       });
     });
   }
@@ -217,7 +207,7 @@
     const round = d.activeRound || 'stage1';
     const groups = d.linkPlayGroups || [];
     const activeGroup = groups[q.currentGroupIndex || 0] || groups[0] || { label: 'Group 1', players: [] };
-    const slot = Math.max(0, Math.min(2, q.currentSongSlot || 0));
+    const slot = localSlot ?? q.currentSongSlot ?? 0;
     const songList = (round === 'revival' || round === 'groupB') ? (q.stage2Songs || []) : (q.stage1Songs || []);
     const song = songById(songList[slot]);
     const totalNotes = song?.totalNotes || 1000;
@@ -228,7 +218,7 @@
       <div class="studio-card sk-selector-bar">
         <div class="field">
           <label>Qualifier Round</label>
-          <select id="skQRound">
+          <select id="skQRound" disabled>
             <option value="stage1"${round === 'stage1' ? ' selected' : ''}>Plan A · Stage 1</option>
             <option value="revival"${round === 'revival' ? ' selected' : ''}>Plan A · Revival</option>
             <option value="groupA"${round === 'groupA' ? ' selected' : ''}>Plan B · Group A</option>
@@ -237,7 +227,7 @@
         </div>
         <div class="field">
           <label>LinkPlay Group (Max 4)</label>
-          <select id="skQGroup">
+          <select id="skQGroup" disabled>
             ${groups.map((g) => `<option value="${g.groupIndex}"${g.groupIndex === activeGroup.groupIndex ? ' selected' : ''}>${esc(g.label)}: ${esc(g.players.map((p) => p.name).join(', '))}</option>`).join('') || '<option value="0">No Groups</option>'}
           </select>
         </div>
@@ -260,43 +250,24 @@
       </div>
     `;
 
-    container.querySelector('#skQRound').addEventListener('change', (e) => postAction('set-qualifier-round', { round: e.target.value }));
-    container.querySelector('#skQGroup').addEventListener('change', (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value) }));
-    container.querySelector('#skQSlot').addEventListener('change', (e) => postAction('set-qualifier-group', { songSlot: Number(e.target.value) }));
+    container.querySelector('#skQSlot').addEventListener('change', (e) => { localSlot = Number(e.target.value); render(); });
 
     container.querySelectorAll('[data-entry-form]').forEach((form, idx) => {
       const player = activeGroup.players[idx];
       if (!player) return;
+      if (!song || q.seededTop8.length || (round === 'stage1' && q.stage1Qualified) || player.dq || player.absentUntil) {
+        form.querySelectorAll('button').forEach((button) => { button.disabled = true; });
+      }
       attachLiveCalc(form, totalNotes);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const fd = new FormData(form);
-        const gauge = fd.get('gauge');
-        const manualRaw = String(fd.get('manualScore') || '').trim();
-        const payload = {
-          playerId: player.id,
-          round,
-          slot,
-          songId: song?.id,
-          totalNotes,
-          pure: Number(fd.get('pure')),
-          shinyPure: Number(fd.get('shinyPure')),
-          far: Number(fd.get('far')),
-          lost: Number(fd.get('lost')),
-          hardMode: gauge === 'hard',
-          easyMode: gauge === 'easy',
-          gaugeFailed: gauge === 'lost',
-        };
-        if (manualRaw !== '') {
-          payload.manualScore = true;
-          payload.score = Number(manualRaw);
-        }
+        const payload = { ...scoreInput(form), playerId: player.id, round, slot, songId: song?.id };
         const ok = await postAction('record-qualifier-score', payload);
         if (ok) showToast(`Saved ${player.name} score for ${round} Track ${slot + 1}.`);
       });
 
       form.querySelector('[data-clear-score]').addEventListener('click', () => {
-        postAction('record-qualifier-score', { playerId: player.id, round, slot, clear: true });
+        postAction('record-qualifier-score', { playerId: player.id, round, slot, songId: song?.id, clear: true });
       });
     });
   }
@@ -348,37 +319,19 @@
   document.querySelectorAll('[data-skmode]').forEach((b) => {
     b.addEventListener('click', () => {
       mode = b.dataset.skmode;
+      localSlot = undefined;
       render();
     });
   });
 
-  const connEl = document.getElementById('skConn');
-  fetch('/api/state').then((r) => (r.ok ? r.json() : null)).then((st) => {
-    if (st) {
-      state = st;
-      mode = st.stage === 'qualifier' ? 'qualifier' : 'de';
-      render();
-    }
-  }).catch(() => {});
-
-  const es = new EventSource('/api/events?scope=operator');
-  es.addEventListener('state', (evt) => {
-    connEl.textContent = 'SSE ARBITER LIVE';
-    connEl.classList.remove('offline');
-    try {
-      const nextState = JSON.parse(evt.data);
-      const nextKey = getContextKey(nextState);
-      state = nextState;
-      if (isEditingForm(skContentEl) && nextKey === lastContextKey) {
-        pendingRender = true;
-      } else {
-        render();
-      }
-    } catch {}
+  window.StudioStaff.connect('scorekeeper', document.getElementById('skConn'), 'SSE ARBITER LIVE', (next) => {
+    if (state && next.revision <= state.revision) return;
+    if (!state || next.stage !== state.stage) mode = next.stage === 'qualifier' ? 'qualifier' : 'de';
+    const nextKey = getContextKey(next);
+    if (nextKey !== lastContextKey) localSlot = undefined;
+    state = next;
+    if (isEditingForm(skContentEl) && nextKey === lastContextKey) pendingRender = true;
+    else render();
   });
-  es.onerror = () => {
-    connEl.textContent = 'SSE RECONNECTING';
-    connEl.classList.add('offline');
-  };
 })();
 

@@ -3,6 +3,8 @@
 
   const R = window.ArcaeaScoreRules;
   let state = null;
+  let selectionNotice = '';
+  let refreshSelection = false;
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -65,6 +67,12 @@
           </div>
         </section>
 
+        <section class="studio-card" id="hostSelection">
+          <h2>Song Selection</h2>
+          ${m.called && m.status !== 'completed' ? window.StudioSongSelection.render(state, m) : '<p>Awaiting a called match.</p>'}
+          <p role="status">${esc(selectionNotice)}</p>
+        </section>
+
         <section class="studio-card">
           <h2>Match Track List (${esc(m.title)})</h2>
           <div class="table-wrap">
@@ -123,24 +131,30 @@
         </section>
       </div>
     `;
+    const selection = root.querySelector('#hostSelection');
+    window.StudioSongSelection.bind(selection, m, async (type, payload) => {
+      try {
+        const next = await window.StudioStaff.post('host', type, payload);
+        if (next.revision >= state.revision) state = next;
+        selectionNotice = 'Song selection saved.';
+        render();
+      } catch (error) {
+        selection.querySelector('[role="status"]').textContent = error.message;
+      }
+    });
+    refreshSelection = false;
   }
 
-  const connEl = document.getElementById('hostConn');
-  fetch('/api/state').then((r) => (r.ok ? r.json() : null)).then((st) => {
-    if (st) { state = st; render(); }
-  }).catch(() => {});
-
-  const es = new EventSource('/api/events?scope=operator');
-  es.addEventListener('state', (evt) => {
-    connEl.textContent = 'SSE HOST LIVE';
-    connEl.classList.remove('offline');
-    try {
-      state = JSON.parse(evt.data);
-      render();
-    } catch {}
+  document.getElementById('hostRoot').addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (refreshSelection && !document.activeElement?.closest('#hostSelection')) render();
+    }, 0);
   });
-  es.onerror = () => {
-    connEl.textContent = 'SSE RECONNECTING';
-    connEl.classList.add('offline');
-  };
+  window.StudioStaff.connect('host', document.getElementById('hostConn'), 'SSE HOST LIVE', (next) => {
+    if (state && next.revision <= state.revision) return;
+    const sameMatch = next.tournament.currentMatchId === state?.tournament.currentMatchId;
+    state = next;
+    if (sameMatch && document.activeElement?.closest('#hostSelection')) refreshSelection = true;
+    else render();
+  });
 })();

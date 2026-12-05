@@ -1144,23 +1144,35 @@
     syncRoulette(st);
   }
 
-  fetch('/api/public-state')
-    .then((r) => (r.ok ? r.json() : null))
-    .then(applyState)
-    .catch(() => {});
+  async function loadPublicState() {
+    const response = await fetch('/api/public-state', { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) throw new Error('Public state unavailable.');
+    applyState(await response.json());
+  }
 
-  const es = new EventSource('/api/events');
-  es.addEventListener('state', (evt) => {
-    canvas.classList.remove('is-offline');
+  async function refreshEmbeddedPreview() {
     try {
-      applyState(JSON.parse(evt.data));
+      await loadPublicState();
+      canvas.classList.remove('is-offline');
     } catch {
-      // Ignore parse glitches
+      canvas.classList.add('is-offline');
+    } finally {
+      setTimeout(refreshEmbeddedPreview, 1000);
     }
-  });
-  es.onerror = () => {
-    canvas.classList.add('is-offline');
-  };
+  }
+
+  // Leave an HTTP/1.1 connection available for staff commands when the preview is embedded in main control.
+  if (qp.get('preview') === '1' && window.parent !== window) {
+    refreshEmbeddedPreview();
+  } else {
+    loadPublicState().catch(() => {});
+    const es = new EventSource('/api/events');
+    es.addEventListener('state', (event) => {
+      canvas.classList.remove('is-offline');
+      try { applyState(JSON.parse(event.data)); } catch { /* Wait for the next complete state. */ }
+    });
+    es.onerror = () => { canvas.classList.add('is-offline'); };
+  }
 
   window.ArcaeaOverlay = {
     getState: () => currentState,

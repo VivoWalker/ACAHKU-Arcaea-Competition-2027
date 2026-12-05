@@ -4,16 +4,161 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Standby · ACAHKU Arcaea Competition 2027</title>
-  <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/overlay-live.css">
-  <script defer src="/overlay.js"></script>
+  <link rel="stylesheet" href="/overlay/arcaea-overlay.css">
+  <style>
+    .standby-shell {
+      position: relative;
+      z-index: 6;
+      width: 1920px;
+      height: 1080px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 110px 80px 72px;
+    }
+    .standby-card {
+      width: 1140px;
+      padding: 56px 64px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 48px;
+      align-items: center;
+      border-top: 3px solid rgba(126, 227, 255, 0.72);
+    }
+    .standby-crest {
+      width: 240px;
+      height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(126, 227, 255, 0.2), transparent 70%);
+    }
+    .standby-crest img {
+      width: 210px;
+      height: 210px;
+      filter: drop-shadow(0 0 24px rgba(126, 227, 255, 0.45));
+    }
+    .standby-eyebrow {
+      font-family: var(--arc-font-display);
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #7ee3ff;
+      margin: 0 0 10px;
+    }
+    .standby-card h1 {
+      font-family: var(--arc-font-score);
+      font-size: 96px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      margin: 0 0 18px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+    }
+    .standby-meta {
+      font-family: var(--arc-font-ui);
+      font-size: 24px;
+      color: #e4d8f2;
+      margin: 0 0 24px;
+      line-height: 1.45;
+    }
+    .standby-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+    .standby-chip {
+      padding: 8px 20px;
+      background: rgba(16, 11, 24, 0.65);
+      border: 1px solid rgba(232, 226, 244, 0.28);
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      font-family: var(--arc-font-display);
+      font-size: 16px;
+      color: #f3ecfc;
+      letter-spacing: 0.06em;
+    }
+    .standby-link {
+      color: #7ee3ff;
+      text-decoration: none;
+      font-family: var(--arc-font-display);
+      font-size: 16px;
+      font-weight: 600;
+      margin-left: auto;
+    }
+    .standby-link:hover { text-decoration: underline; }
+  </style>
 </head>
-<body>
-  <main>
-    <p>ACAHKU Arcaea Competition 2027</p>
-    <h1>Standby</h1>
-    <p id="cue-detail" hidden></p>
-    <ul id="cue-items" hidden></ul>
-  </main>
+<body class="bg-game">
+  <div id="stage-root">
+    <div id="canvas" class="arc-app">
+      <div class="arc-scene-bg"></div>
+      <div id="topBarMount"></div>
+      <main class="standby-shell">
+        <section class="standby-card arc-glass-panel">
+          <div class="standby-crest">
+            <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU Arcaea Emblem">
+          </div>
+          <div>
+            <p class="standby-eyebrow" id="eventSub">ACAHKU Arcaea Competition 2027</p>
+            <h1>Standby</h1>
+            <p class="standby-meta" id="eventVenue">16/01/2027 (Sat) · 13:00 - 19:30 · Competition UG103 / Spectator UG104</p>
+            <div class="standby-row">
+              <span class="standby-chip" id="sseStatus">SSE: CONNECTING...</span>
+              <span class="standby-chip" id="activeSceneChip">SCENE: START</span>
+              <a class="standby-link" href="/overlay/live.html?obs=1">Open Master OBS Live Router →</a>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/js/arcaea-score-rules.js"></script>
+  <script src="/js/arcaea-motion.js"></script>
+  <script src="/js/arcaea-components.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById('canvas');
+      window.ArcaeaMotion.applyEnvironmentFromQuery(canvas);
+      const topMount = document.getElementById('topBarMount');
+      const sseEl = document.getElementById('sseStatus');
+      const sceneChip = document.getElementById('activeSceneChip');
+      const subEl = document.getElementById('eventSub');
+      const venueEl = document.getElementById('eventVenue');
+
+      function applyState(st) {
+        if (!st) return;
+        const ev = st.event || {};
+        if (ev.theme && !new URLSearchParams(location.search).get('theme')) {
+          document.documentElement.dataset.theme = ev.theme;
+        }
+        topMount.innerHTML = window.ArcaeaComponents.renderTopBar({
+          title: ev.title || 'ACAHKU Arcaea Competition 2027',
+          status: 'BROADCAST STANDBY',
+          pills: [
+            { label: 'STAGE', value: String(st.stage || 'QUALIFIER').toUpperCase().slice(0, 8), tone: 'plum' },
+            { label: 'CANVAS', value: '1080P', tone: 'cyan' },
+          ],
+        });
+        subEl.textContent = ev.subtitle || 'The Animation and Comics Association, HKU';
+        venueEl.textContent = `${ev.date || '2027-01-16'} · ${ev.time || '13:00 - 19:30'} · ${ev.venue || 'UG103 / UG104'}`;
+        sceneChip.textContent = `LIVE SCENE: ${String(st.scene || 'start').toUpperCase()}`;
+      }
+
+      fetch('/api/public-state')
+        .then((r) => r.ok ? r.json() : null)
+        .then(applyState)
+        .catch(() => {});
+
+      const es = new EventSource('/api/events');
+      es.addEventListener('state', (evt) => {
+        sseEl.textContent = 'SSE: CONNECTED';
+        try { applyState(JSON.parse(evt.data)); } catch {}
+      });
+      es.onerror = () => { sseEl.textContent = 'SSE: RECONNECTING'; };
+    })();
+  </script>
 </body>
 </html>
