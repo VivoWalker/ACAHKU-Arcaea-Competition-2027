@@ -1,0 +1,345 @@
+{
+  "schema_version": "1.0",
+  "ingame_atlas": {
+    "plist_relpath": "assets/img/ingame.plist",
+    "texture_relpath": "assets/img/ingame.png",
+    "sheet_size": [
+      1024,
+      1
+    ],
+    "format": 3,
+    "pixel_format": "RGBA8888",
+    "frame_count": 5,
+    "frames": [
+      {
+        "frame_name": "arc_left.png",
+        "extracted_relpath": "research/extracted_sprites/ingame/arc_left.png",
+        "texture_rect": [
+          0,
+          0,
+          256,
+          1
+        ],
+        "sprite_offset": [
+          0,
+          0
+        ],
+        "sprite_source_size": [
+          256,
+          1
+        ],
+        "rotated": false
+      },
+      {
+        "frame_name": "arc_right.png",
+        "extracted_relpath": "research/extracted_sprites/ingame/arc_right.png",
+        "texture_rect": [
+          257,
+          0,
+          256,
+          1
+        ],
+        "sprite_offset": [
+          0,
+          0
+        ],
+        "sprite_source_size": [
+          256,
+          1
+        ],
+        "rotated": false
+      },
+      {
+        "frame_name": "grey.png",
+        "extracted_relpath": "research/extracted_sprites/ingame/grey.png",
+        "texture_rect": [
+          771,
+          0,
+          1,
+          1
+        ],
+        "sprite_offset": [
+          0,
+          0
+        ],
+        "sprite_source_size": [
+          1,
+          1
+        ],
+        "rotated": false
+      },
+      {
+        "frame_name": "hold.png",
+        "extracted_relpath": "research/extracted_sprites/ingame/hold.png",
+        "texture_rect": [
+          514,
+          0,
+          256,
+          1
+        ],
+        "sprite_offset": [
+          0,
+          0
+        ],
+        "sprite_source_size": [
+          256,
+          1
+        ],
+        "rotated": false
+      },
+      {
+        "frame_name": "white.png",
+        "extracted_relpath": "research/extracted_sprites/ingame/white.png",
+        "texture_rect": [
+          773,
+          0,
+          1,
+          1
+        ],
+        "sprite_offset": [
+          0,
+          0
+        ],
+        "sprite_source_size": [
+          1,
+          1
+        ],
+        "rotated": false
+      }
+    ]
+  },
+  "particle_plists": [
+    {
+      "relpath": "assets/Default/defaultParticle.plist",
+      "emitter_type": 0.0,
+      "duration": -1.0,
+      "max_particles": 200.0,
+      "particle_lifespan": 0.20000000298023224,
+      "particle_lifespan_var": 0.5,
+      "angle": 360.0,
+      "angle_var": 360.0,
+      "speed": 0.0,
+      "speed_var": 190.7899932861328,
+      "start_size": 3.369999885559082,
+      "finish_size": 30.31999969482422,
+      "start_color": [
+        0.794921875,
+        0.7879231572151184,
+        0.3375650942325592,
+        0.6399999856948853
+      ],
+      "finish_color": [
+        0.6808268427848816,
+        0.6349284052848816,
+        0.0771484375,
+        0.8399999737739563
+      ],
+      "blend_func_src": 775,
+      "blend_func_dst": 1,
+      "texture_file_name": "particleTexture.png",
+      "has_embedded_texture_data": true
+    },
+    {
+      "relpath": "assets/particle/particle_arc.plist",
+      "emitter_type": 1.0,
+      "duration": -1.0,
+      "max_particles": 5.0,
+      "particle_lifespan": 0.49,
+      "particle_lifespan_var": 0.0,
+      "angle": -52.0,
+      "angle_var": 19.0,
+      "speed": 0.0,
+      "speed_var": 0.0,
+      "start_size": 188.0,
+      "finish_size": 23.0,
+      "start_color": [
+        0.4,
+        0.2,
+        0.4,
+        1.0
+      ],
+      "finish_color": [
+        0.4,
+        0.2,
+        0.8,
+        1.0
+      ],
+      "blend_func_src": 770,
+      "blend_func_dst": 1,
+      "texture_file_name": "particle_arc.png",
+      "has_embedded_texture_data": true
+    },
+    {
+      "relpath": "assets/particle/particle_arc_mirai_light.plist",
+      "emitter_type": 1.0,
+      "duration": -1.0,
+      "max_particles": 5.0,
+      "particle_lifespan": 0.49,
+      "particle_lifespan_var": 0.0,
+      "angle": -52.0,
+      "angle_var": 19.0,
+      "speed": 0.0,
+      "speed_var": 0.0,
+      "start_size": 188.0,
+      "finish_size": 23.0,
+      "start_color": [
+        0.44,
+        0.64,
+        0.89,
+        1.0
+      ],
+      "finish_color": [
+        0.55,
+        0.64,
+        0.89,
+        1.0
+      ],
+      "blend_func_src": 770,
+      "blend_func_dst": 1,
+      "texture_file_name": "particle_arc.png",
+      "has_embedded_texture_data": true
+    },
+    {
+      "relpath": "assets/particle/particle_arc_mirai_conflict.plist",
+      "emitter_type": 1.0,
+      "duration": -1.0,
+      "max_particles": 5.0,
+      "particle_lifespan": 0.49,
+      "particle_lifespan_var": 0.0,
+      "angle": -52.0,
+      "angle_var": 19.0,
+      "speed": 0.0,
+      "speed_var": 0.0,
+      "start_size": 188.0,
+      "finish_size": 23.0,
+      "start_color": [
+        0.89,
+        0.5,
+        0.25,
+        1.0
+      ],
+      "finish_color": [
+        0.85,
+        0.4,
+        0.05,
+        1.0
+      ],
+      "blend_func_src": 770,
+      "blend_func_dst": 1,
+      "texture_file_name": "particle_arc.png",
+      "has_embedded_texture_data": true
+    }
+  ],
+  "spine_atlases": [
+    {
+      "relpath": "assets/models/char/102/Amiya_Arcaea.atlas",
+      "priority": "P2",
+      "pages": [
+        "Amiya_Arcaea.png"
+      ],
+      "region_count": 182
+    },
+    {
+      "relpath": "assets/models/char/102u/Amiya_Arcaea.atlas",
+      "priority": "P2",
+      "pages": [
+        "Amiya_Arcaea.png"
+      ],
+      "region_count": 198
+    }
+  ],
+  "svg_masks": [
+    {
+      "relpath": "assets/img/multiplayer/shape-mask.svg",
+      "width": 1115.629,
+      "height": 386.375,
+      "viewBox": "0 0 1115.629 386.375",
+      "fill_hex": "#4C4555",
+      "vertices": [
+        [
+          0.0,
+          386.369
+        ],
+        [
+          1054.4,
+          386.369
+        ],
+        [
+          1115.609,
+          274.3
+        ],
+        [
+          956.669,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "edge_angles": [
+        {
+          "from": [
+            0.0,
+            386.369
+          ],
+          "to": [
+            1054.4,
+            386.369
+          ],
+          "angle_deg": 0.0
+        },
+        {
+          "from": [
+            1054.4,
+            386.369
+          ],
+          "to": [
+            1115.609,
+            274.3
+          ],
+          "angle_deg": -61.36
+        },
+        {
+          "from": [
+            1115.609,
+            274.3
+          ],
+          "to": [
+            956.669,
+            0.0
+          ],
+          "angle_deg": -120.09
+        },
+        {
+          "from": [
+            956.669,
+            0.0
+          ],
+          "to": [
+            0.0,
+            0.0
+          ],
+          "angle_deg": 180.0
+        },
+        {
+          "from": [
+            0.0,
+            0.0
+          ],
+          "to": [
+            0.0,
+            386.369
+          ],
+          "angle_deg": 90.0
+        }
+      ],
+      "security_check": {
+        "has_script_tag": false,
+        "has_event_handler": false,
+        "has_external_url": false
+      },
+      "preview_png_relpath": "research/extracted_sprites/svg_previews/shape-mask.png"
+    }
+  ]
+}

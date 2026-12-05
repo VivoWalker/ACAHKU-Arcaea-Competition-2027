@@ -1,0 +1,41 @@
+/* Arcaea Broadcast Kit — Overlay Cascade Entrypoint
+ * Drop this file alongside ACAHKU public/overlay/common.css or import at the bottom of common.css.
+ */
+
+@import url('../assets/ui/design-tokens.css');
+@import url('../assets/ui/fonts.css');
+@import url('../assets/ui/judgements.css');
+@import url('../assets/ui/arcaea-ui.css');
+@import url('../assets/ui/song-card.css');
+@import url('../assets/ui/song-selection.css');
+
+/* ACAHKU host overlay compatibility helpers */
+body {
+  font-family: var(--broadcast-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.arc-capture-cutout {
+  position: absolute;
+  pointer-events: none;
+  background: transparent;
+}
+
+.offline-notice {
+  position: absolute;
+  right: 64px;
+  bottom: 35px;
+  font-family: var(--arc-font-display);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  background: #4d2638;
+  color: #ffffff;
+  padding: 6px 18px;
+  border-left: 3px solid #e84a5f;
+  z-index: 40;
+  display: none;
+}
+
+#canvas.is-offline .offline-notice {
+  display: block;
+}

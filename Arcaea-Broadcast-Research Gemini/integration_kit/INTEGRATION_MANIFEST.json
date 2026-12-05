@@ -1,0 +1,83 @@
+{
+  "schema": "arcaea-integration-manifest-v1",
+  "target_base_repo": {
+    "repository": "VivoWalker/ACAHKU-Phigros-Competition-2026",
+    "reference_branch": "main",
+    "reference_commit": "d87140d19540b6120a2cb014312af8e984de087d",
+    "runtime": "Node.js >=24.22.1 <25, Express 5, Socket.IO 4, vanilla HTML/CSS/UMD JS"
+  },
+  "copy_map": [
+    { "from": "integration_kit/public/assets/fonts/*", "to": "public/assets/fonts/" },
+    { "from": "integration_kit/public/assets/arcaea/**/*", "to": "public/assets/arcaea/" },
+    { "from": "integration_kit/public/assets/ui/design-tokens.css", "to": "public/assets/ui/design-tokens.css" },
+    { "from": "integration_kit/public/assets/ui/fonts.css", "to": "public/assets/ui/fonts.css" },
+    { "from": "integration_kit/public/assets/ui/judgements.css", "to": "public/assets/ui/judgements.css" },
+    { "from": "integration_kit/public/assets/ui/song-card.css", "to": "public/assets/ui/song-card.css" },
+    { "from": "integration_kit/public/assets/ui/song-selection.css", "to": "public/assets/ui/song-selection.css" },
+    { "from": "integration_kit/public/assets/ui/arcaea-ui.css", "to": "public/assets/ui/arcaea-ui.css" },
+    { "from": "integration_kit/public/overlay/arcaea-overlay.css", "to": "public/overlay/arcaea-overlay.css" },
+    { "from": "integration_kit/public/js/arcaea-score-rules.js", "to": "public/js/arcaea-score-rules.js" },
+    { "from": "integration_kit/public/js/arcaea-motion.js", "to": "public/js/arcaea-motion.js" },
+    { "from": "integration_kit/public/js/arcaea-components.js", "to": "public/js/arcaea-components.js" },
+    { "from": "integration_kit/lib/arcaea-tournament-schema.js", "to": "lib/arcaea-tournament-schema.js" }
+  ],
+  "keep_untouched": [
+    "server.js (keep Socket.IO namespaces, HTTP routes, atomic persistence lifecycle)",
+    "lib/store.js",
+    "lib/data-directory-lock.js",
+    "lib/pairing-attempts.js",
+    "lib/pairing-credentials.js",
+    "lib/obs-adapter.js",
+    "lib/backup-index.js",
+    "lib/backup-index-worker.js",
+    "public/js/socket.js",
+    "public/js/draft-storage.js",
+    "public/js/media-warmup.js"
+  ],
+  "modify_targets": [
+    { "file": "public/overlay/common.css", "action": "Import ./arcaea-overlay.css or replace Phigros visual rules while preserving #capture-mask and #canvas coordinates" },
+    { "file": "public/overlay/*.html", "action": "Load public/js/arcaea-score-rules.js, arcaea-motion.js, arcaea-components.js and render via ArcaeaComponents" },
+    { "file": "public/js/score-rules.js", "action": "Delegate or replace 1,000,000 Phigros validation with 10,000,000 + shinyPure Arcaea rules" },
+    { "file": "public/js/result-presentation.js", "action": "Render Arcaea 8-digit apostrophe score, EX+/EX..D sprites, and Pure/Far/Lost strips" },
+    { "file": "public/js/selection-roulette.js", "action": "Bind Arcaea facet roulette classes (.draw-stage/.draw-card) and PST/PRS/FTR/BYD/ETR difficulty colors" },
+    { "file": "lib/default-state.js", "action": "Seed Arcaea event metadata, song difficulties (PST/PRS/FTR/BYD/ETR), totalNotes, and tournament schema" },
+    { "file": "lib/match-rules.js", "action": "Use ArcaeaScoreRules.compare (score -> shinyPure -> far) and matchDecision" },
+    { "file": "lib/adjudication.js", "action": "Support Track Lost / Hard / Easy clear modes and Pure/ShinyPure/Far/Lost validation" },
+    { "file": "lib/state-validation.js", "action": "Validate integer scores up to 10,000,000 + maxPureCount and difficulties PST..ETR" },
+    { "file": "lib/scorekeeper.js", "action": "Accept Arcaea pure, shinyPure, far, lost inputs on score entry" },
+    { "file": "public/scorekeeper/scorekeeper.js", "action": "Replace Perfect/Good/Bad/Miss inputs with Pure (+Shiny), Far, Lost and 8-digit score formatting" },
+    { "file": "public/control/control.js", "action": "Expose Arcaea theme switcher (light/conflict/beyond), difficulty selector, and ban/pick controls" },
+    { "file": "public/host/host.js", "action": "Display Arcaea chart constants, BPM, Potential tiers, and Pure Memory / Full Recall badges" }
+  ],
+  "scene_mapping": [
+    { "scene_id": "start", "overlay": "public/overlay/start.html", "components": ["ArcaeaTopBar", "SideDialog / StartCrest"] },
+    { "scene_id": "intermission", "overlay": "public/overlay/intermission.html", "components": ["ArcaeaTopBar", "GlassPanel"] },
+    { "scene_id": "arcaea-trailer", "overlay": "public/overlay/arcaea-trailer.html", "components": ["ShutterOverlay", "BroadcastVideo"] },
+    { "scene_id": "qualifier-waiting", "overlay": "public/overlay/qualifier-waiting.html", "components": ["ArcaeaTopBar", "SeedBoard", "JacketStage"] },
+    { "scene_id": "double-elimination-waiting", "overlay": "public/overlay/double-elimination-waiting.html", "components": ["ArcaeaTopBar", "DualSideDialog", "JacketStage"] },
+    { "scene_id": "qualifier-match", "overlay": "public/overlay/qualifier-match.html", "components": ["ArcaeaTopBar", "ApertureCaptureCutouts", "CompactPlayerBar"] },
+    { "scene_id": "qualifier-processing", "overlay": "public/overlay/qualifier-processing.html", "components": ["ArcaeaTopBar", "SpinnerDiamond", "LoadingStrip"] },
+    { "scene_id": "double-elimination-processing", "overlay": "public/overlay/double-elimination-processing.html", "components": ["ArcaeaTopBar", "SpinnerDiamond", "LoadingStrip"] },
+    { "scene_id": "double-elimination-match", "overlay": "public/overlay/double-elimination-match.html", "components": ["ArcaeaTopBar", "PlayerScoreBar", "VSCenterBox", "CaptureMask", "LowerSongPill"] },
+    { "scene_id": "song-result", "overlay": "public/overlay/song-result.html", "components": ["ArcaeaTopBar", "ResultsBanner", "ResultCard", "ScoreRollup"] },
+    { "scene_id": "result", "overlay": "public/overlay/result.html", "components": ["ArcaeaTopBar", "ClearStrike", "ResultCard"] },
+    { "scene_id": "qualifier-tiebreak-announcement", "overlay": "public/overlay/qualifier-tiebreak-announcement.html", "components": ["ArcaeaTopBar", "DrawRouletteCard"] },
+    { "scene_id": "double-elimination-tiebreak-announcement", "overlay": "public/overlay/double-elimination-tiebreak-announcement.html", "components": ["ShutterOverlay", "DrawRouletteCard"] },
+    { "scene_id": "bracket", "overlay": "public/overlay/bracket.html", "components": ["ArcaeaTopBar", "ChamferedBracketNode"] },
+    { "scene_id": "song-selection", "overlay": "public/overlay/song-selection.html", "components": ["ArcaeaTopBar", "DifficultySelector", "PackHeader", "SongSelectionCell"] },
+    { "scene_id": "grand-final-announcement", "overlay": "public/overlay/grand-final-announcement.html", "components": ["BeyondTheme", "SongSelectionCell", "JacketStage"] },
+    { "scene_id": "grand-final-totals", "overlay": "public/overlay/grand-final-totals.html", "components": ["ArcaeaTopBar", "ScoreSectionBox"] },
+    { "scene_id": "grand-final-video", "overlay": "public/overlay/grand-final-video.html", "components": ["CrystalBeamCanvas", "ShutterOverlay"] },
+    { "scene_id": "final-standings", "overlay": "public/overlay/final-standings.html", "components": ["ArcaeaTopBar", "SideDialogPodium", "SeedBoard"] },
+    { "scene_id": "live", "overlay": "public/overlay/live.html", "components": ["MasterSceneRouter", "TransitionFSM", "ArcaeaOverlayCSS"] }
+  ],
+  "pixel_invariants": [
+    "Do NOT apply transform: scale(...) on .song-cell or .song-cell-inner (fixed 937x170 / 937x187 integer pixels).",
+    "Use .grade-wide translate(-60.3%, -50%) on 229x111 wide sprites (EX+, AA..D) and .grade-ex translate(-50%, -50%) on 110x110 square EX sprite.",
+    "Keep .tb-hex at width: 128px; height: 64px; align-self: flex-start inside .arc-topbar.",
+    "Keep .arc-ptt-badge span transform: translateY(-20%) so Potential stays above bottom stars on rating_0..6.png.",
+    "Keep .song-cell.banned .cell-lock-overlay at z-index: 4 underneath .corner / .side-corner at z-index: 5.",
+    "Always include isolation: isolate on transparent #canvas OBS roots so screen blend layers never turn transparent regions opaque."
+  ],
+  "licensing_notice": "Do NOT copy integration_kit/preview/sample-media/ into production public/assets/; supply tournament-licensed song jackets and partner artwork separately."
+}

@@ -1,0 +1,458 @@
+{
+  "schema_version": "1.0",
+  "project": "Arcaea 7.3.1c UI Research & Broadcast Adaptation",
+  "updated_at": "2026-12-04T21:10:00+08:00",
+  "tasks": [
+    {
+      "id": "WP-00",
+      "goal": "环境检查、建立沙盒工作目录结构与持久化 Orchestration 状态文件",
+      "priority": "P0",
+      "dependencies": [],
+      "inputs": [
+        "E:\\我的文件\\arcaea_7.3.1c",
+        "https://github.com/VivoWalker/ACAHKU-Phigros-Competition-2026"
+      ],
+      "scope": "创建目录树、验证 Python/Node/Git/Chrome 工具链、解析真实 Desktop 路径、初始化 TASKS/STATE/DECISIONS/EVIDENCE_INDEX/ANALYSIS_LOG。",
+      "expected_outputs": [
+        "research/orchestration/TASKS.json",
+        "research/orchestration/STATE.json",
+        "research/orchestration/DECISIONS.md",
+        "research/orchestration/EVIDENCE_INDEX.json",
+        "research/ANALYSIS_LOG.md",
+        "research/orchestration/handoffs/WP-00.md"
+      ],
+      "acceptance_criteria": [
+        "所有目录与初始化 JSON/MD 文件创建完毕且格式合法",
+        "明确记录只读边界与非 APK 目录 (.arcaea-broadcast-work / .dsh-acl-recovery) 处置策略"
+      ],
+      "evidence_required": [
+        "真实桌面路径验证结果",
+        "本地目录与工具能力检查结果"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "research/orchestration/TASKS.json",
+        "research/orchestration/STATE.json",
+        "research/orchestration/DECISIONS.md",
+        "research/orchestration/EVIDENCE_INDEX.json",
+        "research/ANALYSIS_LOG.md",
+        "research/orchestration/handoffs/WP-00.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 0-2: staging root, orchestration state, read-only boundary, and Desktop path verified.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-01",
+      "goal": "分析参考赛事直播系统 ACAHKU-Phigros-Competition-2026 架构、同步、场景与直播需求映射",
+      "priority": "P0",
+      "dependencies": ["WP-00"],
+      "inputs": [
+        "https://github.com/VivoWalker/ACAHKU-Phigros-Competition-2026"
+      ],
+      "scope": "只读浅克隆参考仓库，记录分支与 Commit SHA，逐文件分析 server.js、overlay、control/host/scorekeeper、lib、docs、test 等 9 个技术维度，建立 Arcaea 直播功能-视觉需求映射。",
+      "expected_outputs": [
+        "scripts/analyze_ref_repo.py",
+        "research/parsed/repo_analysis.json",
+        "docs/01-Repository-Analysis.md",
+        "research/orchestration/handoffs/WP-01.md"
+      ],
+      "acceptance_criteria": [
+        "记录精确分支名称与 Commit SHA",
+        "覆盖第 3 节全部 9 项重点分析且每项有真实文件路径和符号引用",
+        "明确区分直播架构借鉴与 Phigros 视觉/赛制不照搬边界"
+      ],
+      "evidence_required": [
+        "repo_analysis.json 中的精确代码行、Socket.IO 事件与 DOM/CSS 符号",
+        "EVIDENCE_INDEX.json 中的 EVD 条目"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/analyze_ref_repo.py",
+        "research/parsed/repo_analysis.json",
+        "docs/01-Repository-Analysis.md",
+        "research/orchestration/handoffs/WP-01.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 0-2: main/d87140d1 verified across all 9 dimensions; Phigros visual/rules boundary established.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-02",
+      "goal": "递归扫描 E:\\我的文件\\arcaea_7.3.1c 建立全量文件索引 FILE_INVENTORY.csv 与格式/哈希/优先级分类",
+      "priority": "P0",
+      "dependencies": ["WP-00"],
+      "inputs": [
+        "E:\\我的文件\\arcaea_7.3.1c"
+      ],
+      "scope": "以只读方式遍历全部子目录；魔数识别真实格式；计算文件大小与 SHA-256；检测图片尺寸与透明通道；明确隔离非 APK 点目录；输出 FILE_INVENTORY.csv、inventory_summary.json、UNRESOLVED_FILES.csv。",
+      "expected_outputs": [
+        "scripts/scan_inventory.py",
+        "research/FILE_INVENTORY.csv",
+        "research/parsed/inventory_summary.json",
+        "research/UNRESOLVED_FILES.csv",
+        "research/orchestration/handoffs/WP-02.md"
+      ],
+      "acceptance_criteria": [
+        "FILE_INVENTORY.csv 行数与 E:\\我的文件\\arcaea_7.3.1c 实际递归文件总数完全一致",
+        "每行均具明确 file_type、priority、analysis_status",
+        "同时报告含/不含非 APK 点目录的精确分母"
+      ],
+      "evidence_required": [
+        "scan_inventory.py 校验断言输出",
+        "inventory_summary.json 统计摘要"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/scan_inventory.py",
+        "research/FILE_INVENTORY.csv",
+        "research/parsed/inventory_summary.json",
+        "research/UNRESOLVED_FILES.csv",
+        "research/orchestration/handoffs/WP-02.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 0-2: 12,768 rows verified == os.walk total (8,127 APK + 4,641 dot-dir); res/e1 identified as billingclient protobuf.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-03",
+      "goal": "深度解析 CSB 布局、图集 Sprite、粒子/SVG、GLSL Shader、字体与原生引用并渲染 Contact Sheets",
+      "priority": "P0",
+      "dependencies": ["WP-02"],
+      "inputs": [
+        "research/FILE_INVENTORY.csv",
+        "E:\\我的文件\\arcaea_7.3.1c\\assets",
+        "E:\\我的文件\\arcaea_7.3.1c\\lib\\arm64-v8a\\libcocos2dcpp.so"
+      ],
+      "scope": "验证并解析全部 199 个 CSB (v2.1.0.0) 文件；切分 ingame.plist 精灵图；解析 4 个粒子 plist、2 个 Spine atlas、shape-mask.svg；解析 28 个 Shader 与 18 个字体；只读提取 libcocos2dcpp.so 引用；建立 RESOURCE_REFERENCES.json 与 ui_candidates.json 并渲染分类及高亮 Contact Sheets。",
+      "expected_outputs": [
+        "scripts/parse_csb.py",
+        "scripts/parse_atlases.py",
+        "scripts/parse_shaders_fonts_native.py",
+        "scripts/build_contact_sheets.py",
+        "research/parsed/csb_parsed.json",
+        "research/parsed/csb_summary.json",
+        "research/parsed/atlases_parsed.json",
+        "research/parsed/shaders_parsed.json",
+        "research/parsed/fonts_parsed.json",
+        "research/parsed/native_refs.json",
+        "research/RESOURCE_REFERENCES.json",
+        "research/parsed/ui_candidates.json",
+        "research/contact_sheets/",
+        "research/extracted_sprites/",
+        "research/orchestration/handoffs/WP-03.md"
+      ],
+      "acceptance_criteria": [
+        "CSB 解析器经 4 个代表性文件字节校验后再全量解析 199 个 CSB",
+        "ingame.plist 所有帧成功还原含旋转及偏移修正的 PNG",
+        "28 个 Shader 与 18 个字体全部解析完成",
+        "生成清晰的分类 Contact Sheets 与 4 张高亮总览图供 Orchestrator 视觉审查"
+      ],
+      "evidence_required": [
+        "CSB 校验日志与统计分母",
+        "Contact Sheets 图像文件与结构化 JSON"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/parse_csb.py",
+        "scripts/parse_atlases.py",
+        "scripts/parse_shaders_fonts_native.py",
+        "scripts/build_contact_sheets.py",
+        "scripts/verify_batch1.py",
+        "research/parsed/csb_parsed.json",
+        "research/parsed/csb_summary.json",
+        "research/parsed/atlases_parsed.json",
+        "research/parsed/shaders_parsed.json",
+        "research/parsed/fonts_parsed.json",
+        "research/parsed/native_refs.json",
+        "research/RESOURCE_REFERENCES.json",
+        "research/parsed/ui_candidates.json",
+        "research/contact_sheets/",
+        "research/extracted_sprites/",
+        "research/orchestration/handoffs/WP-03.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 1: verify_batch1.py passed all 5 assertions and highlight/category contact sheets visually inspected.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-04",
+      "goal": "提炼 Arcaea 视觉设计系统、字体排版、UI 组件拆解及权威 Design Tokens",
+      "priority": "P0",
+      "dependencies": ["WP-03"],
+      "inputs": [
+        "research/parsed/csb_parsed.json",
+        "research/parsed/fonts_parsed.json",
+        "research/contact_sheets/"
+      ],
+      "scope": "分析 Light/Conflict/Colorless/Beyond 等视觉主题、颜色、几何斜切、排版及核心 UI 组件；产出 DESIGN_TOKENS.json / DESIGN_TOKENS.css 及 docs/02..05。",
+      "expected_outputs": [
+        "research/DESIGN_TOKENS.json",
+        "research/DESIGN_TOKENS.css",
+        "docs/02-Game-Resource-Analysis.md",
+        "docs/03-Visual-Design-System.md",
+        "docs/04-Typography.md",
+        "docs/05-UI-Components.md"
+      ],
+      "acceptance_criteria": [
+        "严格区分 Verified/Observed/Inferred/Proposed 数值",
+        "DESIGN_TOKENS.json 与 DESIGN_TOKENS.css 完全一致"
+      ],
+      "evidence_required": [
+        "CSB 节点色值/几何/字号证据",
+        "Visual inspection logs"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/probe_colors.py",
+        "scripts/build_design_tokens.py",
+        "scripts/probe_components.py",
+        "research/DESIGN_TOKENS.json",
+        "research/DESIGN_TOKENS.css",
+        "research/parsed/component_probe.txt",
+        "docs/02-Game-Resource-Analysis.md",
+        "docs/03-Visual-Design-System.md",
+        "docs/04-Typography.md",
+        "docs/05-UI-Components.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 2: 62/62 tokens exact match, 16 UI components verified, 18 fonts audited.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-05",
+      "goal": "研究动画参数、CSB 时间轴、Shader 动效与赛事转场状态机",
+      "priority": "P0",
+      "dependencies": ["WP-03"],
+      "inputs": [
+        "research/parsed/csb_parsed.json",
+        "research/parsed/shaders_parsed.json",
+        "research/parsed/native_refs.json"
+      ],
+      "scope": "提取并编号 ANIM-xxx；建立时间轴、关键帧、缓动曲线与工程化转场状态机；产出 ANIMATION_CATALOG.json 及 docs/06..07。",
+      "expected_outputs": [
+        "research/ANIMATION_CATALOG.json",
+        "docs/06-Motion-Design.md",
+        "docs/07-Scene-Transitions.md"
+      ],
+      "acceptance_criteria": [
+        "绝不使用笼统动效描述，区分原游戏参数与 Web 复现建议",
+        "覆盖快速重触发、中断、恢复与状态同步"
+      ],
+      "evidence_required": [
+        "CSB TimeLine/Easing 原始帧数据",
+        "GLSL Shader 数学公式分析"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/build_animation_catalog.py",
+        "research/ANIMATION_CATALOG.json",
+        "docs/06-Motion-Design.md",
+        "docs/07-Scene-Transitions.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 2: 22/22 animations validated across 18 fields + 6-state Broadcast FSM.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-06",
+      "goal": "逐项视觉审查 UI 候选素材，完成去重、S/A/B/C/Excluded 评级、目录整理与说明生成",
+      "priority": "P0",
+      "dependencies": ["WP-03"],
+      "inputs": [
+        "research/parsed/ui_candidates.json",
+        "research/contact_sheets/",
+        "research/RESOURCE_REFERENCES.json"
+      ],
+      "scope": "逐项视觉核查并标注用途、证据等级、去重结果及变体保留；生成权威清单、ASSET_CATALOG.md、ASSET_PREVIEW.html、ASSET_MANIFEST.* 与 EXCLUDED_ASSETS.csv。",
+      "expected_outputs": [
+        "research/EXCLUDED_ASSETS.csv",
+        "asset_pack/ASSET_CATALOG.md",
+        "asset_pack/ASSET_MANIFEST.csv",
+        "asset_pack/ASSET_MANIFEST.json",
+        "asset_pack/ASSET_PREVIEW.html",
+        "asset_pack/LICENSE_AND_PROVENANCE.md"
+      ],
+      "acceptance_criteria": [
+        "S/A/B 级素材均配唯一 UI-xxxx ID 与独立完整条目",
+        "变体状态不误删，哈希与相对路径一致"
+      ],
+      "evidence_required": [
+        "逐项视觉审查记录",
+        "去重及哈希校验报告"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/curate_assets.py",
+        "research/EXCLUDED_ASSETS.csv",
+        "asset_pack/ASSET_CATALOG.md",
+        "asset_pack/ASSET_MANIFEST.csv",
+        "asset_pack/ASSET_MANIFEST.json",
+        "asset_pack/ASSET_PREVIEW.html",
+        "asset_pack/README.md",
+        "asset_pack/LICENSE_AND_PROVENANCE.md",
+        "asset_pack/contact-sheets/"
+      ],
+      "review_notes": "Accepted at Stage Gate 2: 470 S/A/B curated across 17 dirs + 879 C + 2640 Excluded = 3,989; contact sheets visually verified; SHA-256 100% matched.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-07",
+      "goal": "制定 19 个赛事直播场景视觉与工程适配方案",
+      "priority": "P0",
+      "dependencies": ["WP-01", "WP-04", "WP-05", "WP-06"],
+      "inputs": [
+        "docs/01-Repository-Analysis.md",
+        "research/DESIGN_TOKENS.json",
+        "research/ANIMATION_CATALOG.json"
+      ],
+      "scope": "逐场景覆盖 Opening 到 Ending 全部 19 个潜在赛事画面，明确原游戏参考、UI-xxxx、ANIM-xxx、图层、状态接口及授权边界。",
+      "expected_outputs": [
+        "docs/08-Broadcast-Adaptation.md",
+        "docs/09-Web-Implementation-Guide.md",
+        "docs/10-Technical-Limitations.md"
+      ],
+      "acceptance_criteria": [
+        "19 个场景 9 项必答要点完整",
+        "可读性与 16:9 适配优先，标记未确认授权素材"
+      ],
+      "evidence_required": [
+        "Asset ID 与 Animation ID 交叉引用核对"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/verify_batch2.py",
+        "docs/08-Broadcast-Adaptation.md",
+        "docs/09-Web-Implementation-Guide.md",
+        "docs/10-Technical-Limitations.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 2: all 19 scenarios x 9 points complete; 0 fabricated IDs.",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-08",
+      "goal": "开发独立可运行、兼容 OBS 1920x1080 透明背景的 HTML/CSS/JS 组件与动效 Demo Gallery",
+      "priority": "P0",
+      "dependencies": ["WP-04", "WP-05", "WP-06"],
+      "inputs": [
+        "research/DESIGN_TOKENS.css",
+        "research/ANIMATION_CATALOG.json"
+      ],
+      "scope": "编写 demos/index.html 及 components/、animations/、transitions/ 独立可运行模块并执行本地 Chrome 自动化测试与关键帧截图。",
+      "expected_outputs": [
+        "demos/index.html",
+        "demos/README.md",
+        "demos/components/",
+        "demos/animations/",
+        "demos/transitions/"
+      ],
+      "acceptance_criteria": [
+        "无在线依赖、透明背景支持、1920x1080 布局正常、重复及快速中断无残留",
+        "经过真实 Chrome 无头/自动化测试及截图核验"
+      ],
+      "evidence_required": [
+        "自动化测试日志",
+        "关键帧与布局截图"
+      ],
+      "status": "accepted",
+      "attempts": 2,
+      "blockers": [],
+      "result_paths": [
+        "demos/index.html",
+        "demos/README.md",
+        "demos/assets/",
+        "demos/components/",
+        "demos/animations/",
+        "demos/transitions/",
+        "scripts/test_demos_chrome.mjs",
+        "research/parsed/demo_test_report.json",
+        "research/demo_screenshots/",
+        "research/orchestration/handoffs/WP-08.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 3: Chrome CDP 14/14 PASSED + Pillow 44.0% alpha punch-out verified + visual QA fixes re-verified",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-09",
+      "goal": "汇总技术文档、研究索引并打包生成 Arcaea-UI-Asset-Pack.zip",
+      "priority": "P0",
+      "dependencies": ["WP-06", "WP-07", "WP-08"],
+      "inputs": [
+        "docs/",
+        "demos/",
+        "research/",
+        "asset_pack/"
+      ],
+      "scope": "生成 docs/00-Executive-Summary.md、完善 scripts/ 可复现脚本、构建并解压校验 Arcaea-UI-Asset-Pack.zip、同步输出至桌面最终目录。",
+      "expected_outputs": [
+        "docs/00-Executive-Summary.md",
+        "Arcaea-UI-Asset-Pack.zip"
+      ],
+      "acceptance_criteria": [
+        "ZIP 解压可用且内部预览页相对路径全部有效",
+        "所有第 10 节交付物位于 Desktop\\Arcaea-Broadcast-Research"
+      ],
+      "evidence_required": [
+        "ZIP 解压测试及链接校验"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "docs/00-Executive-Summary.md",
+        "Arcaea-UI-Asset-Pack.zip",
+        "scripts/build_asset_pack_zip.py",
+        "research/parsed/zip_verification.json",
+        "research/orchestration/handoffs/WP-09.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 3: ZIP 43.54 MB (490 entries, CRC OK, 470/470 SHA-256 & image/link verified); docs/00 completed",
+      "next_action": "Complete"
+    },
+    {
+      "id": "WP-10",
+      "goal": "执行独立最终质量验收检查并生成 11-Validation-Report.md",
+      "priority": "P0",
+      "dependencies": ["WP-09"],
+      "inputs": [
+        "Desktop\\Arcaea-Broadcast-Research"
+      ],
+      "scope": "执行独立校验脚本检查第 11 节文件扫描、素材、文档引用与 Demo 测试全部标准，修复发现问题并重测，编写最终验收报告。",
+      "expected_outputs": [
+        "scripts/verify_final.py",
+        "docs/11-Validation-Report.md",
+        "research/orchestration/reviews/FINAL_ACCEPTANCE.md"
+      ],
+      "acceptance_criteria": [
+        "第 11.1–11.4 项实测通过且无虚构指标",
+        "所有工作包最终状态写回持久化状态文件"
+      ],
+      "evidence_required": [
+        "独立验证脚本运行结果",
+        "修复与重验记录"
+      ],
+      "status": "accepted",
+      "attempts": 1,
+      "blockers": [],
+      "result_paths": [
+        "scripts/verify_final.py",
+        "research/parsed/final_verification.json",
+        "research/UNRESOLVED_FILES.csv",
+        "docs/11-Validation-Report.md",
+        "research/orchestration/handoffs/WP-10.md",
+        "research/orchestration/reviews/FINAL_ACCEPTANCE.md"
+      ],
+      "review_notes": "Accepted at Stage Gate 3: verify_final.py exited 0 post-final-edit across all 11.1-11.4 checks",
+      "next_action": "Complete"
+    }
+  ]
+}

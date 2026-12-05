@@ -1,0 +1,592 @@
+[
+  {
+    "sheet": "sheet_bg_scenery_review_01.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_02.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_03.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_04.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_05.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_06.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_07.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_08.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_09.png",
+    "group": "bg_scenery_review",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_bg_scenery_review_10.png",
+    "group": "bg_scenery_review",
+    "count": 13
+  },
+  {
+    "sheet": "sheet_ingame_hud_atlas_01.png",
+    "group": "ingame_hud_atlas",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_ingame_hud_atlas_02.png",
+    "group": "ingame_hud_atlas",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_ingame_hud_atlas_03.png",
+    "group": "ingame_hud_atlas",
+    "count": 8
+  },
+  {
+    "sheet": "sheet_lighting_particles_masks_01.png",
+    "group": "lighting_particles_masks",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_lighting_particles_masks_02.png",
+    "group": "lighting_particles_masks",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_lighting_particles_masks_03.png",
+    "group": "lighting_particles_masks",
+    "count": 19
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_01.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_02.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_03.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_04.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_05.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_06.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_07.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_08.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_09.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_10.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_11.png",
+    "group": "multiplayer_ranking",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_multiplayer_ranking_12.png",
+    "group": "multiplayer_ranking",
+    "count": 23
+  },
+  {
+    "sheet": "sheet_results_grade_clear_01.png",
+    "group": "results_grade_clear",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_results_grade_clear_02.png",
+    "group": "results_grade_clear",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_results_grade_clear_03.png",
+    "group": "results_grade_clear",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_results_grade_clear_04.png",
+    "group": "results_grade_clear",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_results_grade_clear_05.png",
+    "group": "results_grade_clear",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_results_grade_clear_06.png",
+    "group": "results_grade_clear",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_results_grade_clear_07.png",
+    "group": "results_grade_clear",
+    "count": 34
+  },
+  {
+    "sheet": "sheet_songselect_01.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_02.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_03.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_04.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_05.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_06.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_07.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_08.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_09.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_10.png",
+    "group": "songselect",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_songselect_11.png",
+    "group": "songselect",
+    "count": 35
+  },
+  {
+    "sheet": "sheet_startup_loading_transitions_01.png",
+    "group": "startup_loading_transitions",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_startup_loading_transitions_02.png",
+    "group": "startup_loading_transitions",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_startup_loading_transitions_03.png",
+    "group": "startup_loading_transitions",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_startup_loading_transitions_04.png",
+    "group": "startup_loading_transitions",
+    "count": 31
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_01.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_02.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_03.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_04.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_05.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_06.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_07.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_08.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_09.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_topbar_mainmenu_dialog_10.png",
+    "group": "topbar_mainmenu_dialog",
+    "count": 20
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_01.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_02.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_03.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_04.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_05.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_06.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_07.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_08.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_09.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_10.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_11.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_12.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_13.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_14.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_15.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_16.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_17.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_18.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_19.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_20.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_21.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_22.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_23.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_24.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_25.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_26.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_27.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_28.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_29.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_30.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_31.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_32.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_33.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_34.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_35.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_36.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_37.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_38.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_39.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_40.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_41.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_42.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_43.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_44.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_45.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_46.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_47.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_48.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_49.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_50.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_51.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_52.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_53.png",
+    "group": "world_course_story_misc",
+    "count": 36
+  },
+  {
+    "sheet": "sheet_world_course_story_misc_54.png",
+    "group": "world_course_story_misc",
+    "count": 26
+  },
+  {
+    "sheet": "highlight_01_songselect_diff.png",
+    "group": "highlight",
+    "count": 36
+  },
+  {
+    "sheet": "highlight_02_results_grade_clear.png",
+    "group": "highlight",
+    "count": 36
+  },
+  {
+    "sheet": "highlight_03_multiplayer_hud_topbar.png",
+    "group": "highlight",
+    "count": 36
+  },
+  {
+    "sheet": "highlight_04_transitions_frames_glow.png",
+    "group": "highlight",
+    "count": 36
+  }
+]

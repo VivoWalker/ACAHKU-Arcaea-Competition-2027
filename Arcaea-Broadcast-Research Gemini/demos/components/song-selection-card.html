@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Component Demo — Song Selection &amp; Difficulty Bar (Arcaea In-Game UI)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .song-stage {
+    position: relative; z-index: 5;
+    width: 1920px; height: 1080px;
+    overflow: hidden;
+  }
+
+  /* =========================================================================
+   * 1. Top-Left Difficulty Selector (DifficultySelector.csb 1:1 Native Texture Scale)
+   * UI-0027 (596x226) <-> UI-0026 (760x226), buttons UI-0094..0103
+   * ========================================================================= */
+  .diff-selector-bar {
+    position: absolute; left: 0; top: 84px; width: 596px; height: 226px; z-index: 12;
+    background: url('../../asset_pack/02_song_selection/UI-0027_song_score_tab.png') left top / 596px 226px no-repeat;
+    transition: width var(--arc-motion-mid, 280ms) var(--arc-ease-cubic-out);
+  }
+  .diff-selector-bar.has-byd {
+    width: 760px;
+    background-image: url('../../asset_pack/02_song_selection/UI-0026_song_score_tab-byd.png');
+    background-size: 760px 226px;
+  }
+
+  .diff-tab {
+    position: absolute; top: 4px; height: 124px; border: 0; padding: 0;
+    background: transparent left top / 100% 100% no-repeat; cursor: pointer;
+    transition: transform 160ms var(--arc-ease-cubic-out), filter 160ms, opacity 200ms;
+  }
+  .diff-tab.diff-pst { left: -44px; width: 293px; z-index: 1; background-image: url('../../asset_pack/04_difficulty/UI-0094_difficulty_selector_0.png'); }
+  .diff-tab.diff-pst.active { background-image: url('../../asset_pack/04_difficulty/UI-0095_difficulty_selector_0_selected.png'); z-index: 5; }
+  .diff-tab.diff-prs { left: 199px; width: 218px; z-index: 2; background-image: url('../../asset_pack/04_difficulty/UI-0096_difficulty_selector_1.png'); }
+  .diff-tab.diff-prs.active { background-image: url('../../asset_pack/04_difficulty/UI-0097_difficulty_selector_1_selected.png'); z-index: 5; }
+  .diff-tab.diff-ftr { left: 367px; width: 218px; z-index: 3; background-image: url('../../asset_pack/04_difficulty/UI-0098_difficulty_selector_2.png'); }
+  .diff-tab.diff-ftr.active { background-image: url('../../asset_pack/04_difficulty/UI-0099_difficulty_selector_2_selected.png'); z-index: 5; }
+
+  /* Slot 4: BEYOND or ETERNAL in real Arcaea (shown cleanly only when has-byd is expanded) */
+  .diff-tab.diff-byd {
+    left: 539px; width: 209px; z-index: 4;
+    opacity: 0; pointer-events: none; transform: translateX(-18px);
+    background-image: url('../../asset_pack/04_difficulty/UI-0100_difficulty_selector_3.png');
+  }
+  .diff-tab.diff-byd.active { background-image: url('../../asset_pack/04_difficulty/UI-0101_difficulty_selector_3_selected.png'); z-index: 5; }
+  .diff-tab.diff-byd.is-etr { background-image: url('../../asset_pack/04_difficulty/UI-0102_difficulty_selector_4.png'); }
+  .diff-tab.diff-byd.is-etr.active { background-image: url('../../asset_pack/04_difficulty/UI-0103_difficulty_selector_4_selected.png'); z-index: 5; }
+  .diff-selector-bar.has-byd .diff-tab.diff-byd {
+    opacity: 1; pointer-events: auto; transform: translateX(0);
+  }
+  .diff-tab.active { filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.52)); }
+
+  /* Level digit positioned cleanly ABOVE the built-in PAST/PRESENT/FUTURE/BEYOND text */
+  .diff-tab .d-lvl {
+    position: absolute; top: 47px; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-display); font-size: 34px; font-weight: 600; color: #ffffff;
+    line-height: 1; white-space: nowrap; pointer-events: none;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.88), 0 0 2px rgba(0, 0, 0, 0.9);
+  }
+  .diff-tab.diff-pst .d-lvl { left: 189px; }
+  .diff-tab.diff-prs .d-lvl,
+  .diff-tab.diff-ftr .d-lvl { left: 114px; }
+  .diff-tab.diff-byd .d-lvl { left: 113px; }
+  .diff-tab .d-lvl sup { font-size: 20px; font-weight: 600; vertical-align: super; margin-left: 1px; }
+
+  /* High Score Strip inside UI-0027/0026 bottom bar (y=132..201 -> top:129px, h:70px) */
+  .diff-hs-readout {
+    position: absolute; left: 32px; top: 129px; width: 492px; height: 70px;
+    display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+  }
+  .diff-hs-score {
+    font-family: var(--arc-font-score); font-size: 46px; font-weight: 700; color: #ffffff;
+    letter-spacing: 0.03em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+  }
+  .diff-hs-grade {
+    width: 112px; height: 54px;
+    background: url('../../asset_pack/07_score_and_results/UI-0227_explus.png') center / contain no-repeat;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+  }
+
+  /* =========================================================================
+   * 2. Pack Header Badge (UI-0083_song_currentpack.png 439x173 -> 352x139)
+   * ========================================================================= */
+  .pack-header-card {
+    position: absolute; left: 738px; top: 88px; width: 352px; height: 139px; z-index: 11;
+    background: url('../../asset_pack/03_song_pack/UI-0083_song_currentpack.png') center / 100% 100% no-repeat;
+    filter: drop-shadow(0 8px 18px rgba(10, 6, 18, 0.42));
+  }
+  .pack-cap {
+    position: absolute; left: 0; right: 0; top: 34px; text-align: center;
+    font-family: var(--arc-font-display); font-size: 13px; color: #d8cceb; letter-spacing: 0.14em;
+  }
+  .pack-name {
+    position: absolute; left: 0; right: 0; top: 53px; text-align: center;
+    font-family: var(--arc-font-ui); font-size: 22px; font-weight: 600; color: #ffffff;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  }
+  .pack-stat-f, .pack-stat-c {
+    position: absolute; top: 99px; font-family: var(--arc-font-display); font-size: 20px; font-weight: 600; color: #4f4162;
+  }
+  .pack-stat-f { left: 96px; }
+  .pack-stat-c { left: 186px; }
+
+  /* =========================================================================
+   * 3. Left Song Meta + Compact Leaderboard + Square Jacket (matches Real Game)
+   * ========================================================================= */
+  .song-meta-col {
+    position: absolute; left: 36px; top: 334px; width: 346px; z-index: 10;
+  }
+  .song-title-lg {
+    font-family: var(--arc-font-ui); font-size: 44px; font-weight: 600; color: #ffffff;
+    line-height: 1.08; margin: 0; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.82);
+  }
+  .song-artist {
+    font-family: var(--arc-font-ui); font-size: 23px; color: #efe7f7; margin-top: 6px;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.78);
+  }
+  .song-bpm {
+    font-family: var(--arc-font-display); font-size: 17px; color: #cfc3df; margin-top: 4px;
+    letter-spacing: 0.04em; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.78);
+  }
+  html[data-theme="light"] .song-title-lg { color: #2f263c; text-shadow: 0 2px 10px rgba(255, 255, 255, 0.85); }
+  html[data-theme="light"] .song-artist { color: #4b3e5e; text-shadow: none; }
+  html[data-theme="light"] .song-bpm { color: #5b4d6f; text-shadow: none; }
+
+  .seed-board { margin-top: 26px; width: 336px; }
+  .seed-board-head {
+    width: 280px; height: 42px; padding-left: 18px; display: flex; align-items: center;
+    background: url('../../asset_pack/02_song_selection/UI-0031_scorelist_header.png') left center / 100% 100% no-repeat;
+    font-family: var(--arc-font-display); font-size: 16px; font-weight: 600; color: #362f42; letter-spacing: 0.06em;
+  }
+  .seed-rows { margin-top: 8px; display: flex; flex-direction: column; gap: 7px; }
+  .seed-row {
+    height: 52px; padding: 0 18px 0 12px; display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(90deg, rgba(66, 51, 88, 0.92), rgba(46, 35, 65, 0.86));
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+    color: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+  .seed-row-l { display: flex; align-items: center; gap: 10px; }
+  .seed-rank { font-family: var(--arc-font-score); font-size: 17px; font-weight: 700; color: #ffd97d; width: 14px; text-align: center; }
+  .seed-ava {
+    width: 34px; height: 34px; flex: 0 0 auto; overflow: hidden;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    border: 1px solid rgba(255, 255, 255, 0.65); background: #261b35;
+  }
+  .seed-ava img { width: 100%; height: 100%; object-fit: cover; }
+  .seed-nm { font-family: var(--arc-font-ui); font-size: 15px; font-weight: 600; color: #fff; line-height: 1.1; }
+  .seed-sc { font-family: var(--arc-font-score); font-size: 19px; font-weight: 700; color: #e9e2f5; line-height: 1.1; }
+  .seed-tag { font-family: var(--arc-font-display); font-size: 13px; font-weight: 600; color: #9de8ff; }
+
+  .jacket-stage {
+    position: absolute; left: 400px; top: 344px; width: 492px; height: 493px; z-index: 9;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .jacket-aura {
+    position: absolute; width: 620px; height: 620px; pointer-events: none; opacity: 0.72; mix-blend-mode: screen;
+    background: url('../../asset_pack/14_lighting_and_particles/UI-0433_jacket_glow.png') center / contain no-repeat;
+  }
+  .jacket-back {
+    position: absolute; inset: 0;
+    background: url('../../asset_pack/02_song_selection/UI-0065_song_jacket_back_dark.png') center / 100% 100% no-repeat;
+  }
+  html[data-theme="light"] .jacket-back {
+    background-image: url('../../asset_pack/02_song_selection/UI-0069_song_jacket_back_light.png');
+  }
+  .jacket-card {
+    position: relative; width: 422px; height: 422px; transform: translate(-11px, -11px);
+    overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 12px 28px rgba(10, 6, 18, 0.45);
+  }
+  .jacket-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* =========================================================================
+   * 4. Right-Side Vertical Song List (SongSelectionCell.csb True 1:1 Integer Pixels)
+   * UI-0045 (127x187), UI-0014..18 (167x105), UI-0020 (167x44), UI-0022..25 (787x177)
+   * All solid top=19, mid < seam & strip top=123, bottom=166..167 (0 fractional scaling!)
+   * ========================================================================= */
+  .cell-list {
+    position: absolute; right: 0; top: 194px; width: 940px; z-index: 12;
+    display: flex; flex-direction: column; gap: 4px; align-items: flex-end;
+  }
+  .song-cell {
+    position: relative; width: 937px; height: 170px; cursor: pointer;
+    filter: drop-shadow(0 10px 22px rgba(10, 6, 18, 0.44));
+    transition: transform var(--arc-motion-fast) var(--arc-ease-cubic-out), filter 180ms;
+  }
+  .song-cell.selected {
+    transform: translateX(-34px);
+    filter: drop-shadow(0 14px 30px rgba(82, 195, 238, 0.42));
+  }
+  .song-cell-inner {
+    position: absolute; right: 0; top: -8px; width: 937px; height: 187px;
+  }
+
+  /* Slanted jacket strip inset 1px inside UI-0016/0020/0025 (y=20..166) */
+  .cell-jacket {
+    position: absolute; left: 126px; top: 20px; width: 358px; height: 146px; z-index: 1; overflow: hidden;
+    clip-path: polygon(32px 0, 100% 0, 298px 102px, 323px 146px, 24px 146px, 0 103px);
+    background: #1d1529;
+  }
+  .cell-jacket img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .song-cell.selected .cell-jacket img { filter: brightness(0.56); }
+  .cell-start-wm {
+    display: none; position: absolute; left: 60px; right: 56px; top: 0; height: 103px; z-index: 2;
+    align-items: center; justify-content: center;
+    font-family: var(--arc-font-score); font-size: 48px; font-weight: 700; letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.90); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .song-cell.selected .cell-start-wm { display: flex; }
+
+  /* UI-0022..0025 Right Frame (819x184 * 0.961 = 787x177 at x=150, y=5 -> solid y=19..167) */
+  .cell-right-bg {
+    position: absolute; left: 150px; top: 5px; width: 787px; height: 177px; z-index: 2; pointer-events: none;
+    background: url('../../asset_pack/02_song_selection/UI-0022_song_cell_right.png') left top / 100% 100% no-repeat;
+  }
+  .song-cell.selected .cell-right-bg { background-image: url('../../asset_pack/02_song_selection/UI-0025_song_cell_right_selected.png'); }
+  .song-cell.diff-byd .cell-right-bg { background-image: url('../../asset_pack/02_song_selection/UI-0023_song_cell_right_beyond.png'); }
+  .song-cell.diff-byd.selected .cell-right-bg { background-image: url('../../asset_pack/02_song_selection/UI-0024_song_cell_right_beyond_selected.png'); }
+
+  /* Left < Chevron: UI-0014..0018 Corner (x=48, y=18, solid y=19..122) + UI-0019..0021 Side Corner (x=48, y=123, solid y=123..166) */
+  .song-cell .corner {
+    position: absolute; left: 48px; top: 18px; width: 167px; height: 105px; z-index: 5;
+    background: url('../../asset_pack/02_song_selection/UI-0016_song_cell_corner_2.png') center / 100% 100% no-repeat;
+    display: flex; align-items: center; justify-content: center; padding-right: 4px; color: #ffffff;
+  }
+  .song-cell.diff-pst .corner { background-image: url('../../asset_pack/02_song_selection/UI-0014_song_cell_corner_0.png'); }
+  .song-cell.diff-prs .corner { background-image: url('../../asset_pack/02_song_selection/UI-0015_song_cell_corner_1.png'); }
+  .song-cell.diff-ftr .corner { background-image: url('../../asset_pack/02_song_selection/UI-0016_song_cell_corner_2.png'); }
+  .song-cell.diff-byd .corner { background-image: url('../../asset_pack/02_song_selection/UI-0017_song_cell_corner_3.png'); }
+  .song-cell.diff-etr .corner { background-image: url('../../asset_pack/02_song_selection/UI-0018_song_cell_corner_4.png'); }
+  .song-cell .corner .lvl {
+    font-family: var(--arc-font-display); font-size: 48px; font-weight: 600; line-height: 1;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+  }
+  .song-cell .corner .lvl sup { font-size: 26px; margin-left: 1px; }
+
+  .song-cell .side-corner {
+    position: absolute; left: 48px; top: 123px; width: 167px; height: 44px; z-index: 5; pointer-events: none;
+    background: url('../../asset_pack/02_song_selection/UI-0020_song_cell_corner_dark.png') center / 100% 100% no-repeat;
+  }
+  html[data-theme="light"] .song-cell .side-corner {
+    background-image: url('../../asset_pack/02_song_selection/UI-0021_song_cell_corner_light.png');
+  }
+
+  /* UI-0045 Selected Outer Chevron Bracket (127x187 at x=0, y=0 -> solid y=19..167, inner < vertex=(50,123)) */
+  .cell-selected-piece {
+    display: none; position: absolute; left: 0; top: 0; width: 127px; height: 187px; z-index: 6; pointer-events: none;
+    background: url('../../asset_pack/02_song_selection/UI-0045_song_cell_selected_piece.png') left top / 100% 100% no-repeat;
+  }
+  .song-cell.selected .cell-selected-piece { display: block; }
+  .song-cell.diff-byd.selected .cell-selected-piece {
+    background-image: url('../../asset_pack/02_song_selection/UI-0046_song_cell_selected_piece_beyond.png');
+  }
+
+  /* Song Title anchored cleanly inside dark bottom strip of UI-0022/0025 (y=123..167) */
+  .cell-title {
+    position: absolute; left: 192px; top: 145px; transform: translateY(-50%); z-index: 5; max-width: 450px;
+    font-family: var(--arc-font-ui); font-size: 26px; font-weight: 500; color: #ffffff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96), 0 0 3px rgba(0, 0, 0, 0.96);
+  }
+
+  /* Grade + Clear aligned dead-center with UI-0022/0025 ovals (x=150+373=523 & x=150+489=639) */
+  .cell-grade-icon {
+    position: absolute; left: 523px; top: 72px; transform: translate(-60.3%, -50%);
+    width: 140px; height: 68px; z-index: 3; pointer-events: none;
+    background: url('../../asset_pack/07_score_and_results/UI-0227_explus.png') center / contain no-repeat;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+  }
+  .cell-clear-icon {
+    position: absolute; left: 639px; top: 73px; transform: translate(-50%, -50%);
+    width: 84px; height: 84px; z-index: 3; pointer-events: none;
+    background: center / contain no-repeat;
+  }
+  .song-cell.banned .cell-grade-icon,
+  .song-cell.banned .cell-clear-icon { opacity: 0; }
+  .cell-clear-icon.clr-full { background-image: url('../../asset_pack/07_score_and_results/UI-0242_full.png'); }
+  .cell-clear-icon.clr-normal { background-image: url('../../asset_pack/07_score_and_results/UI-0257_normal.png'); }
+
+  /* Compact Tournament Draft Badge tucked cleanly on right margin */
+  .status-col { position: absolute; right: 26px; top: 73px; transform: translateY(-50%); z-index: 5; }
+  .bp-badge {
+    display: inline-block; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    padding: 8px 24px; font-family: var(--arc-font-display); font-weight: 600; font-size: 18px;
+    letter-spacing: 0.08em; color: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  }
+  .bp-pick { background: var(--arc-clear-pure, #2F737B); }
+  .bp-ban { background: var(--arc-clear-fail, #843850); }
+  .bp-pool { background: #5a4278; }
+
+  .cell-lock-overlay {
+    position: absolute; left: 148px; right: 16px; top: 19px; height: 148px; z-index: 4;
+    clip-path: polygon(54px 0, 100% 0, 100% 100%, 24px 100%, 0 104px);
+    background: rgba(16, 11, 24, 0.86); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    color: #ffd7df; font-family: var(--arc-font-display); font-size: 28px; font-weight: 600; letter-spacing: 0.16em;
+    opacity: 0; pointer-events: none;
+  }
+  .cell-lock-overlay img { width: 32px; height: 47px; object-fit: contain; }
+  .song-cell.banned .cell-lock-overlay { opacity: 1; }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div class="arc-topbar">
+      <div class="tb-left"><span class="tb-diamond"></span><span>Select a Song — Semifinal BO5</span></div>
+      <div class="tb-status" id="statusPill">CONFLICT SIDE // ACTIVE</div>
+      <div class="tb-pills">
+        <div class="tb-pill-group"><span class="tb-pill-lbl">Pool</span><div class="tb-hex cyan">4</div></div>
+        <div class="tb-pill-group"><span class="tb-pill-lbl">Mode</span><div class="tb-hex plum">BO5</div></div>
+      </div>
+    </div>
+
+    <div class="song-stage">
+      <!-- Top-Left Difficulty Selector (DifficultySelector.csb) -->
+      <div class="diff-selector-bar" id="diffBar">
+        <button class="diff-tab diff-pst" data-diff="pst" data-lvl="6" aria-label="PAST 6"><span class="d-lvl">6</span></button>
+        <button class="diff-tab diff-prs" data-diff="prs" data-lvl="9" aria-label="PRESENT 9"><span class="d-lvl">9</span></button>
+        <button class="diff-tab diff-ftr active" data-diff="ftr" data-lvl="11" aria-label="FUTURE 11"><span class="d-lvl">11</span></button>
+        <button class="diff-tab diff-byd" data-diff="byd" data-lvl="11+" aria-label="BEYOND 11+"><span class="d-lvl">11<sup>+</sup></span></button>
+        <div class="diff-hs-readout">
+          <span class="diff-hs-score arc-score-num" id="diffScore">09'984'120</span>
+          <div class="diff-hs-grade" aria-label="EX+"></div>
+        </div>
+      </div>
+
+      <!-- Upper-Center Pack Card (UI-0083) -->
+      <div class="pack-header-card">
+        <div class="pack-cap">PACK &nbsp; 4 / 4</div>
+        <div class="pack-name">Semifinal Pool</div>
+        <div class="pack-stat-f">2</div>
+        <div class="pack-stat-c">3 / 4</div>
+      </div>
+
+      <!-- Left Meta + Match Seed Leaderboard -->
+      <div class="song-meta-col">
+        <h1 class="song-title-lg" id="focusTitle">Fracture Ray</h1>
+        <div class="song-artist" id="focusArtist">Sakuzyo</div>
+        <div class="song-bpm" id="focusBpm">BPM: 200 // PICK P1</div>
+
+        <div class="seed-board">
+          <div class="seed-board-head">Match Seeds</div>
+          <div class="seed-rows">
+            <div class="seed-row"><div class="seed-row-l"><span class="seed-rank">1</span><div class="seed-ava"><img src="../assets/game-media/char_hikari.png" alt="Hikari"></div><div><div class="seed-nm">Hikari_Ace</div><div class="seed-sc">09'984'120</div></div></div><span class="seed-tag">EX+</span></div>
+            <div class="seed-row"><div class="seed-row-l"><span class="seed-rank">2</span><div class="seed-ava"><img src="../assets/game-media/char_tairitsu.png" alt="Tairitsu"></div><div><div class="seed-nm">Tairitsu_K</div><div class="seed-sc">09'975'711</div></div></div><span class="seed-tag">EX+</span></div>
+            <div class="seed-row"><div class="seed-row-l"><span class="seed-rank">3</span><div class="seed-ava"><img src="../assets/game-media/char_hikari.png" alt="Kou"></div><div><div class="seed-nm">Kou_M</div><div class="seed-sc">09'941'200</div></div></div><span class="seed-tag">EX</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Square Focused Jacket + UI-0065 Offset Frame -->
+      <div class="jacket-stage">
+        <div class="jacket-aura"></div>
+        <div class="jacket-back"></div>
+        <div class="jacket-card" id="focusJacketCard">
+          <img id="focusJacket" src="../assets/game-media/jacket_fractureray.jpg" alt="Song Jacket">
+        </div>
+      </div>
+
+      <!-- Right Vertical Song Cells (SongSelectionCell.csb) -->
+      <div class="cell-list" id="cellList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Song Selection &amp; Diff Switch</span>
+  <button id="btnPlay">Play Entry</button>
+  <button id="btnToggleBan">Toggle Ban / Unlock (ANIM-004)</button>
+  <button id="btnToggleByd">Toggle 596↔760px BYD Bar</button>
+  <button id="btnReset">Reset</button>
+  <select id="selTheme"><option value="conflict">Conflict</option><option value="light">Light</option><option value="beyond">Beyond</option></select>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const canvas = document.getElementById('canvas');
+  const cfg = M.applyEnvironmentFromQuery(canvas);
+  const group = M.createTimelineGroup(cfg.speed);
+  const statePill = document.getElementById('statePill');
+  const diffBar = document.getElementById('diffBar');
+  const bydBtn = diffBar.querySelector('[data-diff="byd"]');
+
+  const SONGS = [
+    { id: 0, title: 'Fracture Ray', artist: 'Sakuzyo', bpm: 'BPM: 200', diff: 'ftr', lvl: '11', plus: false, score: "09'984'120", bp: 'PICK P1', cls: 'bp-pick', clr: 'clr-full', jacket: '../assets/game-media/jacket_fractureray.jpg', banned: false },
+    { id: 1, title: 'PRAGMATISM', artist: 'Laur', bpm: 'BPM: 174', diff: 'prs', lvl: '8', plus: false, score: "09'992'400", bp: 'IN POOL', cls: 'bp-pool', clr: 'clr-normal', jacket: '../assets/game-media/jacket_pragmatism.jpg', banned: false },
+    { id: 2, title: 'Tempestissimo', artist: 't+pazolite', bpm: 'BPM: 231', diff: 'byd', lvl: '11', plus: false, score: "09'912'850", bp: 'BAN P2', cls: 'bp-ban', clr: 'clr-normal', jacket: '../assets/game-media/jacket_tempestissimo.jpg', banned: true },
+    { id: 3, title: 'Testify', artist: 'void (Mournfinale)', bpm: 'BPM: 178', diff: 'etr', lvl: '12', plus: false, score: "09'886'310", bp: 'PICK P2', cls: 'bp-pick', clr: 'clr-full', jacket: '../assets/game-media/jacket_testify.jpg', banned: false }
+  ];
+  let selectedIdx = 0;
+
+  function formatLvlHtml(lvl, plus) {
+    return lvl + (plus ? '<sup>+</sup>' : '');
+  }
+
+  function renderList() {
+    const list = document.getElementById('cellList');
+    list.innerHTML = '';
+    SONGS.forEach((s, i) => {
+      const el = document.createElement('div');
+      el.className = 'song-cell diff-' + s.diff + (i === selectedIdx ? ' selected' : '') + (s.banned ? ' banned' : '');
+      el.innerHTML = `<div class="song-cell-inner">
+        <div class="cell-jacket"><img src="${s.jacket}" alt="${s.title}"><div class="cell-start-wm">START</div></div>
+        <div class="cell-right-bg"></div>
+        <div class="corner"><span class="lvl">${formatLvlHtml(s.lvl, s.plus)}</span></div>
+        <div class="side-corner"></div>
+        <div class="cell-selected-piece"></div>
+        <div class="cell-title">${s.title}</div>
+        <div class="cell-grade-icon" aria-label="EX+"></div>
+        <div class="cell-clear-icon ${s.clr}"></div>
+        <div class="status-col"><span class="bp-badge ${s.cls}">${s.bp}</span></div>
+        <div class="cell-lock-overlay"><img src="../../asset_pack/02_song_selection/UI-0060_song_cell_lock.png" alt="Lock"> BANNED BY OPPONENT</div>
+      </div>`;
+      el.addEventListener('click', () => selectSong(i));
+      list.appendChild(el);
+    });
+  }
+
+  function selectSong(idx) {
+    selectedIdx = idx;
+    const s = SONGS[idx];
+    document.getElementById('focusTitle').textContent = s.title;
+    document.getElementById('focusArtist').textContent = s.artist;
+    document.getElementById('focusBpm').textContent = `${s.bpm} // ${s.bp}`;
+    document.getElementById('focusJacket').src = s.jacket;
+    document.getElementById('diffScore').textContent = s.score;
+    const isFourth = s.diff === 'byd' || s.diff === 'etr';
+    diffBar.classList.toggle('has-byd', isFourth);
+    bydBtn.classList.toggle('is-etr', s.diff === 'etr');
+    bydBtn.querySelector('.d-lvl').innerHTML = s.diff === 'etr' ? '12' : '11<sup>+</sup>';
+    document.querySelectorAll('.diff-tab').forEach(b => {
+      const match = b.dataset.diff === s.diff || (b.dataset.diff === 'byd' && s.diff === 'etr');
+      b.classList.toggle('active', match);
+    });
+    renderList();
+  }
+
+  document.querySelectorAll('.diff-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      diffBar.classList.toggle('has-byd', btn.dataset.diff === 'byd');
+    });
+  });
+
+  function play() {
+    group.cancelAll();
+    statePill.textContent = 'PLAYING';
+    const cells = document.querySelectorAll('.song-cell');
+    cells.forEach((cell, i) => {
+      const a = cell.animate([
+        { opacity: 0, transform: 'translateX(60px)' },
+        { opacity: 1, transform: i === selectedIdx ? 'translateX(-34px)' : 'translateX(0)' }
+      ], { duration: 380, delay: i * 65, easing: M.EASING.Cubic_EaseOut, fill: 'both' });
+      group.track(a);
+    });
+    const j = document.getElementById('focusJacketCard').animate([
+      { opacity: 0, transform: 'translate(-11px, 7px) scale(0.94)' },
+      { opacity: 1, transform: 'translate(-11px, -11px) scale(1)' }
+    ], { duration: 420, easing: M.EASING.Cubic_EaseOut, fill: 'both' });
+    group.track(j);
+    j.finished.then(() => { statePill.textContent = 'IDLE'; }).catch(() => {});
+  }
+
+  function toggleBanDemo() {
+    SONGS[2].banned = !SONGS[2].banned;
+    SONGS[2].bp = SONGS[2].banned ? 'BAN P2' : 'UNLOCKED';
+    SONGS[2].cls = SONGS[2].banned ? 'bp-ban' : 'bp-pick';
+    renderList();
+    const lockEl = document.querySelectorAll('.song-cell .cell-lock-overlay')[2];
+    if (lockEl) {
+      group.track(lockEl.animate([
+        { opacity: SONGS[2].banned ? 0 : 1, transform: 'scale(1.06)' },
+        { opacity: SONGS[2].banned ? 1 : 0, transform: 'scale(1)' }
+      ], { duration: 417, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    }
+  }
+
+  function reset() {
+    group.cancelAll();
+    selectedIdx = 0;
+    SONGS[2].banned = true;
+    SONGS[2].bp = 'BAN P2';
+    SONGS[2].cls = 'bp-ban';
+    renderList();
+    selectSong(0);
+    statePill.textContent = 'IDLE';
+  }
+
+  renderList();
+  selectSong(0);
+  play();
+
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnToggleBan').addEventListener('click', toggleBanDemo);
+  document.getElementById('btnToggleByd').addEventListener('click', () => diffBar.classList.toggle('has-byd'));
+  document.getElementById('btnReset').addEventListener('click', reset);
+  document.getElementById('selTheme').value = cfg.theme;
+  document.getElementById('selTheme').addEventListener('change', (e) => {
+    document.documentElement.setAttribute('data-theme', e.target.value);
+  });
+
+  window.ArcaeaDemo = {
+    play,
+    stop: () => { group.cancelAll(); statePill.textContent = 'STOPPED'; },
+    replay: play,
+    reset,
+    pause: () => group.pause(),
+    resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s),
+    seekProgress: (f) => group.seekFraction(f),
+    getState: () => ({ state: statePill.textContent, selectedIdx, bydExpanded: diffBar.classList.contains('has-byd') }),
+    triggerRapidStress: () => { for (let i = 0; i < 5; i++) setTimeout(() => selectSong(i % SONGS.length), i * 40); }
+  };
+}());
+</script>
+</body>
+</html>

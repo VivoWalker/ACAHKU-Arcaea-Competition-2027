@@ -1,0 +1,635 @@
+{
+  "repository": {
+    "url": "https://github.com/VivoWalker/ACAHKU-Phigros-Competition-2026",
+    "branch": "main",
+    "commit_sha": "d87140d19540b6120a2cb014312af8e984de087d",
+    "commit_date": "2026-11-18T14:23:51+08:00",
+    "total_files": 490,
+    "top_dir_counts": {
+      "public": 267,
+      "test": 170,
+      "lib": 23,
+      "<root>": 10,
+      "scripts": 10,
+      "docs": 8,
+      ".github": 1,
+      "data": 1
+    },
+    "extension_counts": {
+      ".js": 130,
+      ".json": 59,
+      ".webp": 56,
+      ".png": 55,
+      ".py": 55,
+      ".mp3": 50,
+      ".html": 24,
+      ".md": 20,
+      ".css": 12,
+      ".svg": 8,
+      ".ogg": 5,
+      "<none>": 4,
+      ".woff2": 4,
+      ".txt": 3,
+      ".mp4": 2,
+      ".csv": 2,
+      ".yml": 1
+    }
+  },
+  "tech_stack": {
+    "name": "acahku-phigros-broadcast",
+    "engines": {
+      "node": ">=24.22.1 <25"
+    },
+    "dependencies": {
+      "@fontsource/saira": "5.2.8",
+      "express": "5.1.0",
+      "socket.io": "4.8.1"
+    },
+    "devDependencies": {
+      "socket.io-client": "4.8.1"
+    },
+    "scripts": {
+      "preinstall": "node scripts/check-node-version.js",
+      "prestart": "node scripts/check-node-version.js",
+      "start": "node server.js",
+      "predev": "node scripts/check-node-version.js",
+      "dev": "node --watch server.js",
+      "postinstall": "node scripts/copy-fonts.js",
+      "pretest": "node scripts/check-node-version.js",
+      "test": "node --test test/*.test.js",
+      "test:manual": "node scripts/manual-rehearsal.js",
+      "test:manual:build": "node scripts/build-manual-saves.js",
+      "test:manual:browser": "python3 test/manual-saves-browser.py",
+      "test:runtime": "node --test test/node-version.test.js",
+      "test:python": "python3 scripts/test-regressions.py --suite python",
+      "test:browser:smoke": "python3 scripts/test-regressions.py --suite browser-smoke"
+    },
+    "frontend_architecture": "Zero-framework vanilla HTML5/CSS3/ES6+ IIFE modules using Web Animations API (WAAPI), inline SVG masks, and Socket.IO client.",
+    "testing_stack": {
+      "node_tests_count": 69,
+      "python_chromium_tests_count": 50,
+      "manual_rehearsal_saves_count": 46,
+      "js_tests": [
+        "test/adjudication.test.js",
+        "test/audit-startup-roster.test.js",
+        "test/backup-index.test.js",
+        "test/bracket-view.test.js",
+        "test/branding.test.js",
+        "test/broadcast-display.test.js",
+        "test/broadcast-presentation.test.js",
+        "test/broadcast-videos.test.js",
+        "test/broadcast-volume.test.js",
+        "test/challenge-qualifier-server.test.js",
+        "test/challenge-qualifier.test.js",
+        "test/challenge-scorekeeper-result.test.js",
+        "test/chart-constants.test.js",
+        "test/countdown-client.test.js",
+        "test/countdown-phase.test.js",
+        "test/countdown-server.test.js",
+        "test/data-directory-lock.test.js",
+        "test/difficulty-draw-integration.test.js",
+        "test/difficulty-draw.test.js",
+        "test/display-assets-server.test.js",
+        "test/display-assets.test.js",
+        "test/display-media.test.js",
+        "test/draft-storage.test.js",
+        "test/event-catalog.test.js",
+        "test/event-identity.test.js",
+        "test/final-announcement-server.test.js",
+        "test/final-announcement.test.js",
+        "test/final-sequence.test.js",
+        "test/final-standings.test.js",
+        "test/finale-audio.test.js",
+        "test/finale-effects.test.js",
+        "test/finale-video.test.js",
+        "test/fixed-final-config.test.js",
+        "test/host-server.test.js",
+        "test/intermission-playback.test.js",
+        "test/intermission-player.test.js",
+        "test/intermission.test.js",
+        "test/manual-saves.test.js",
+        "test/match-rules.test.js",
+        "test/media-warmup.test.js",
+        "test/motion-lifecycle.test.js",
+        "test/node-version.test.js",
+        "test/pairing-attempts.test.js",
+        "test/production-flow-server.test.js",
+        "test/production-flow.test.js",
+        "test/proposal-adjudication.test.js",
+        "test/proposal-integration.test.js",
+        "test/proposal-scorekeeper.test.js",
+        "test/qualifier-rules.test.js",
+        "test/qualifier-tiebreak-flow.test.js",
+        "test/qualifier-tiebreak-stats.test.js",
+        "test/request-encoding.test.js",
+        "test/scene-bgm.test.js",
+        "test/scorekeeper-server.test.js",
+        "test/scorekeeper-tiebreak-lock.test.js",
+        "test/selection-audio.test.js",
+        "test/selection-preview-cues.test.js",
+        "test/selection-switch-sound.test.js",
+        "test/server-memory.test.js",
+        "test/server.test.js",
+        "test/song-media.test.js",
+        "test/song-pool-server.test.js",
+        "test/song-pool.test.js",
+        "test/source-check-server.test.js",
+        "test/source-check.test.js",
+        "test/store.test.js",
+        "test/tiebreak-rematch-identity.test.js",
+        "test/tournament.test.js",
+        "test/waiting-preview.test.js"
+      ],
+      "py_tests": [
+        "test/aperture-motion.py",
+        "test/background-continuity.py",
+        "test/bracket-focus.py",
+        "test/broadcast-videos-browser.py",
+        "test/browser-smoke.py",
+        "test/bundled-song-previews.py",
+        "test/challenge-qualifier-browser.py",
+        "test/concise-ui-browser.py",
+        "test/control-drafts.py",
+        "test/control-reconnect-browser.py",
+        "test/control-tiebreak-correction.py",
+        "test/countdown-layout.py",
+        "test/difficulty-draw-browser.py",
+        "test/display-assets-build.py",
+        "test/display-layout.py",
+        "test/double-elimination-flow-browser.py",
+        "test/draft-recovery-browser.py",
+        "test/final-announcement-browser.py",
+        "test/final-sequence-browser.py",
+        "test/final-standings-browser.py",
+        "test/final-totals-transition.py",
+        "test/fixed-final-browser.py",
+        "test/host-browser.py",
+        "test/intermission-browser.py",
+        "test/live-match-scores-browser.py",
+        "test/logo-continuity.py",
+        "test/manual-saves-browser.py",
+        "test/media-warmup-browser.py",
+        "test/memory-lifecycle-browser.py",
+        "test/motion-layout.py",
+        "test/production-console-browser.py",
+        "test/proposal-master-extra.py",
+        "test/proposal-master.py",
+        "test/proposal-overlay.py",
+        "test/qualifier-processing-browser.py",
+        "test/qualifier-ranking-browser.py",
+        "test/qualifier-tiebreak-flow-browser.py",
+        "test/ranking-layout.py",
+        "test/scene-bgm-browser.py",
+        "test/scorekeeper-layout.py",
+        "test/scorekeeper-tiebreak-lock.py",
+        "test/selection-audio-browser.py",
+        "test/selection-motion-browser.py",
+        "test/song-pool-master.py",
+        "test/song-preview-preparation.py",
+        "test/song-result-browser.py",
+        "test/song-titles-browser.py",
+        "test/staged-broadcast-browser.py",
+        "test/tiebreak-motion-browser.py",
+        "test/transition-choreography.py"
+      ]
+    }
+  },
+  "server_and_sync": {
+    "http_routes": [
+      {
+        "method": "POST",
+        "path": "/api/intermission/video"
+      },
+      {
+        "method": "GET",
+        "path": "/media/intermission/:file"
+      },
+      {
+        "method": "GET",
+        "path": "/api/health"
+      },
+      {
+        "method": "GET",
+        "path": "/api/state"
+      },
+      {
+        "method": "GET",
+        "path": "/api/branding"
+      },
+      {
+        "method": "GET",
+        "path": "/api/display-assets"
+      },
+      {
+        "method": "POST",
+        "path": "/api/session"
+      },
+      {
+        "method": "GET",
+        "path": "/api/control-state"
+      },
+      {
+        "method": "GET",
+        "path": "/api/scorekeeper-state"
+      },
+      {
+        "method": "GET",
+        "path": "/api/host-state"
+      },
+      {
+        "method": "GET",
+        "path": "/api/export"
+      },
+      {
+        "method": "GET",
+        "path": "/api/backups"
+      },
+      {
+        "method": "GET",
+        "path": "/api/backups/:id/preview"
+      },
+      {
+        "method": "POST",
+        "path": "/api/restore"
+      },
+      {
+        "method": "GET",
+        "path": "/api/result-correction/:matchId"
+      },
+      {
+        "method": "GET",
+        "path": "/"
+      }
+    ],
+    "socket_namespaces": [
+      "/control",
+      "/overlay",
+      "/scorekeeper",
+      "/host"
+    ],
+    "socket_events": [
+      "command",
+      "connection",
+      "connections",
+      "countdown",
+      "countdown-command",
+      "countdown-sync",
+      "disconnect",
+      "sceneChanged",
+      "state"
+    ],
+    "auth_model": "Three separate 6-digit pairing PINs (control, scorekeeper, host) exchanged at POST /api/session for HMAC-SHA256 bearer tokens; role-isolated Socket.IO namespaces and REST endpoints.",
+    "state_persistence": "Atomic temp-file + fs.renameSync to data/match-state.json; up to 500 revision snapshots in data/backups/ scanned off-thread via Node Worker; single-instance filesystem lock via data/.server-lock/.",
+    "optimistic_concurrency": "expectedRevision checked via store.assertRevision(); STALE (409 / state emit) returned on conflict.",
+    "obs_adapter": "lib/obs-adapter.js is a stub EventEmitter emitting sceneChanged; no active OBS WebSocket connection in this version."
+  },
+  "scenes": [
+    {
+      "id": "start",
+      "en": "Start screen",
+      "zh": "開始界面"
+    },
+    {
+      "id": "intermission",
+      "en": "休息時間",
+      "zh": "休息時間"
+    },
+    {
+      "id": "arcaea-trailer",
+      "en": "Arcaea 預告",
+      "zh": "Arcaea 比賽預告"
+    },
+    {
+      "id": "qualifier-waiting",
+      "en": "Qualifier waiting",
+      "zh": "預選賽等候"
+    },
+    {
+      "id": "double-elimination-waiting",
+      "en": "Double elimination waiting",
+      "zh": "雙淘汰賽等候"
+    },
+    {
+      "id": "qualifier-match",
+      "en": "Qualifier match",
+      "zh": "預選賽"
+    },
+    {
+      "id": "qualifier-processing",
+      "en": "Qualifier results processing",
+      "zh": "預選賽結果統計中"
+    },
+    {
+      "id": "double-elimination-processing",
+      "en": "Double elimination results processing",
+      "zh": "雙淘汰賽結果統計中"
+    },
+    {
+      "id": "double-elimination-match",
+      "en": "Double elimination match",
+      "zh": "雙淘汰賽"
+    },
+    {
+      "id": "song-result",
+      "en": "Results statistics",
+      "zh": "成績統計"
+    },
+    {
+      "id": "result",
+      "en": "Result announcement",
+      "zh": "結果公佈"
+    },
+    {
+      "id": "qualifier-tiebreak-announcement",
+      "en": "Qualifier tiebreak reveal",
+      "zh": "預選賽加賽曲目公布"
+    },
+    {
+      "id": "double-elimination-tiebreak-announcement",
+      "en": "Double Elimination tiebreak reveal",
+      "zh": "雙淘汰賽加賽曲目公布"
+    },
+    {
+      "id": "bracket",
+      "en": "Bracket progress",
+      "zh": "雙淘汰賽進度"
+    },
+    {
+      "id": "song-selection",
+      "en": "Song selection",
+      "zh": "選曲"
+    },
+    {
+      "id": "grand-final-announcement",
+      "en": "Grand Final songs",
+      "zh": "總決賽曲目公佈"
+    },
+    {
+      "id": "grand-final-totals",
+      "en": "Grand Final first two totals",
+      "zh": "決賽前兩首累計成績"
+    },
+    {
+      "id": "grand-final-video",
+      "en": "Grand Final reveal video",
+      "zh": "決賽最終曲公布影片"
+    },
+    {
+      "id": "final-standings",
+      "en": "Final standings",
+      "zh": "賽事總排名"
+    }
+  ],
+  "tournament_action_types": [
+    "apply-competition-config",
+    "set-event",
+    "set-scene",
+    "start-final-announcement",
+    "set-stage",
+    "set-broadcast-display",
+    "set-broadcast-volume",
+    "set-roster",
+    "rename-player",
+    "randomise-groups",
+    "set-qualifier-display",
+    "set-qualifier-songs",
+    "set-qualifier-score",
+    "set-tie-priority",
+    "qualify",
+    "seed-bracket",
+    "select-match",
+    "draw-candidates",
+    "ban-song",
+    "pick-songs",
+    "set-final-candidates",
+    "set-final-picks",
+    "reveal-host-song",
+    "set-song-progress",
+    "record-bye",
+    "lottery-bye",
+    "reset-current-match",
+    "reopen-result",
+    "upsert-song"
+  ],
+  "overlay_html_files": [
+    "public/overlay/arcaea-trailer.html",
+    "public/overlay/bracket.html",
+    "public/overlay/double-elimination-match.html",
+    "public/overlay/double-elimination-processing.html",
+    "public/overlay/double-elimination-tiebreak-announcement.html",
+    "public/overlay/double-elimination-waiting.html",
+    "public/overlay/final-standings.html",
+    "public/overlay/grand-final-announcement.html",
+    "public/overlay/grand-final-totals.html",
+    "public/overlay/grand-final-video.html",
+    "public/overlay/intermission.html",
+    "public/overlay/live.html",
+    "public/overlay/qualifier-match.html",
+    "public/overlay/qualifier-processing.html",
+    "public/overlay/qualifier-tiebreak-announcement.html",
+    "public/overlay/qualifier-waiting.html",
+    "public/overlay/result.html",
+    "public/overlay/song-result.html",
+    "public/overlay/song-selection.html",
+    "public/overlay/start.html"
+  ],
+  "obs_capture_geometry_1920x1080": {
+    "single_view_4_3_webcam": {
+      "qualifier_3p": [
+        [
+          64,
+          300,
+          576,
+          432
+        ],
+        [
+          672,
+          300,
+          576,
+          432
+        ],
+        [
+          1280,
+          300,
+          576,
+          432
+        ]
+      ],
+      "double_elim_2p": [
+        [
+          64,
+          280,
+          872,
+          654
+        ],
+        [
+          984,
+          280,
+          872,
+          654
+        ]
+      ]
+    },
+    "dual_view_16_9_plus_handcam": {
+      "qualifier_capture": [
+        [
+          64,
+          300,
+          576,
+          324
+        ],
+        [
+          672,
+          300,
+          576,
+          324
+        ],
+        [
+          1280,
+          300,
+          576,
+          324
+        ]
+      ],
+      "qualifier_handcam": [
+        [
+          64,
+          800,
+          240,
+          135
+        ],
+        [
+          672,
+          800,
+          240,
+          135
+        ],
+        [
+          1280,
+          800,
+          240,
+          135
+        ]
+      ],
+      "double_elim_capture": [
+        [
+          64,
+          280,
+          872,
+          490.5
+        ],
+        [
+          984,
+          280,
+          872,
+          490.5
+        ]
+      ],
+      "double_elim_handcam": [
+        [
+          64,
+          846,
+          224,
+          126
+        ],
+        [
+          1632,
+          846,
+          224,
+          126
+        ]
+      ]
+    },
+    "mask_mechanism": "SVG <mask id='capture-mask'> inside persistent .broadcast-backdrop renders white fill with black <rect data-aperture-key> cutouts clipped inside fixed <svg data-aperture-window> containers."
+  },
+  "animation_and_transition_parameters": {
+    "motion_js": {
+      "DURATION_ms": 550,
+      "LOGO_DURATION_ms": 760,
+      "ENTRY_DURATION_ms": 560,
+      "STAGGER_ms": 65,
+      "EASING": "cubic-bezier(.45, 0, .55, 1)",
+      "phases": [
+        "exit (560ms left-shift -36px + fade, aperture slide-left + border clip)",
+        "move (760ms persistent branding plane travel)",
+        "enter (560ms right-to-left +36px->0 with linear mask-size reveal, 65ms stagger)"
+      ],
+      "interruption_policy": "Immediate live DOM commit; active Web Animations cancelled, epoch incremented, outgoing snapshots & apertures freeze in place and start new phase cleanly; reduced-motion settles immediately."
+    },
+    "countdown_js": {
+      "ENTRY_DURATION_ms": 650,
+      "COUNTDOWN_DURATION_ms": 3700,
+      "EXIT_DURATION_ms": 650,
+      "TOTAL_DURATION_ms": 5000,
+      "SWEEP_EASE": "cubic-bezier(.65, 0, .35, 1)",
+      "EASE": "cubic-bezier(.22, 1, .36, 1)",
+      "clock_sync": "Server-anchored RTT-minimized clock sampling via countdown-sync (3 samples at 40ms, refresh every 30s); startTime aligned to document.timeline.currentTime."
+    },
+    "roulette_consts": {
+      "LEAD_MS": "500, DEFAULT_DURATION = 12",
+      "STEPS": "[70, 70, 80, 80, 90, 100, 110, 120, 135, 150, 170, 195, 220, 250, 280, 320]",
+      "ROLL_MS": "STEPS.reduce((sum, ms) => sum + ms, 0)"
+    },
+    "final_announcement_consts": {
+      "PREVIEW_DURATION": "12.042449, LEAD_MS = 500, RISE_MS = 4000",
+      "DURATIONS": "Object.freeze([PREVIEW_DURATION, PREVIEW_DURATION])"
+    },
+    "final_sequence_consts": {
+      "STAGES": "Object.freeze(['base', 'summary', 'sealed', 'video', 'revealed'])"
+    }
+  },
+  "manifests_summary": {
+    "public/assets/bgm/manifest.json": {
+      "version": 1,
+      "sourceRepository": "https://github.com/DDZmumo/Phiguess",
+      "sourceCommit": "3840ad52fbd121f90ed0dec69f29702114f58925",
+      "sourceDescription": "Public mirror describes an unchanged user-provided Phigros 4.0.1 audio collection; original source folder names and SHA-256 hashes are retained below.",
+      "tracks": 4,
+      "scenes": 10
+    },
+    "public/assets/sfx/manifest.json": {
+      "sourceRepository": "https://github.com/DDZmumo/Phiguess",
+      "sourceCommit": "3840ad52fbd121f90ed0dec69f29702114f58925",
+      "sourceAsset": "apps/web/public/audio/phigros-4.0.1/Tap3.wav",
+      "sourceSha256": "8630ab0741db6a80c2f4314158e47c970f5389ecd9842c242a26995178e9b1b1",
+      "path": "assets/sfx/song-switch.ogg",
+      "sha256": "d488440d712edd982a53f2eb2e01f9f514d48d5d7d7e5ff85294bd1614c7020e",
+      "bytes": 8763,
+      "gainDb": -11.6,
+      "media": 4
+    },
+    "public/assets/display/manifest.json": {
+      "schemaVersion": 1,
+      "generatedBy": "scripts/build-display-assets.py",
+      "images": 53,
+      "backgrounds": 1
+    },
+    "public/assets/broadcast-videos/manifest.json": {
+      "version": 1,
+      "source": "Organiser-supplied split ZIP archives; the current video entries passed CRC verification.",
+      "processing": "Full-length clips, measured loudness aligned with bundled BGM; H.264/AAC MP4 with faststart, no speed or pitch changes.",
+      "clips": 2
+    },
+    "test/manual-saves/manifest.json": {
+      "version": 1,
+      "format": "acahku-manual-saves",
+      "scenarioCount": 46,
+      "fixtureClock": "2026-01-01T00:00:00.000Z",
+      "scenarios": 46
+    }
+  },
+  "ui_css_files": [
+    "public/assets/ui/fonts.css",
+    "public/assets/ui/judgements.css",
+    "public/assets/ui/phi-ui.css",
+    "public/assets/ui/song-card.css",
+    "public/assets/ui/song-selection.css",
+    "public/control/control.css",
+    "public/control/production.css",
+    "public/host/host.css",
+    "public/overlay/common.css",
+    "public/overlay/countdown.css",
+    "public/overlay/final-standings.css",
+    "public/scorekeeper/scorekeeper.css"
+  ]
+}

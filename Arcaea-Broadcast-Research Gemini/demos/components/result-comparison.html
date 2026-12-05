@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Component Demo — Dual-Player Result Screen (Results.csb In-Game UI)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .arc-scene-bg.res-bg {
+    background-image: url('../../asset_pack/07_score_and_results/UI-0233_results_bg.png');
+  }
+  .res-stage {
+    position: relative; z-index: 5;
+    width: 1920px; height: 1080px; overflow: hidden;
+  }
+
+  /* Authentic Full-Width Song Banner modeled on Results.csb (UI-0229_res_banner.png) */
+  .res-song-banner {
+    position: absolute; top: 70px; left: 0; right: 0; height: 132px; z-index: 8;
+    background: url('../../asset_pack/07_score_and_results/UI-0229_res_banner.png') center top / 1920px 944px no-repeat;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.28);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .res-banner-left {
+    position: absolute; left: 42px; top: 14px; display: flex; align-items: center; gap: 16px;
+  }
+  .res-jacket-wrap {
+    position: relative; width: 104px; height: 104px; flex: 0 0 auto; padding: 5px;
+    background: url('../../asset_pack/02_song_selection/UI-0065_song_jacket_back_dark.png') center / 100% 100% no-repeat;
+  }
+  .res-jacket-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; border: 1px solid rgba(255, 255, 255, 0.65); }
+
+  /* UI-0131_max-recall-ftr.png (391x110 -> 312x88 at 0.8x) with light frosted inner plate for MAX RECALL contrast */
+  .res-maxrecall-plate {
+    position: relative; width: 312px; height: 88px; flex: 0 0 auto; z-index: 1;
+    background: url('../../asset_pack/04_difficulty/UI-0131_max-recall-ftr.png') left top / 100% 100% no-repeat;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+  }
+  .res-maxrecall-plate::before {
+    content: ''; position: absolute; left: 56px; top: 8px; bottom: 8px; width: 256px; z-index: -1;
+    clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+    background: linear-gradient(90deg, rgba(246, 243, 252, 0.94) 0%, rgba(242, 238, 250, 0.88) 76%, rgba(242, 238, 250, 0.25) 100%);
+  }
+  .mr-lvl {
+    position: absolute; left: 60px; top: 44px; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-display); font-size: 32px; font-weight: 600; color: #ffffff;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+  }
+  .mr-diff {
+    position: absolute; left: 118px; top: 15px;
+    font-family: var(--arc-font-display); font-size: 18px; font-weight: 600; color: #6F5270; letter-spacing: 0.04em;
+  }
+  .mr-val {
+    position: absolute; left: 118px; top: 47px;
+    font-family: var(--arc-font-display); font-size: 16px; font-weight: 600; color: #4C4360; letter-spacing: 0.03em;
+  }
+
+  .res-song-center { text-align: center; }
+  .res-song-title { font-family: var(--arc-font-ui); font-size: 50px; font-weight: 600; color: #fff; line-height: 1.05; text-shadow: var(--arc-shadow-text); }
+  .res-song-sub { font-family: var(--arc-font-ui); font-size: 22px; color: #e2d5f0; margin-top: 2px; }
+
+  /* Dual Results Cards (Authentic luminous Arcaea Results center feel) */
+  .res-grid {
+    position: absolute; top: 218px; left: 56px; right: 56px; bottom: 28px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: stretch;
+  }
+  .res-card {
+    position: relative; padding: 0 28px 22px;
+    background: linear-gradient(180deg, rgba(248, 246, 253, 0.94), rgba(232, 227, 242, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 16px 40px rgba(10, 6, 18, 0.55);
+    display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  }
+  .res-card.winner {
+    border: 2px solid var(--arc-rank-1st);
+    box-shadow: 0 0 0 1px rgba(255, 238, 178, 0.7), 0 18px 46px rgba(212, 177, 88, 0.36);
+  }
+
+  .res-head {
+    margin: 0 -28px; padding: 12px 28px;
+    background: linear-gradient(90deg, rgba(46, 33, 62, 0.96), rgba(68, 50, 88, 0.90));
+    border-bottom: 2px solid rgba(255, 255, 255, 0.45);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .res-p-ident { display: flex; align-items: center; gap: 22px; }
+  .res-p-char {
+    position: relative; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center;
+    background: url('../../asset_pack/05_player_information/UI-0149_char_diamond.png') center / contain no-repeat;
+  }
+  .res-p-char img {
+    width: 52px; height: 52px; object-fit: contain;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .res-p-char .arc-ptt-badge {
+    position: absolute; right: -16px; bottom: -10px; width: 44px; height: 44px; font-size: 11px;
+  }
+  .res-player { font-family: var(--arc-font-score); font-size: 34px; font-weight: 700; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55); }
+  .res-win-pill {
+    clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+    padding: 7px 24px; font-family: var(--arc-font-display); font-weight: 600; font-size: 17px; letter-spacing: 0.05em;
+    background: var(--arc-rank-1st); color: #16111e;
+  }
+
+  /* Authentic Clear Banner PNG centered above score card */
+  .res-clear-sprite {
+    width: 100%; height: 64px; margin: 2px 0 -4px;
+    background: center / contain no-repeat;
+    filter: drop-shadow(0 0 14px rgba(47, 115, 123, 0.42));
+  }
+  .clear-pm-img { background-image: url('../../asset_pack/07_score_and_results/UI-0223_clear_pure.png'); }
+  .clear-fr-img { background-image: url('../../asset_pack/07_score_and_results/UI-0221_clear_full.png'); }
+
+  /* Authentic Results Score Section PNG (691x394 scaled 0.90 -> 622x355, measured pixel anchors) */
+  .score-section-box {
+    position: relative; width: 622px; height: 355px; margin: 0 auto;
+    background: url('../../asset_pack/07_score_and_results/UI-0230_res_scoresection.png') left top / 100% 100% no-repeat;
+    filter: drop-shadow(0 8px 18px rgba(40, 26, 62, 0.25));
+  }
+  .res-card.winner .score-section-box {
+    background-image: url('../../asset_pack/07_score_and_results/UI-0231_res_scoresection_high.png');
+  }
+  .big-score {
+    position: absolute; left: 45.4%; top: 22.7%; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-score); font-size: 60px; font-weight: 700; color: #ffffff;
+    line-height: 1; white-space: nowrap; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  }
+  .hs-prev {
+    position: absolute; left: 53.5%; top: 46.2%; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-score); font-size: 25px; font-weight: 700; color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+  }
+  .hs-delta {
+    position: absolute; left: 79.8%; top: 46.2%; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-score); font-size: 19px; font-weight: 700; color: #ffffff;
+    letter-spacing: 0.02em; white-space: nowrap;
+  }
+  /* EX+ glyph sits at x_mid=138/229 in sprite, so translate(-56%, -50%) centers EX+ dead-on the diamond */
+  .grade-sprite {
+    position: absolute; left: 44.2%; top: 73.1%; transform: translate(-55%, -50%); width: 206px; height: 100px;
+    background: url('../../asset_pack/07_score_and_results/UI-0227_explus.png') center / contain no-repeat;
+    filter: drop-shadow(0 2px 6px rgba(40, 20, 64, 0.35));
+  }
+
+  /* Authentic Compact Judgment Strips (UI-0260, UI-0241, UI-0254 @ 276x46) */
+  .judge-list { width: 456px; margin: 2px auto 0; display: flex; flex-direction: column; gap: 6px; }
+  .judge-row {
+    position: relative; width: 456px; height: 46px; display: flex; align-items: center;
+    background-position: left center; background-size: 276px 46px; background-repeat: no-repeat;
+  }
+  .j-pure { background-image: url('../../asset_pack/07_score_and_results/UI-0260_pure-count.png'); }
+  .j-far { background-image: url('../../asset_pack/07_score_and_results/UI-0241_far-count.png'); }
+  .j-lost { background-image: url('../../asset_pack/07_score_and_results/UI-0254_lost-count.png'); }
+
+  .j-lbl {
+    width: 158px; padding-left: 48px;
+    font-family: var(--arc-font-display); font-size: 20px; font-weight: 600; color: #ffffff;
+    letter-spacing: 0.05em;
+    text-shadow: -1px -1px 0 #4d2666, 1px -1px 0 #4d2666, -1px 1px 0 #4d2666, 1px 1px 0 #4d2666, 0 2px 4px rgba(0, 0, 0, 0.45);
+  }
+  .j-far .j-lbl {
+    text-shadow: -1px -1px 0 #8a4a12, 1px -1px 0 #8a4a12, -1px 1px 0 #8a4a12, 1px 1px 0 #8a4a12;
+  }
+  .j-lost .j-lbl {
+    text-shadow: -1px -1px 0 #8c243a, 1px -1px 0 #8c243a, -1px 1px 0 #8c243a, 1px 1px 0 #8c243a;
+  }
+  .j-val {
+    width: 96px; margin-left: 16px; text-align: center;
+    font-family: var(--arc-font-score); font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 700; color: #ffffff;
+    text-shadow: -1px -1px 0 #483c5c, 1px -1px 0 #483c5c, -1px 1px 0 #483c5c, 1px 1px 0 #483c5c, 0 2px 5px rgba(30, 20, 45, 0.45);
+  }
+  .j-sub {
+    padding-left: 14px; font-family: var(--arc-font-display); font-size: 18px; font-weight: 600;
+    color: #7d7390; letter-spacing: 0.03em; white-space: nowrap;
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg res-bg"></div>
+    <div class="arc-topbar">
+      <div class="tb-left"><span class="tb-diamond"></span><span>Result — Match Game 3</span></div>
+      <div class="tb-status">RESULT LOCKED // VERIFIED</div>
+      <div class="tb-pills"><div class="tb-pill-group"><span class="tb-pill-lbl">Net Diff</span><div class="tb-hex magenta">+25.5K</div></div></div>
+    </div>
+
+    <div class="res-stage">
+      <div class="res-song-banner st-item">
+        <div class="res-banner-left">
+          <div class="res-jacket-wrap"><img src="../assets/game-media/jacket_fractureray.jpg" alt="Fracture Ray"></div>
+          <div class="res-maxrecall-plate">
+            <span class="mr-lvl">11</span>
+            <span class="mr-diff">FUTURE</span>
+            <span class="mr-val">MAX RECALL &nbsp; 1279</span>
+          </div>
+        </div>
+        <div class="res-song-center">
+          <div class="res-song-title">Fracture Ray</div>
+          <div class="res-song-sub">Sakuzyo // Pure Memory Threshold: 10'001'279</div>
+        </div>
+      </div>
+
+      <div class="res-grid">
+        <div class="res-card winner st-item">
+          <div class="res-head">
+            <div class="res-p-ident">
+              <div class="res-p-char">
+                <img src="../assets/game-media/char_hikari.png" alt="Hikari">
+                <div class="arc-ptt-badge"><span>12.74</span></div>
+              </div>
+              <div class="res-player">Hikari_Ace</div>
+            </div>
+            <div class="res-win-pill">WINNER // #1</div>
+          </div>
+          <div class="res-clear-sprite clear-pm-img st-item" aria-label="PURE MEMORY"></div>
+          <div class="score-section-box st-item">
+            <div class="big-score arc-score-num" data-score="10001271">00'000'000</div>
+            <div class="hs-prev">09'975'711</div>
+            <div class="hs-delta">+00'025'560</div>
+            <div class="grade-sprite" aria-label="EX+"></div>
+          </div>
+          <div class="judge-list">
+            <div class="judge-row j-pure st-item"><span class="j-lbl">PURE</span><span class="j-val">1279</span><span class="j-sub">+1271</span></div>
+            <div class="judge-row j-far st-item"><span class="j-lbl">FAR</span><span class="j-val">0</span><span class="j-sub">L0 &nbsp;E0</span></div>
+            <div class="judge-row j-lost st-item"><span class="j-lbl">LOST</span><span class="j-val">0</span><span class="j-sub"></span></div>
+          </div>
+        </div>
+
+        <div class="res-card st-item">
+          <div class="res-head">
+            <div class="res-p-ident">
+              <div class="res-p-char">
+                <img src="../assets/game-media/char_tairitsu.png" alt="Tairitsu">
+                <div class="arc-ptt-badge"><span>12.69</span></div>
+              </div>
+              <div class="res-player">Tairitsu_K</div>
+            </div>
+            <div class="res-win-pill" style="background:#51485C;color:#eee;">-00'025'560</div>
+          </div>
+          <div class="res-clear-sprite clear-fr-img st-item" aria-label="FULL RECALL"></div>
+          <div class="score-section-box st-item">
+            <div class="big-score arc-score-num" data-score="9975711">00'000'000</div>
+            <div class="hs-prev">10'001'271</div>
+            <div class="hs-delta">-00'025'560</div>
+            <div class="grade-sprite" aria-label="EX+"></div>
+          </div>
+          <div class="judge-list">
+            <div class="judge-row j-pure st-item"><span class="j-lbl">PURE</span><span class="j-val">1273</span><span class="j-sub">+1244</span></div>
+            <div class="judge-row j-far st-item"><span class="j-lbl">FAR</span><span class="j-val">6</span><span class="j-sub">L2 &nbsp;E4</span></div>
+            <div class="judge-row j-lost st-item"><span class="j-lbl">LOST</span><span class="j-val">0</span><span class="j-sub"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Result Cascade (ANIM-010 + ANIM-021)</span>
+  <button id="btnPlay">Play Cascade</button>
+  <button id="btnReset">Reset</button>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const cfg = M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+  const group = M.createTimelineGroup(cfg.speed);
+  const statePill = document.getElementById('statePill');
+  let rafId = null;
+
+  function play() {
+    group.cancelAll();
+    if (rafId) cancelAnimationFrame(rafId);
+    statePill.textContent = 'PLAYING';
+    const items = document.querySelectorAll('.st-item');
+    items.forEach((el, i) => {
+      const a = el.animate([
+        { opacity: 0, transform: 'translateX(-28px)' },
+        { opacity: 1, transform: 'translateX(0)' }
+      ], { duration: 417, delay: i * 65, easing: M.EASING.Quad_EaseOut, fill: 'both' });
+      group.track(a);
+    });
+    const scores = document.querySelectorAll('.big-score');
+    const t0 = performance.now();
+    function roll(now) {
+      const p = Math.min(1, ((now - t0) * group.getSpeed()) / 900);
+      const ease = 1 - Math.pow(1 - p, 4);
+      scores.forEach(s => { s.textContent = M.formatArcaeaScore(Number(s.dataset.score) * ease); });
+      if (p < 1) rafId = requestAnimationFrame(roll);
+      else { rafId = null; statePill.textContent = 'IDLE'; }
+    }
+    rafId = requestAnimationFrame(roll);
+  }
+
+  function reset() {
+    if (rafId) cancelAnimationFrame(rafId);
+    group.cancelAll();
+    document.querySelectorAll('.big-score').forEach(s => { s.textContent = M.formatArcaeaScore(Number(s.dataset.score)); });
+    document.querySelectorAll('.st-item').forEach(el => { el.style.opacity = '1'; el.style.transform = 'none'; });
+    statePill.textContent = 'IDLE';
+  }
+
+  play();
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnReset').addEventListener('click', reset);
+
+  window.ArcaeaDemo = {
+    play, stop: reset, replay: play, reset,
+    pause: () => group.pause(), resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s), seekProgress: (f) => group.seekFraction(f),
+    getState: () => ({ state: statePill.textContent }),
+    triggerRapidStress: () => { for (let i = 0; i < 4; i++) setTimeout(play, i * 40); }
+  };
+}());
+</script>
+</body>
+</html>

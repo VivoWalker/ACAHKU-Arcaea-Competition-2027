@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Animation Demo — Song Draw Faceted Roulette (Arcaea In-Game UI)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .draw-stage {
+    position: relative; z-index: 5;
+    width: 1920px; height: 1080px; padding: 96px 64px 64px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px;
+  }
+  .draw-header {
+    font-family: var(--arc-font-display); font-size: 32px; font-weight: 600; letter-spacing: 0.16em; color: #fff;
+    text-shadow: 0 3px 16px rgba(0, 0, 0, 0.78);
+    padding: 9px 48px; background: rgba(24, 17, 36, 0.88); border: 1px solid rgba(255, 255, 255, 0.28);
+    clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+  }
+  .pool-grid {
+    display: grid; grid-template-columns: repeat(3, 560px); gap: 34px 28px;
+  }
+  .draw-card {
+    position: relative; width: 560px; height: 174px;
+    filter: drop-shadow(0 12px 24px rgba(10, 6, 18, 0.55));
+    transition: transform 120ms ease-out, filter 120ms;
+  }
+  .draw-plate {
+    position: absolute; inset: 4px 0 4px 48px; z-index: 1; overflow: hidden;
+    clip-path: polygon(32px 0, 100% 0, calc(100% - 32px) 100%, 0 100%);
+    background:
+      linear-gradient(90deg, rgba(28, 20, 42, 0.96) 0%, rgba(40, 29, 58, 0.90) 62%, rgba(56, 42, 78, 0.82) 100%);
+    border: 1px solid rgba(232, 226, 244, 0.28);
+  }
+  .draw-plate::after {
+    content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 340px; pointer-events: none; opacity: 0.28;
+    background: url('../../asset_pack/02_song_selection/UI-0022_song_cell_right.png') right center / cover no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000000 32%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000000 32%);
+  }
+  .draw-card.diff-byd .draw-plate::after {
+    background-image: url('../../asset_pack/02_song_selection/UI-0023_song_cell_right_beyond.png');
+  }
+  .draw-card.active {
+    transform: scale(1.04) translateY(-4px);
+    filter: drop-shadow(0 0 24px rgba(126, 227, 255, 0.85));
+  }
+  .draw-card.active .draw-plate { border-color: #7ee3ff; }
+  .draw-card.winner {
+    filter: drop-shadow(0 0 30px rgba(212, 177, 88, 0.95));
+  }
+  .draw-card.winner .draw-plate {
+    border: 2px solid var(--arc-rank-1st);
+    box-shadow: inset 0 0 28px rgba(212, 177, 88, 0.34);
+  }
+
+  .draw-jacket-wrap {
+    position: absolute; left: 50px; top: 13px; width: 148px; height: 148px; z-index: 2; overflow: hidden;
+    clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%);
+    border-top: 2px solid rgba(255, 255, 255, 0.72); border-bottom: 2px solid rgba(255, 255, 255, 0.72);
+  }
+  .draw-jacket-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .draw-corner {
+    position: absolute; left: 4px; top: 14px; width: 96px; height: 60px; z-index: 4;
+    background: url('../../asset_pack/02_song_selection/UI-0016_song_cell_corner_2.png') center / 100% 100% no-repeat;
+    display: flex; align-items: center; justify-content: center; padding-right: 4px;
+    font-family: var(--arc-font-display); font-size: 28px; font-weight: 600; color: #ffffff;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  }
+  .draw-side-corner {
+    position: absolute; left: 4px; top: 74px; width: 96px; height: 25px; z-index: 4; pointer-events: none;
+    background: url('../../asset_pack/02_song_selection/UI-0020_song_cell_corner_dark.png') center / 100% 100% no-repeat;
+  }
+  .draw-card.diff-prs .draw-corner { background-image: url('../../asset_pack/02_song_selection/UI-0015_song_cell_corner_1.png'); }
+  .draw-card.diff-byd .draw-corner { background-image: url('../../asset_pack/02_song_selection/UI-0017_song_cell_corner_3.png'); }
+  .draw-card.diff-etr .draw-corner { background-image: url('../../asset_pack/02_song_selection/UI-0018_song_cell_corner_4.png'); }
+
+  .draw-info {
+    position: absolute; left: 214px; right: 38px; top: 0; bottom: 0; z-index: 3;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .c-diff { font-family: var(--arc-font-display); font-size: 15px; font-weight: 600; color: #9de8ff; letter-spacing: 0.08em; }
+  .draw-card.diff-prs .c-diff { color: #b7eb68; }
+  .draw-card.diff-byd .c-diff { color: #ff8e9e; }
+  .draw-card.diff-ftr .c-diff { color: #e2a4e8; }
+  .c-title {
+    font-family: var(--arc-font-score); font-size: 32px; font-weight: 700; color: #ffffff;
+    margin-top: 3px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .c-bpm { font-family: var(--arc-font-ui); font-size: 16px; color: #dfd4eb; margin-top: 5px; }
+
+  .draw-card .flash {
+    position: absolute; inset: 4px 0 4px 48px; z-index: 6; background: #ffffff; opacity: 0; pointer-events: none;
+    clip-path: polygon(32px 0, 100% 0, calc(100% - 32px) 100%, 0 100%);
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div class="arc-topbar">
+      <div class="tb-left"><span class="tb-diamond"></span><span>Song Draw Roulette — Seed Synchronized</span></div>
+      <div class="tb-status" id="stepStatus">READY (16 STEPS = 2305ms)</div>
+      <div class="tb-pills"><div class="tb-pill-group"><span class="tb-pill-lbl">Motion</span><div class="tb-hex magenta">ANIM-022</div></div></div>
+    </div>
+
+    <div class="draw-stage">
+      <div class="draw-header">RANDOM SONG POOL SELECTION</div>
+      <div class="pool-grid" id="poolGrid"></div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Song Draw Roulette (2305ms STEPS)</span>
+  <button id="btnPlay">Spin Roulette</button>
+  <button id="btnReset">Reset</button>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const cfg = M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+  const group = M.createTimelineGroup(cfg.speed);
+  const statePill = document.getElementById('statePill');
+  const stepStatus = document.getElementById('stepStatus');
+
+  const ROULETTE_STEPS_MS = [70, 75, 80, 85, 95, 105, 115, 125, 140, 155, 175, 195, 220, 250, 280, 320];
+  const SONGS = [
+    { t: 'Sayonara Hatsukoi', d: 'prs', num: '4', l: 'PRESENT 4 · REDSHiFT', j: '../assets/game-media/jacket_sayonarahatsukoi.jpg' },
+    { t: 'Fracture Ray', d: 'ftr', num: '11', l: 'FUTURE 11 · Sakuzyo', j: '../assets/game-media/jacket_fractureray.jpg' },
+    { t: 'Tempestissimo', d: 'byd', num: '11', l: 'BEYOND 11 · t+pazolite', j: '../assets/game-media/jacket_tempestissimo.jpg' },
+    { t: 'Grievous Lady', d: 'ftr', num: '11', l: 'FUTURE 11 · Team Grimoire vs Laur', j: '../assets/game-media/jacket_grievouslady.jpg' },
+    { t: 'PRAGMATISM', d: 'byd', num: '11', l: 'BEYOND 11 · Laur', j: '../assets/game-media/jacket_pragmatism.jpg' },
+    { t: 'Testify', d: 'byd', num: '12', l: 'BEYOND 12 · void (Mournfinale)', j: '../assets/game-media/jacket_testify.jpg' }
+  ];
+
+  let timerId = null;
+  let rollEpoch = 0;
+
+  function renderCards(activeIdx, winnerIdx) {
+    const g = document.getElementById('poolGrid');
+    g.innerHTML = '';
+    SONGS.forEach((s, i) => {
+      const card = document.createElement('div');
+      card.className = 'draw-card diff-' + s.d + (i === activeIdx ? ' active' : '') + (i === winnerIdx ? ' winner' : '');
+      card.innerHTML = `
+        <div class="draw-plate"></div>
+        <div class="draw-jacket-wrap"><img src="${s.j}" alt="${s.t}"></div>
+        <div class="draw-corner">${s.num}</div>
+        <div class="draw-side-corner"></div>
+        <div class="draw-info">
+          <div class="c-diff">${s.l}</div>
+          <div class="c-title">${s.t}</div>
+          <div class="c-bpm">POOL SLOT #0${i + 1}</div>
+        </div>
+        <div class="flash"></div>
+      `;
+      g.appendChild(card);
+    });
+  }
+
+  function play(targetWinner = 2) {
+    rollEpoch += 1;
+    const myEpoch = rollEpoch;
+    if (timerId) clearTimeout(timerId);
+    group.cancelAll();
+    statePill.textContent = 'ROLLING';
+    let step = 0;
+    const startOffset = ((targetWinner - (ROULETTE_STEPS_MS.length - 1)) % SONGS.length + SONGS.length) % SONGS.length;
+
+    function tick() {
+      if (rollEpoch !== myEpoch) return;
+      const curIdx = (startOffset + step) % SONGS.length;
+      const isLast = step === ROULETTE_STEPS_MS.length - 1;
+      renderCards(curIdx, isLast ? curIdx : -1);
+      stepStatus.textContent = `STEP ${step + 1}/16 (${ROULETTE_STEPS_MS[step]}ms)`;
+      if (isLast) {
+        const winCard = document.querySelectorAll('.draw-card')[curIdx];
+        if (winCard) {
+          group.track(winCard.querySelector('.flash').animate([
+            { opacity: 0.9 }, { opacity: 0 }
+          ], { duration: 500, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+          group.track(winCard.animate([
+            { transform: 'scale(1.10)' }, { transform: 'scale(1.04) translateY(-4px)' }
+          ], { duration: 420, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+        }
+        statePill.textContent = 'LOCKED';
+        return;
+      }
+      const waitMs = Math.round(ROULETTE_STEPS_MS[step] / group.getSpeed());
+      step += 1;
+      timerId = setTimeout(tick, waitMs);
+    }
+    tick();
+  }
+
+  function reset() {
+    rollEpoch += 1;
+    if (timerId) clearTimeout(timerId);
+    group.cancelAll();
+    renderCards(1, -1);
+    stepStatus.textContent = 'READY (16 STEPS = 2305ms)';
+    statePill.textContent = 'IDLE';
+  }
+
+  renderCards(1, -1);
+  document.getElementById('btnPlay').addEventListener('click', () => play(2));
+  document.getElementById('btnReset').addEventListener('click', reset);
+
+  window.ArcaeaDemo = {
+    play: () => play(2), stop: reset, replay: () => play(2), reset,
+    pause: () => group.pause(), resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s), seekProgress: () => {},
+    getState: () => ({ state: statePill.textContent, stepLabel: stepStatus.textContent }),
+    triggerRapidStress: () => { for (let i = 0; i < 4; i++) setTimeout(() => play(i % SONGS.length), i * 50); }
+  };
+}());
+</script>
+</body>
+</html>

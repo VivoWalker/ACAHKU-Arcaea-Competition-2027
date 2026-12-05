@@ -1,0 +1,281 @@
+{
+  "tested_at": "2026-12-05T04:27:23.232Z",
+  "browser_binary": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "viewport": "1920x1080",
+  "total_suites": 14,
+  "passed_count": 14,
+  "failed_count": 0,
+  "all_passed": true,
+  "results": [
+    {
+      "name": "gallery_index",
+      "relUrl": "demos/index.html",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgb(20, 16, 28)",
+        "hasApi": false
+      },
+      "extraRes": {
+        "navCount": 9
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\gallery_index.png",
+      "errors": []
+    },
+    {
+      "name": "song_selection_card",
+      "relUrl": "demos/components/song-selection-card.html",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "initial": {
+          "state": "IDLE",
+          "selectedIdx": 0,
+          "bydExpanded": false
+        },
+        "afterBydClick": {
+          "state": "IDLE",
+          "selectedIdx": 0,
+          "bydExpanded": true
+        },
+        "afterStress": {
+          "state": "IDLE",
+          "selectedIdx": 0,
+          "bydExpanded": false
+        }
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\comp_song_select.png",
+      "errors": []
+    },
+    {
+      "name": "live_scoreboard_obs",
+      "relUrl": "demos/components/live-scoreboard.html?obs=1",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "rolled": {
+          "state": "IDLE",
+          "score1": 9964100,
+          "score2": 9981450
+        },
+        "afterStress": {
+          "state": "IDLE",
+          "score1": 9980000,
+          "score2": 9968000
+        }
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\comp_live_scoreboard_obs.png",
+      "errors": []
+    },
+    {
+      "name": "result_comparison_obs",
+      "relUrl": "demos/components/result-comparison.html?obs=1",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "state": "IDLE"
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\comp_result_comparison.png",
+      "errors": []
+    },
+    {
+      "name": "player_intro_drawer_obs",
+      "relUrl": "demos/components/player-intro-drawer.html?obs=1",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "openSt": {
+          "state": "OPEN"
+        },
+        "closedSt": {
+          "state": "CLOSED"
+        }
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\comp_player_intro.png",
+      "errors": []
+    },
+    {
+      "name": "score_rollup_and_clear_obs",
+      "relUrl": "demos/animations/score-rollup-and-clear.html?obs=1",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "state": "LOOP_SPIN",
+        "score": "10'001'450"
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\anim_score_rollup.png",
+      "errors": []
+    },
+    {
+      "name": "song_draw_roulette_obs",
+      "relUrl": "demos/animations/song-draw-roulette.html?obs=1",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "state": "LOCKED",
+        "stepLabel": "STEP 16/16 (320ms)"
+      },
+      "shotPath": null,
+      "errors": []
+    },
+    {
+      "name": "match_countdown_obs",
+      "relUrl": "demos/animations/match-countdown.html?obs=1&beat=3",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "state": "HIDDEN",
+        "beat": "3"
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\anim_countdown_3.png",
+      "errors": []
+    },
+    {
+      "name": "shutter_kf_closing",
+      "relUrl": "demos/transitions/shutter-transition.html?obs=1&kf=closing",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": null,
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\trans_shutter_kf1_closing.png",
+      "errors": []
+    },
+    {
+      "name": "shutter_kf_covered",
+      "relUrl": "demos/transitions/shutter-transition.html?obs=1&kf=covered",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": null,
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\trans_shutter_kf2_covered.png",
+      "errors": []
+    },
+    {
+      "name": "shutter_kf_opening",
+      "relUrl": "demos/transitions/shutter-transition.html?obs=1&kf=opening",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": null,
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\trans_shutter_kf3_opening.png",
+      "errors": []
+    },
+    {
+      "name": "shutter_fsm_behavioral",
+      "relUrl": "demos/transitions/shutter-transition.html",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "before": "SONG POOL",
+        "afterSingle": "MATCH PREPARATION",
+        "afterStress": {
+          "state": "IDLE",
+          "epoch": 2,
+          "lastRev": 7,
+          "currentScene": "MATCH PREPARATION",
+          "speed": 1,
+          "paused": false,
+          "displayedScene": "MATCH PREPARATION"
+        }
+      },
+      "shotPath": null,
+      "errors": []
+    },
+    {
+      "name": "crystal_beam_sweep_obs",
+      "relUrl": "demos/transitions/crystal-beam-sweep.html?obs=1&u=0.45",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1920,
+        "h": 1080,
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "hasApi": true
+      },
+      "extraRes": {
+        "init": {
+          "state": "IDLE",
+          "u_progress": 0.45,
+          "webgl": true
+        },
+        "afterSweep": {
+          "state": "IDLE",
+          "u_progress": -1.2,
+          "webgl": true
+        }
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\trans_beam_kf_mid.png",
+      "errors": []
+    },
+    {
+      "name": "asset_preview_html",
+      "relUrl": "asset_pack/ASSET_PREVIEW.html",
+      "passed": true,
+      "layoutMetrics": {
+        "w": 1905,
+        "h": 23524,
+        "bodyBg": "rgb(22, 17, 30)",
+        "hasApi": false
+      },
+      "extraRes": {
+        "totalCards": 470,
+        "filteredSCards": 89,
+        "sampleBrokenImgs": 0
+      },
+      "shotPath": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\research\\demo_screenshots\\asset_preview_page.png",
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Component Demo — Player Intro Side Dialog (SideDialog.csb In-Game UI)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  /* Authentic SideDialog.csb layers: UI-0381_sidedialog_top (756x964) + UI-0380_sidedialog_bottom (219x541 @ top=0) */
+  .drawer-wrap {
+    position: absolute; top: 58px; left: 0; width: 840px; height: 964px; z-index: 5;
+  }
+  .drawer-bottom {
+    position: absolute; left: 515px; top: 0; width: 219px; height: 541px;
+    background: url('../../asset_pack/10_frames_and_panels/UI-0380_sidedialog_bottom.png') center / 100% 100% no-repeat;
+    filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.45));
+  }
+  .drawer-top {
+    position: relative; width: 756px; height: 964px;
+    padding: 196px 190px 54px 48px;
+    background: url('../../asset_pack/10_frames_and_panels/UI-0381_sidedialog_top.png') left top / 100% 100% no-repeat;
+    display: flex; flex-direction: column; justify-content: space-between;
+    filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.52));
+  }
+
+  .p-tag { font-family: var(--arc-font-display); font-size: 18px; color: #7ee3ff; letter-spacing: 0.14em; font-weight: 600; }
+  .avatar-row { display: flex; align-items: center; gap: 26px; margin-top: 16px; }
+  .char-diamond-wrap {
+    position: relative; width: 144px; height: 144px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: url('../../asset_pack/05_player_information/UI-0149_char_diamond.png') center / contain no-repeat;
+  }
+  .char-diamond-wrap img.portrait {
+    width: 114px; height: 114px; object-fit: contain;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .ptt-seal {
+    position: absolute; right: -12px; bottom: -8px; width: 62px; height: 62px; font-size: 15px;
+  }
+
+  .p-alias { font-family: var(--arc-font-score); font-size: 50px; font-weight: 700; color: #fff; margin: 2px 0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65); }
+  .p-uid { font-family: var(--arc-font-display); font-size: 19px; color: #dcd0ea; line-height: 1.4; }
+
+  .stat-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+  .stat-cell {
+    padding: 13px 18px; background: rgba(16, 11, 24, 0.56);
+    border-left: 4px solid #7ee3ff; border-top: 1px solid rgba(255, 255, 255, 0.16);
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+  .stat-label { font-family: var(--arc-font-display); font-size: 13px; color: #c4b7d2; letter-spacing: 0.08em; }
+  .stat-val { font-family: var(--arc-font-score); font-size: 27px; font-weight: 700; color: #fff; margin-top: 4px; }
+
+  .timing-note {
+    font-family: var(--arc-font-ui); font-size: 16px; line-height: 1.45; color: #d2c6df;
+    border-top: 1px solid rgba(255, 255, 255, 0.22); padding-top: 14px; max-width: 490px;
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div class="drawer-wrap">
+      <div class="drawer-bottom" id="drawerBottom"></div>
+      <div class="drawer-top" id="drawerTop">
+        <div>
+          <div class="p-tag">PLAYER INTRODUCTION // SEED #1</div>
+          <div class="avatar-row">
+            <div class="char-diamond-wrap">
+              <img class="portrait" src="../assets/game-media/char_hikari.png" alt="Hikari Partner">
+              <div class="ptt-seal arc-ptt-badge"><span>12.74</span></div>
+            </div>
+            <div>
+              <div class="p-alias">Hikari_Ace</div>
+              <div class="p-uid">UID: 108 442 910</div>
+              <div class="p-uid">PARTNER: Hikari (Zero)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-blocks">
+          <div class="stat-cell"><div class="stat-label">BEST AVG SCORE</div><div class="stat-val arc-score-num">09'964'100</div></div>
+          <div class="stat-cell"><div class="stat-label">FTR/BYD PURE MEMORY</div><div class="stat-val">182 TRACKS</div></div>
+          <div class="stat-cell"><div class="stat-label">SIGNATURE PICK</div><div class="stat-val">Fracture Ray</div></div>
+          <div class="stat-cell"><div class="stat-label">ROUND STATUS</div><div class="stat-val">READY</div></div>
+        </div>
+
+        <div class="timing-note">
+          SideDialog.csb Authentic Textures (UI-0381 / UI-0380) · Timing: 0→30f @ 0.75x (667ms, Sine_EaseOut) + 222ms Offset
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Player Intro Drawer (ANIM-008)</span>
+  <button id="btnPlay">Slide In</button>
+  <button id="btnClose">Slide Out</button>
+  <button id="btnReset">Reset</button>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const cfg = M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+  const group = M.createTimelineGroup(cfg.speed);
+  const topEl = document.getElementById('drawerTop');
+  const botEl = document.getElementById('drawerBottom');
+  const statePill = document.getElementById('statePill');
+
+  function play() {
+    group.cancelAll();
+    statePill.textContent = 'SLIDING_IN';
+    group.track(topEl.animate([
+      { opacity: 0, transform: 'translateX(-180px)' },
+      { opacity: 1, transform: 'translateX(0)' }
+    ], { duration: 667, easing: M.EASING.Sine_EaseOut, fill: 'both' }));
+    const b = group.track(botEl.animate([
+      { opacity: 0, transform: 'translateX(-160px)' },
+      { opacity: 1, transform: 'translateX(0)' }
+    ], { duration: 445, delay: 222, easing: M.EASING.Sine_EaseOut, fill: 'both' }));
+    b.finished.then(() => { statePill.textContent = 'OPEN'; }).catch(() => {});
+  }
+
+  function stopOut() {
+    group.cancelAll();
+    statePill.textContent = 'SLIDING_OUT';
+    const b = group.track(topEl.animate([
+      { opacity: 1, transform: 'translateX(0)' },
+      { opacity: 0, transform: 'translateX(-220px)' }
+    ], { duration: 556, easing: M.EASING.Sine_EaseIn, fill: 'both' }));
+    group.track(botEl.animate([
+      { opacity: 1, transform: 'translateX(0)' },
+      { opacity: 0, transform: 'translateX(-200px)' }
+    ], { duration: 480, easing: M.EASING.Sine_EaseIn, fill: 'both' }));
+    b.finished.then(() => { statePill.textContent = 'CLOSED'; }).catch(() => {});
+  }
+
+  function reset() {
+    group.cancelAll();
+    topEl.style.opacity = '1'; topEl.style.transform = 'none';
+    botEl.style.opacity = '1'; botEl.style.transform = 'none';
+    statePill.textContent = 'IDLE';
+  }
+
+  play();
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnClose').addEventListener('click', stopOut);
+  document.getElementById('btnReset').addEventListener('click', reset);
+
+  window.ArcaeaDemo = {
+    play, stop: stopOut, replay: play, reset,
+    pause: () => group.pause(), resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s), seekProgress: (f) => group.seekFraction(f),
+    getState: () => ({ state: statePill.textContent }),
+    triggerRapidStress: () => { play(); setTimeout(stopOut, 120); setTimeout(play, 260); }
+  };
+}());
+</script>
+</body>
+</html>

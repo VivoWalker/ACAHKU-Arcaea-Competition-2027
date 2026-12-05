@@ -1,0 +1,1081 @@
+{
+  "total": 28,
+  "shaders": [
+    {
+      "relpath": "assets/img/chromatic_abo_time_shift.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 31,
+      "uniforms": [],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision mediump float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nvoid main(void)\n{\n    vec2 resolution = vec2(1280.0, 720.0);\n    vec2 uv = v_texCoord;\n\n\tfloat amount = 0.0;\n\t\n\tamount = (1.0 + sin(CC_Time.y*6.0)) * 0.5;\n\tamount *= 1.0 + sin(CC_Time.y*16.0) * 0.5;\n\tamount *= 1.0 + sin(CC_Time.y*19.0) * 0.5;\n\tamount *= 1.0 + sin(CC_Time.y*27.0) * 0.5;\n\tamount = pow(amount, 3.0);\n\n\tamount *= 0.05;\n\t\n    vec3 col;\n    col.r = texture2D(CC_Texture0, vec2(uv.x+amount,uv.y) ).r;\n    col.g = texture2D(CC_Texture0, uv ).g;\n    col.b = texture2D(CC_Texture0, vec2(uv.x-amount,uv.y) ).b;\n\n\tcol *= (1.0 - amount * 0.5);\n\t\n    gl_FragColor = vec4(col,1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/deinos_chromatic.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 26,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec4 params;\nuniform float iTime;\n\nvoid main(void) {\n    float aberration_intensity = params.w;\n    vec2 aberration_direction = vec2(sin(iTime * 0.001 * 60.0), 0.0);\n    vec2 samplePoint = v_texCoord;\n    vec4 orig = texture2D(CC_Texture0, samplePoint);\n    \n    // aberration\n    float aberrationAmount = 0.01 * aberration_intensity;\n    vec2 aberrated = aberration_direction * aberrationAmount;\n    vec4 left = texture2D(CC_Texture0, samplePoint - aberrated);\n    vec4 right = texture2D(CC_Texture0, samplePoint + aberrated);\n    orig.r = left.r;\n    orig.b = right.b;\n\n    gl_FragColor = vec4(orig.rgb,1.0);\n\n}"
+    },
+    {
+      "relpath": "assets/img/deinos_glitch.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 93,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        },
+        {
+          "type": "sampler2D",
+          "name": "blueNoise"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\n#define AMOUNT params.z\n\nvarying vec2 v_texCoord;\n\nuniform vec4 params;\nuniform vec2 iResolution;\nuniform float iTime;\nuniform sampler2D blueNoise;\n\nvec3 hash3(vec3 p) {\n    vec3 q = vec3( dot(p,vec3(127.1,311.7,219.4)),\n                   dot(p,vec3(269.5,183.3,226.3)),\n                   dot(p,vec3(419.2,371.9,395.5)) );\n\n    return fract(sin(q)*43758.5453);\n}\n\nfloat sampleBlueNoise(vec2 coord) {\n    float v = texture2D(blueNoise, coord).r;\n    return fract(v + fract(iTime * 0.61803398875));\n}\n\nvec2 applyHNoise(vec2 uv, float t, float intensity) {\n    float noise = hash3(vec3(uv.yy, iTime)).x;\n    uv.x += 0.04 * intensity * (noise - 0.5);\n    return uv;\n}\n\nvec3 blurtint(float t) {\n    return 3.0 * clamp(1.0 - abs(3.0 * t - vec3(0.75, 0.0, 0.0)), 0.0, 1.0);\n}\n\nfloat cubicEaseOut(float x) {\n    return 1.0 - pow(1.0 - x, 3.0);\n}\n\nvoid main(void) {\n    float glitchIntensity = params.z;\n    \n    // CHART SAFETY BOUNDARIES\n    // =======================\n    float safeRadius = 0.5;\n    vec2 absPos = v_texCoord * iResolution;\n    vec2 middle = iResolution.xy * 0.5;\n    vec2 focusDirection = middle - absPos;\n    float dist = length(focusDirection) / length(middle) - safeRadius;\n    if (dist < 0.0) { dist = 0.0; }\n    if (glitchIntensity > 0.0) {\n        dist = max(dist, 0.03); // center needs to have minimal intensity\n        dist = cubicEaseOut(dist);\n    }\n\n    vec2 uv = v_texCoord;\n    vec4 dry = texture2D(CC_Texture0, v_texCoord);\n    \n    float dither = sampleBlueNoise(uv * iResolution.xy);\n    int NUM_SAMPLES = 4;\n    \n    float tintmix = smoothstep(0.0, 0.1, AMOUNT);\n    vec3 sum = vec3(0.0, 0.0, 0.0);\n    vec2 uvt;\n    \n    for (int i = 0; i < NUM_SAMPLES; i++) {\n        float t = (float(i) + dither) / float(NUM_SAMPLES);\n        uvt = applyHNoise(uv, t, glitchIntensity * dist);\n        vec3 tint = vec3(1.0, 1.0, 1.0);\n        //vec3 tint = mix(vec3(1.0, 1.0, 1.0), blurtint(t), tintmix);\n        vec3 tex = texture2D(CC_Texture0, uvt).rgb;\n        sum += tex * tint;\n    }\n    \n    vec3 beforeVec = dry.rgb;\n    vec3 afterVec = sum / float(NUM_SAMPLES);\n    \n    float aberration_intensity = params.w;\n    vec2 aberration_direction = vec2(sin(iTime * 0.001 * 60.0), 0.0);\n    vec2 samplePoint = uvt;\n    //vec4 orig = texture2D(CC_Texture0, samplePoint);\n    \n    // aberration\n    float aberrationAmount = 0.01 * aberration_intensity;\n    vec2 aberrated = aberration_direction * aberrationAmount;\n    vec4 left = texture2D(CC_Texture0, samplePoint - aberrated);\n    vec4 right = texture2D(CC_Texture0, samplePoint + aberrated);\n    afterVec.r = left.r;\n    afterVec.b = right.b;\n\n    gl_FragColor = vec4(afterVec, 1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/deinos_glitch_focus.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 96,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        },
+        {
+          "type": "sampler2D",
+          "name": "blueNoise"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec4 params;\nuniform vec2 iResolution;\nuniform float iTime;\nuniform sampler2D blueNoise;\n\n#define AMOUNT params.z\n#define FOCUS_SAMPLE_COUNT 10\n\nvec3 hash3(vec3 p) {\n    vec3 q = vec3( dot(p,vec3(127.1,311.7,219.4)),\n                   dot(p,vec3(269.5,183.3,226.3)),\n                   dot(p,vec3(419.2,371.9,395.5)) );\n\n    return fract(sin(q)*43758.5453);\n}\n\nfloat sampleBlueNoise(vec2 coord) {\n    float v = texture2D(blueNoise, coord).r;\n    return fract(v + fract(iTime / 10.0 * 0.61803398875));\n}\n\nvec2 applyHNoise(vec2 uv, float t, float intensity) {\n    float noise = hash3(vec3(uv.yy, iTime)).x;\n    uv.x += 0.04 * intensity * (noise - 0.5);\n    return uv;\n}\n\nvec3 blurtint(float t) {\n    return 3.0 * clamp(1.0 - abs(3.0 * t - vec3(0.75, 0.0, 0.0)), 0.0, 1.0);\n}\n\nvec4 directionalBlur(in vec2 uv, in vec2 direction, in float intensity) {\n    vec4 color = vec4(0.0);\n    \n    for (int i=1; i <= FOCUS_SAMPLE_COUNT; i++) {\n        vec2 samplePoint = uv + float(i) * intensity / float(FOCUS_SAMPLE_COUNT) * direction;\n        color += texture2D(CC_Texture0, samplePoint);\n    }\n  \n    return color / float(FOCUS_SAMPLE_COUNT);\n}\n\nfloat cubicEaseOut(float x) {\n    return 1.0 - pow(1.0 - x, 3.0);\n}\n\nvoid main(void) {\n    float focusIntensity = params.y;\n    float glitchIntensity = params.z;\n    \n    // CHART SAFETY BOUNDARIES\n    // =======================\n    float safeRadius = 0.5;\n    vec2 absPos = v_texCoord * iResolution;\n    vec2 middle = iResolution.xy * 0.5;\n    vec2 focusDirection = middle - absPos;\n    float dist = length(focusDirection) / length(middle) - safeRadius;\n    if (dist < 0.0) { dist = 0.0; }\n    float glitchDist = 0.0;\n    if (glitchIntensity > 0.0) {\n        glitchDist = max(dist, 0.03);\n        glitchDist = cubicEaseOut(glitchDist);\n    }\n\n    // GLITCH\n    // ======\n    vec2 uv = v_texCoord;\n    vec4 dry = texture2D(CC_Texture0, v_texCoord);\n    \n    float dither = sampleBlueNoise(uv * iResolution.xy);\n    int NUM_SAMPLES = 4;\n    \n    //float tintmix = smoothstep(0.0, 0.1, AMOUNT);\n    vec3 sum = vec3(0.0, 0.0, 0.0);\n    vec2 uvt;\n    float t = 0.0;\n    for (int i = 0; i < NUM_SAMPLES; i++) {\n        t = (float(i) + dither) / float(NUM_SAMPLES);\n        uvt = applyHNoise(uv, t, glitchIntensity * glitchDist);\n    }\n    \n    // FOCUS\n    // =====\n    vec4 focusResult = directionalBlur(uvt, normalize(focusDirection), dist * focusIntensity);\n\n    vec3 tint = vec3(1.0, 1.0, 1.0);\n    //vec3 tint = mix(vec3(1.0, 1.0, 1.0), blurtint(dither), tintmix);\n    vec3 tex = focusResult.rgb;\n    gl_FragColor = vec4(tex * tint, 1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/deinos_vignette.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 43,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec4 params;\nuniform vec2 iResolution;\nuniform float iTime;\n\nfloat dist(vec2 p0, vec2 pf) { return sqrt((pf.x - p0.x) * (pf.x - p0.x) + (pf.y - p0.y) * (pf.y - p0.y)); }\n\nvoid main(void)\n{\n    float vignetteIntensity = params.x; // the smaller the number the bigger the opening\n    \n    float aberration_intensity = params.w;\n    vec2 aberration_direction = vec2(sin(iTime * 0.001 * 60.0), 0.0);\n    vec2 samplePoint = v_texCoord;\n    vec4 orig = texture2D(CC_Texture0, samplePoint);\n    \n    // aberration\n    float aberrationAmount = 0.01 * aberration_intensity;\n    vec2 aberrated = aberration_direction * aberrationAmount;\n    vec4 left = texture2D(CC_Texture0, samplePoint - aberrated);\n    vec4 right = texture2D(CC_Texture0, samplePoint + aberrated);\n    orig.r = left.r;\n    orig.b = right.b;\n\n    float radius = 0.5;\n    if (iResolution.x / iResolution.y > 16.0/9.0) {\n        // superwide\n        radius = 0.7;\n    }\n    \n    float distance = dist(iResolution.xy * 0.5, v_texCoord * iResolution.xy);\n    distance = distance - (iResolution.y * radius);\n    if (distance < 0.0) {\n        distance = 0.0;\n    }\n    float d = distance * 0.3 * vignetteIntensity;\n    gl_FragColor = mix(orig, vec4(0.0, 0.0, 0.0, 1.0), d);\n}"
+    },
+    {
+      "relpath": "assets/img/gate.fsh",
+      "shader_type": "fragment",
+      "category": "transition_or_gate",
+      "line_count": 73,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec4",
+          "name": "aberration_direction_norm"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform vec4 params;\nuniform vec4 aberration_direction_norm;\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\n// float noise(float p){\n// \tfloat fl = floor(p);\n//     float fc = fract(p);\n// \treturn mix(rand(fl), rand(fl + 1.0), fc);\n// }\n\nvec3 hueShift(vec3 Color, float Shift)\n{\n    vec3 P = vec3(0.55735)*dot(vec3(0.55735),Color);\n    vec3 U = Color-P;\n    vec3 V = cross(vec3(0.55735),U);    \n    Color = U*cos(Shift*6.2832) + V*sin(Shift*6.2832) + P;\n    return vec3(Color);\n}\n\nvoid main(void)\n{\n    // don't both unpacking these?\n    float glitch_intensity = params.x;\n    float aberration_intensity = params.y;\n    float hue_progress = params.z;\n    float desat_intensity = params.w;\n\n    vec2 samplePoint = v_texCoord;   \n    vec2 direction = vec2(0,0);\n    {\n        // glitch\n        direction = glitch_intensity * vec2(0.001,0);\n        float modValueX = 0.00137 + rand(CC_Time[1] - mod(CC_Time[1], 0.053));\n        float yPoint = (samplePoint.y - mod(samplePoint.y, modValueX));\n        float adjustedPointX = mod(rand(yPoint), 0.0137);\n        samplePoint.x += glitch_intensity * (adjustedPointX * 3.0);\n    }\n\n    vec4 orig = texture2D(CC_Texture0, samplePoint + direction);\n    \n    {\n        // aberration\n        float aberrationAmount = 0.01 * aberration_intensity;\n        vec2 aberrated = aberration_direction_norm.xy * aberrationAmount;\n        vec4 left = texture2D(CC_Texture0, samplePoint - aberrated);\n        vec4 right = texture2D(CC_Texture0, samplePoint + aberrated);\n        orig.r = left.r;\n        orig.b = right.b;\n    }\n\n    {\n        // hue\n        orig.rgb = hueShift(orig.rgb, hue_progress);\n    }\n\n    {\n        // desat\n        float L = 0.3*orig.r + 0.6*orig.g + 0.1*orig.b;\n        orig.r += desat_intensity * (L - orig.r);\n        orig.g += desat_intensity * (L - orig.g);\n        orig.b += desat_intensity * (L - orig.b);\n    }\n\n    gl_FragColor = vec4(orig.rgb,1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/glitch.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 84,
+      "uniforms": [],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "distanceCutoff",
+          "value": "0.25"
+        }
+      ],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nfloat glitch_intensity = 1.0;\n\nfloat mod289(float x){return x - floor(x * (1.0 / 289.0)) * 289.0;}\nvec4 mod289(vec4 x){return x - floor(x * (1.0 / 289.0)) * 289.0;}\nvec4 perm(vec4 x){return mod289(((x * 34.0) + 1.0) * x);}\n\nfloat noise(vec3 p){\n    vec3 a = floor(p);\n    vec3 d = p - a;\n    d = d * d * (3.0 - 2.0 * d);\n\n    vec4 b = a.xxyy + vec4(0.0, 1.0, 0.0, 1.0);\n    vec4 k1 = perm(b.xyxy);\n    vec4 k2 = perm(k1.xyxy + b.zzww);\n\n    vec4 c = k2 + a.zzzz;\n    vec4 k3 = perm(c);\n    vec4 k4 = perm(c + 1.0);\n\n    vec4 o1 = fract(k3 * (1.0 / 41.0));\n    vec4 o2 = fract(k4 * (1.0 / 41.0));\n\n    vec4 o3 = o2 * d.z + o1 * (1.0 - d.z);\n    vec2 o4 = o3.yw * d.x + o3.xz * (1.0 - d.x);\n\n    return o4.y * d.y + o4.x * (1.0 - d.y);\n}\n\nfloat Scale1 = 2.3;\nfloat Scale2 = 3.5;\nfloat Amp = 50.0;\nfloat FreqX = 10.0;\nfloat FreqY = 30.0;\n\nmat3 m = mat3( 0.00,  0.80,  0.60,\n              -0.80,  0.36, -0.48,\n              -0.60, -0.48,  0.64 );\n\nfloat fbm( vec3 p )\n{\n    float f;\n    f  = 0.5000*noise( p ); p = m*p*2.02;\n    f += 0.2500*noise( p ); p = m*p*2.03;\n    f += 0.1250*noise( p ); p = m*p*2.01;\n    f += 0.0625*noise( p ); \n    return f;\n}\n\n//CC_Texture0\nvoid main()\n{\n    vec2 uv = v_texCoord;\n\tvec3 v;\n\tvec3 p = Scale2 * vec3(uv, 0.0) - CC_Time[2] * (1.0, 1.0, 1.0) * 0.1;\n\tfloat x = fbm(p);\n\tv = (0.5 + 0.5 * sin(x * vec3(FreqX, FreqY, 1.0) * Scale1)) / Scale1;\n\tv *= Amp;\n\n    float distFromCenter = distance(vec2(0.5, 0.5), uv.xy);\n    float distFromCenterInv = 1.0 - distFromCenter;\n    const float distanceCutoff = 0.25;\n    if(distFromCenter > distanceCutoff){\n        distFromCenterInv -= ((distFromCenter - distanceCutoff) / distanceCutoff * 0.5);\n        distFromCenterInv = clamp(distFromCenterInv, 0.0, 1.0);\n    }\n\n    distFromCenter = max(distFromCenter, 0.75);\n\n    vec2 warpedUv = ((0.008) * v.xy) * (distFromCenter * clamp(abs((uv.y - 0.5)), 0.1, 1.0)) + uv;\n\n    vec4 origTi = texture2D(CC_Texture0, uv).rgba;\n    vec4 ti = texture2D(CC_Texture0, vec2(warpedUv.x, uv.y)).rgba;\n\n    ti += (vec4(0.09,0.0,0.12,0) * ti.a * distFromCenterInv * 2.0);\n\n    gl_FragColor = ti;\n}"
+    },
+    {
+      "relpath": "assets/img/glitch_image_in.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 30,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "u_resolution"
+        },
+        {
+          "type": "float",
+          "name": "u_progress"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "range",
+          "value": "0.2"
+        }
+      ],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform vec2 u_resolution;\nuniform float u_progress;\n\n//CC_Texture0\nvoid main()\n{\n    const float range = 0.2;\n\n    vec2 screenPos = (gl_FragCoord.xy / u_resolution);\n    vec4 sample = texture2D(CC_Texture0, v_texCoord).rgba;\n\n    float targetY = (1.0 - screenPos.y);\n    if(u_progress < (targetY))\n    {\n        sample.rgba = vec4(0.0);\n    }\n    else\n    {\n        sample.rgba *= clamp(u_progress - targetY, 0.0, range) / range;\n    }\n\n    gl_FragColor = sample;\n}"
+    },
+    {
+      "relpath": "assets/img/glitch_modular.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 84,
+      "uniforms": [
+        {
+          "type": "float",
+          "name": "u_intensity"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "distanceCutoff",
+          "value": "0.25"
+        }
+      ],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform float u_intensity;\n\nfloat mod289(float x){return x - floor(x * (1.0 / 289.0)) * 289.0;}\nvec4 mod289(vec4 x){return x - floor(x * (1.0 / 289.0)) * 289.0;}\nvec4 perm(vec4 x){return mod289(((x * 34.0) + 1.0) * x);}\n\nfloat noise(vec3 p){\n    vec3 a = floor(p);\n    vec3 d = p - a;\n    d = d * d * (3.0 - 2.0 * d);\n\n    vec4 b = a.xxyy + vec4(0.0, 1.0, 0.0, 1.0);\n    vec4 k1 = perm(b.xyxy);\n    vec4 k2 = perm(k1.xyxy + b.zzww);\n\n    vec4 c = k2 + a.zzzz;\n    vec4 k3 = perm(c);\n    vec4 k4 = perm(c + 1.0);\n\n    vec4 o1 = fract(k3 * (1.0 / 41.0));\n    vec4 o2 = fract(k4 * (1.0 / 41.0));\n\n    vec4 o3 = o2 * d.z + o1 * (1.0 - d.z);\n    vec2 o4 = o3.yw * d.x + o3.xz * (1.0 - d.x);\n\n    return (o4.y * d.y + o4.x * (1.0 - d.y));\n}\n\nfloat Scale1 = 2.3;\nfloat Scale2 = 3.5;\nfloat Amp = 50.0;\nfloat FreqX = 10.0;\nfloat FreqY = 30.0;\n\nmat3 m = mat3( 0.00,  0.80,  0.60,\n              -0.80,  0.36, -0.48,\n              -0.60, -0.48,  0.64 );\n\nfloat fbm( vec3 p )\n{\n    float f;\n    f  = 0.5000*noise( p ); p = m*p*2.02;\n    f += 0.2500*noise( p ); p = m*p*2.03;\n    f += 0.1250*noise( p ); p = m*p*2.01;\n    f += 0.0625*noise( p ); \n    return f;\n}\n\n//CC_Texture0\nvoid main()\n{\n    vec2 uv = v_texCoord;\n\tvec3 v;\n\tvec3 p = Scale2 * vec3(uv, 0.0) - CC_Time[2] * (1.0, 1.0, 1.0) * 0.1;\n\tfloat x = fbm(p);\n\tv = (0.5 + 0.5 * sin(x * vec3(FreqX, FreqY, 1.0) * Scale1)) / Scale1;\n\tv *= u_intensity*Amp;\n\n    float distFromCenter = distance(vec2(0.5, 0.5), uv.xy);\n    float distFromCenterInv = 1.0 - distFromCenter;\n    const float distanceCutoff = 0.25;\n    if(distFromCenter > distanceCutoff){\n        distFromCenterInv -= ((distFromCenter - distanceCutoff) / distanceCutoff * 0.5);\n        distFromCenterInv = clamp(distFromCenterInv, 0.0, 1.0);\n    }\n\n    distFromCenter = max(distFromCenter, 0.75);\n\n    vec2 warpedUv = ((0.008) * v.xy) * (distFromCenter * clamp(abs((uv.y - 0.5)), 0.1, 1.0)) + uv;\n\n    vec4 origTi = texture2D(CC_Texture0, uv).rgba;\n    vec4 ti = texture2D(CC_Texture0, vec2(warpedUv.x, uv.y)).rgba;\n\n    ti += (vec4(0.09,0.0,0.12,0) * ti.a * distFromCenterInv * 2.0 * u_intensity);\n\n    gl_FragColor = ti;\n}"
+    },
+    {
+      "relpath": "assets/img/lament_rain_gate.fsh",
+      "shader_type": "fragment",
+      "category": "transition_or_gate",
+      "line_count": 60,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec4",
+          "name": "params2"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform vec4 params;\nuniform vec4 params2;\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nvoid main(void)\n{\n    // don't both unpacking these?\n\n    float glitch_intensity = params.x;\n    float desat_intensity = params2.x * 1.25;\n    float aberration_intensity = 0.5 * params2.y;\n\n    vec2 samplePoint = v_texCoord;   \n    vec2 direction = glitch_intensity * vec2(aberration_intensity * 0.001,0.0);\n\n    float glitch_lineMod = params.z;\n\n    {\n        float glitchTime = CC_Time[1];\n        if(params.w > 0.01)\n        {\n            glitchTime = glitchTime - mod(glitchTime, params.w);\n        }\n        // glitch\n        float modValueX = 0.00137 + rand((glitchTime) - mod(glitchTime, 0.0153));\n        float yPoint = (samplePoint.y - mod(samplePoint.y, modValueX));\n        float adjustedPointX = mod(rand(yPoint), glitch_lineMod);\n        samplePoint.x += glitch_intensity * (adjustedPointX * 3.0);\n    }\n\n    vec4 orig = texture2D(CC_Texture0, samplePoint + direction);\n    \n    {\n        // aberration\n        float aberrationAmount = 0.01 * aberration_intensity;\n        vec2 aberrated = vec2(1.0, 0.0) * aberrationAmount;\n        vec4 left = texture2D(CC_Texture0, samplePoint - aberrated);\n        vec4 right = texture2D(CC_Texture0, samplePoint + aberrated);\n        orig.r = left.r;\n        orig.b = right.b;\n    }\n\n    {\n        // desat\n        float L = 0.3*orig.r + 0.6*orig.g + 0.1*orig.b;\n        orig.r += desat_intensity * (L - orig.r);\n        orig.g += desat_intensity * (L - orig.g);\n        orig.b += desat_intensity * (L - orig.b);\n    }\n\n    gl_FragColor = vec4(orig.rgb,1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/scene_beam_transition.fsh",
+      "shader_type": "fragment",
+      "category": "transition_or_gate",
+      "line_count": 69,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "u_resolution"
+        },
+        {
+          "type": "float",
+          "name": "u_progress"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "distanceBetween",
+          "value": "0.1"
+        },
+        {
+          "type": "float",
+          "name": "distanceBetweenhalf",
+          "value": "distanceBetween * 0.5"
+        },
+        {
+          "type": "float",
+          "name": "waveFreq",
+          "value": "50.0"
+        },
+        {
+          "type": "float",
+          "name": "waveFreq2",
+          "value": "70.0"
+        },
+        {
+          "type": "float",
+          "name": "waveIntensityMax",
+          "value": "0.05"
+        }
+      ],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision mediump float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\nuniform vec2 u_resolution;\nuniform float u_progress;\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nfloat noise(float p){\n\tfloat fl = floor(p);\n    float fc = fract(p);\n\treturn mix(rand(fl), rand(fl + 1.0), fc);\n}\n\n//CC_Texture0\nvoid main()\n{\n    vec2 uv = v_texCoord;\n\tvec2 screenPos = (gl_FragCoord.xy / u_resolution);\n\n    //float time = CC_Time[2];\n\n    const float distanceBetween = 0.1;\n    const float distanceBetweenhalf = distanceBetween * 0.5;\n    const float waveFreq = 50.0;\n    const float waveFreq2 = 70.0;\n    const float waveIntensityMax = 0.05;\n\n    float y = screenPos.y;\n\n    float ySin1 = sin(y * waveFreq) * waveIntensityMax;\n    float ySin2 = sin(y * waveFreq2) * waveIntensityMax;\n\n    float ySin = (ySin1 * 0.5) + (ySin2 * 0.5);\n\n    float targetX = u_progress + ySin + (((y * 2.0) - 1.0));\n\n    // \n    float dist = distance(min(targetX, screenPos.x), targetX);\n\n    vec4 sample;\n    sample = texture2D(CC_Texture0, uv);\n    float rawSampleA = sample.a;\n\n    // If the distance is close to the line, or passed the point of it, start blending against the line\n    if(dist < 0.05 && rawSampleA > 0.001){\n        float withinDist = distance(dist, 0.025) / 0.025;\n\n        float barA = 1.0 - (pow(withinDist, 0.65));\n        vec4 barResult = vec4(1.0, 1.0, 1.0, 1.0) * barA;\n        if(dist < 0.025){\n            sample *= (1.0 - barA);\n            sample += barResult;\n        }\n        else{\n            sample = barResult;\n        }\n    }\n    // If it's ahead of the line, show nothing\n    else{\n        sample *= 0.0;\n    }\n\n    sample *= v_fragmentColor;\n    gl_FragColor = sample;\n}"
+    },
+    {
+      "relpath": "assets/img/scene_beam_transition_label.fsh",
+      "shader_type": "fragment",
+      "category": "transition_or_gate",
+      "line_count": 67,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "u_effectColor"
+        },
+        {
+          "type": "vec4",
+          "name": "u_textColor"
+        },
+        {
+          "type": "vec2",
+          "name": "u_resolution"
+        },
+        {
+          "type": "float",
+          "name": "u_progress"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "distanceBetween",
+          "value": "0.1"
+        },
+        {
+          "type": "float",
+          "name": "distanceBetweenhalf",
+          "value": "distanceBetween * 0.5"
+        },
+        {
+          "type": "float",
+          "name": "waveFreq",
+          "value": "50.0"
+        },
+        {
+          "type": "float",
+          "name": "waveFreq2",
+          "value": "70.0"
+        },
+        {
+          "type": "float",
+          "name": "waveIntensityMax",
+          "value": "0.05"
+        }
+      ],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision mediump float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\nuniform vec4 u_effectColor;\nuniform vec4 u_textColor;\nuniform vec2 u_resolution;\nuniform float u_progress;\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nfloat noise(float p){\n\tfloat fl = floor(p);\n    float fc = fract(p);\n\treturn mix(rand(fl), rand(fl + 1.0), fc);\n}\n\n//CC_Texture0\nvoid main()\n{\n    vec2 uv = v_texCoord;\n\tvec2 screenPos = (gl_FragCoord.xy / u_resolution);\n\n    const float distanceBetween = 0.1;\n    const float distanceBetweenhalf = distanceBetween * 0.5;\n    const float waveFreq = 50.0;\n    const float waveFreq2 = 70.0;\n    const float waveIntensityMax = 0.05;\n\n    float y = screenPos.y;\n\n    float ySin1 = sin(y * waveFreq) * waveIntensityMax;\n    float ySin2 = sin(y * waveFreq2) * waveIntensityMax;\n\n    float ySin = (ySin1 * 0.5) + (ySin2 * 0.5);\n\n    float targetX = u_progress + ySin + (((y * 2.0) - 1.0));\n\n    float dist = distance(min(targetX, screenPos.x), targetX);\n\n    // From ccLabelNormal_frag\n    vec4 sample = v_fragmentColor * vec4(u_textColor.rgb,\n                                        u_textColor.a * texture2D(CC_Texture0, uv).a);\n    float rawSampleA = sample.a;\n\n\n    if(dist < 0.05 && rawSampleA > 0.001){\n        float withinDist = distance(dist, 0.025) / 0.025;\n\n        float barA = 1.0 - (pow(withinDist, 0.65));\n        vec4 barResult = vec4(1.0, 1.0, 1.0, 1.0) * barA;\n        if(dist < 0.025){\n            sample *= (1.0 - barA);\n            sample += barResult;\n        }\n        else{\n            sample = barResult;\n        }\n    }\n    else{\n        sample *= 0.0;\n    }\n\n    gl_FragColor = sample * v_fragmentColor;\n}"
+    },
+    {
+      "relpath": "assets/img/scene_beam_transition_label_outline.fsh",
+      "shader_type": "fragment",
+      "category": "transition_or_gate",
+      "line_count": 75,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "u_effectColor"
+        },
+        {
+          "type": "vec4",
+          "name": "u_textColor"
+        },
+        {
+          "type": "vec2",
+          "name": "u_resolution"
+        },
+        {
+          "type": "float",
+          "name": "u_progress"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "distanceBetween",
+          "value": "0.1"
+        },
+        {
+          "type": "float",
+          "name": "distanceBetweenhalf",
+          "value": "distanceBetween * 0.5"
+        },
+        {
+          "type": "float",
+          "name": "waveFreq",
+          "value": "50.0"
+        },
+        {
+          "type": "float",
+          "name": "waveFreq2",
+          "value": "70.0"
+        },
+        {
+          "type": "float",
+          "name": "waveIntensityMax",
+          "value": "0.05"
+        }
+      ],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision mediump float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\nuniform vec4 u_effectColor;\nuniform vec4 u_textColor;\nuniform vec2 u_resolution;\nuniform float u_progress;\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nfloat noise(float p){\n\tfloat fl = floor(p);\n    float fc = fract(p);\n\treturn mix(rand(fl), rand(fl + 1.0), fc);\n}\n\n//CC_Texture0\nvoid main()\n{\n    vec2 uv = v_texCoord;\n\tvec2 screenPos = (gl_FragCoord.xy / u_resolution);\n\n    const float distanceBetween = 0.1;\n    const float distanceBetweenhalf = distanceBetween * 0.5;\n    const float waveFreq = 50.0;\n    const float waveFreq2 = 70.0;\n    const float waveIntensityMax = 0.05;\n\n    float y = screenPos.y;\n\n    float ySin1 = sin(y * waveFreq) * waveIntensityMax;\n    float ySin2 = sin(y * waveFreq2) * waveIntensityMax;\n\n    float ySin = (ySin1 * 0.5) + (ySin2 * 0.5);\n\n    float targetX = u_progress + ySin + (((y * 2.0) - 1.0));\n\n    float dist = distance(min(targetX, screenPos.x), targetX);\n\n    // From ccLabelOutline_frag\n    vec4 sample = texture2D(CC_Texture0, v_texCoord);\n    float fontAlpha = sample.a; \n    float outlineAlpha = sample.r; \n    if ((fontAlpha + outlineAlpha) > 0.0){\n        vec4 color = u_textColor * fontAlpha + u_effectColor * (1.0 - fontAlpha);\n        sample = v_fragmentColor * vec4( color.rgb,max(fontAlpha,outlineAlpha)*color.a);\n    }\n    else {\n        sample = vec4(0.0, 0.0, 0.0, 0.0);\n    }\n\n    float rawSampleA = sample.a;\n\n    if(dist < 0.05 && rawSampleA > 0.001){\n        float withinDist = distance(dist, 0.025) / 0.025;\n\n        float barA = 1.0 - (pow(withinDist, 0.65));\n        vec4 barResult = vec4(1.0, 1.0, 1.0, 1.0) * barA;\n        if(dist < 0.025){\n            sample *= (1.0 - barA);\n            sample += barResult;\n        }\n        else{\n            sample = barResult;\n        }\n    }\n    else{\n        sample *= 0.0;\n    }\n\n    gl_FragColor = sample * v_fragmentColor;\n}"
+    },
+    {
+      "relpath": "assets/img/sprite_mask_exact.fsh",
+      "shader_type": "fragment",
+      "category": "masking",
+      "line_count": 90,
+      "uniforms": [
+        {
+          "type": "sampler2D",
+          "name": "u_exactmask"
+        },
+        {
+          "type": "sampler2D",
+          "name": "u_glowmask"
+        },
+        {
+          "type": "float",
+          "name": "u_targetTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform sampler2D u_exactmask;\nuniform sampler2D u_glowmask;\nuniform float u_targetTime;\n\n\n// https://thebookofshaders.com/11/\n// 2D Random\nfloat random (in float x) {\n    return fract(sin(dot(vec2(x,x),\n                         vec2(12.9898,78.233)))\n                 * 43758.5453123);\n}\nfloat random (in float x, in float y) {\n    return fract(sin(dot(vec2(x,y),\n                         vec2(12.9898,78.233)))\n                 * 43758.5453123);\n}\nfloat random (in vec2 st) {\n    return fract(sin(dot(st.xy,\n                         vec2(12.9898,78.233)))\n                 * 43758.5453123);\n}\n\n// 2D Noise based on Morgan McGuire @morgan3d\n// https://www.shadertoy.com/view/4dS3Wd\nfloat noise (in vec2 st) {\n    vec2 i = floor(st);\n    vec2 f = fract(st);\n\n    // Four corners in 2D of a tile\n    float a = random(i);\n    float b = random(i + vec2(1.0, 0.0));\n    float c = random(i + vec2(0.0, 1.0));\n    float d = random(i + vec2(1.0, 1.0));\n\n    // Smooth Interpolation\n\n    // Cubic Hermine Curve.  Same as SmoothStep()\n    vec2 u = f*f*(3.0-2.0*f);\n    // u = smoothstep(0.,1.,f);\n\n    // Mix 4 coorners percentages\n    return mix(a, b, u.x) +\n            (c - a)* u.y * (1.0 - u.x) +\n            (d - b) * u.x * u.y;\n}\n\nvec4 alphaBlend(vec4 color, vec4 background)\n{\n    float alpha = color.a;\n    float oneminusalpha = 1.0 - alpha;\n\n    vec4 result = vec4(\n        ((color.r * alpha) + (oneminusalpha * (background.r * background.a))),\n        ((color.g * alpha) + (oneminusalpha * (background.g * background.a))),\n        ((color.b * alpha) + (oneminusalpha * (background.b * background.a))),\n        max(alpha, background.a)\n    );\n    return result;\n}\n\nvoid main()\n{\n    vec4 color = texture2D(CC_Texture0, v_texCoord);\n    if(color.a > 0.97)\n    {\n        float uvAmountPerSecond = -0.005;\n        float timeUvXOffset = (CC_Time[1] - u_targetTime) * uvAmountPerSecond;\n        vec2 maskGlowUvOffset = vec2(0.1 + timeUvXOffset, 0.1);\n\n        vec4 maskSample = texture2D(u_exactmask, v_texCoord + maskGlowUvOffset);\n        color.a = color.a * maskSample.r;\n\n        vec4 glowSample = texture2D(u_glowmask, v_texCoord + maskGlowUvOffset);\n\n        float timeAdj = CC_Time[1] * 0.25;\n        float noiseSample = noise((v_texCoord + vec2(timeAdj, -timeAdj)) * 5.5);\n        glowSample += glowSample * (noiseSample * noiseSample * 0.35);\n\n        color = alphaBlend(glowSample, color);\n    }\n    gl_FragColor = v_fragmentColor * color;\n}"
+    },
+    {
+      "relpath": "assets/img/ssr.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 47,
+      "uniforms": [
+        {
+          "type": "float",
+          "name": "min_effect_intensity"
+        },
+        {
+          "type": "float",
+          "name": "max_effect_intensity"
+        },
+        {
+          "type": "float",
+          "name": "overall_effect_strength"
+        },
+        {
+          "type": "vec4",
+          "name": "texture_bounds"
+        },
+        {
+          "type": "int",
+          "name": "sample_count"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "blur",
+          "value": "0.175"
+        }
+      ],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform float min_effect_intensity;\nuniform float max_effect_intensity; // Range between 6.0(on) and 15.0(off)\nuniform float overall_effect_strength;\nuniform vec4 texture_bounds;\nuniform int sample_count;\n\nconst float blur = 0.175;\n\nvoid main(void)\n{\n    float effect_intensity = mix(min_effect_intensity, max_effect_intensity, overall_effect_strength);\n    vec2 xOnlyTextureCord = vec2(v_texCoord.x, v_texCoord.y * 0.667);\n    vec2 direction = -(normalize(xOnlyTextureCord - 0.5));\n\n    vec2 velocity = vec2(direction * blur * pow(length(xOnlyTextureCord - 0.5), effect_intensity));\n    float inverseSampleCount = 1.0 / float(sample_count);\n\n    // https://www.shadertoy.com/view/4tlyD8\n    // Transverse Chromatic Aberration\n\n    mat3 increments = mat3(\n        vec3(velocity * 1.0 * inverseSampleCount, 0),\n        vec3(velocity * 2.0 * inverseSampleCount, 0),\n        vec3(velocity * 6.0 * inverseSampleCount, 0)\n    );\n    vec3 accumulator = vec3(0);\n    mat3 offsets = mat3(0); \n    \n    for (int i = 0; i < sample_count; i++) {\n        accumulator.r += texture2D(CC_Texture0, clamp(v_texCoord + offsets[0].xy, texture_bounds.xy, texture_bounds.zw)).r;\n        accumulator.g += texture2D(CC_Texture0, clamp(v_texCoord + offsets[1].xy, texture_bounds.xy, texture_bounds.zw)).g;\n        accumulator.b += texture2D(CC_Texture0, clamp(v_texCoord + offsets[2].xy, texture_bounds.xy, texture_bounds.zw)).b;\n        \n        offsets -= increments;\n    }\n\n\tgl_FragColor = vec4(accumulator / float(sample_count), 1.0);\n\n\t//gl_FragColor = vec4(direction, 1.0, 1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/story_text_effect.fsh",
+      "shader_type": "fragment",
+      "category": "typography_effect",
+      "line_count": 105,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "u_effectColor"
+        },
+        {
+          "type": "vec4",
+          "name": "u_textColor"
+        },
+        {
+          "type": "int",
+          "name": "u_characterIndex"
+        },
+        {
+          "type": "int",
+          "name": "u_isShadow"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        },
+        {
+          "type": "float",
+          "name": "v_effect_strength"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor; \nvarying vec2 v_texCoord;\nvarying float v_effect_strength;\n\nuniform vec4 u_effectColor;\nuniform vec4 u_textColor;\nuniform int u_characterIndex;\nuniform int u_isShadow;\n \n\n// https://thebookofshaders.com/11/\n// 2D Random\nfloat random (in float x) {\n    return fract(sin(dot(vec2(x,x),\n                         vec2(12.9898,78.233)))\n                 * 43758.5453123);\n}\nfloat random (in float x, in float y) {\n    return fract(sin(dot(vec2(x,y),\n                         vec2(12.9898,78.233)))\n                 * 43758.5453123);\n}\nfloat random (in vec2 st) {\n    return fract(sin(dot(st.xy,\n                         vec2(12.9898,78.233)))\n                 * 43758.5453123);\n}\n\n// 2D Noise based on Morgan McGuire @morgan3d\n// https://www.shadertoy.com/view/4dS3Wd\nfloat noise (in vec2 st) {\n    vec2 i = floor(st);\n    vec2 f = fract(st);\n\n    // Four corners in 2D of a tile\n    float a = random(i);\n    float b = random(i + vec2(1.0, 0.0));\n    float c = random(i + vec2(0.0, 1.0));\n    float d = random(i + vec2(1.0, 1.0));\n\n    // Smooth Interpolation\n\n    // Cubic Hermine Curve.  Same as SmoothStep()\n    vec2 u = f*f*(3.0-2.0*f);\n    // u = smoothstep(0.,1.,f);\n\n    // Mix 4 coorners percentages\n    return mix(a, b, u.x) +\n            (c - a)* u.y * (1.0 - u.x) +\n            (d - b) * u.x * u.y;\n}\n\nvec4 effect_color_end = vec4(0.8, 0.49, 0.98, 1.0);\nvec4 effect_color_start = vec4(0.64, 0.392, 0.78, 1.0);\n\nfloat timeRange = 5.0;\n\nvoid main()\n{\n    vec2 uv;\n    if(u_isShadow != 1 && v_effect_strength > 0.1){\n        float effectStart = mod(random(float(u_characterIndex)), timeRange);\n        float effectEnd = effectStart + 0.05;\n        float modResult = mod(CC_Time[1], timeRange);\n\n        if(effectStart < modResult && modResult < effectEnd)\n        {\n            float xPosRandom = random(gl_FragCoord.x, gl_FragCoord.x);\n            uv = v_texCoord + vec2(0.0, xPosRandom * 0.025);\n        }\n        else\n        {\n            uv = v_texCoord;\n        }\n    }\n    else{\n        uv = v_texCoord;\n    }\n\n    vec4 sample = texture2D(CC_Texture0, uv);\n    float fontAlpha = sample.a; \n    float outlineAlpha = 3.0; \n    if ((fontAlpha + outlineAlpha) > 0.0){\n        vec4 color = u_textColor * fontAlpha + u_effectColor * (1.0 - fontAlpha);\n        vec4 targetColor;\n        \n        if(u_isShadow != 1 && v_effect_strength > 0.1){\n            float timeAdj = CC_Time[1] * 0.01;\n            float noiseResult = noise((uv + vec2(timeAdj, timeAdj)) * 10.0);\n            targetColor = mix(effect_color_start, effect_color_end, noiseResult) * vec4(1.0, 1.0, 1.0, color.a * v_fragmentColor.a);\n        }\n        else{\n            targetColor = v_fragmentColor * vec4( color.rgb,max(fontAlpha,outlineAlpha)*color.a);\n        }\n        \n        gl_FragColor = targetColor;\n    }\n    else {\n        discard;\n    }\n}"
+    },
+    {
+      "relpath": "assets/img/story_text_effect.vsh",
+      "shader_type": "vertex",
+      "category": "typography_effect",
+      "line_count": 51,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "u_textColor"
+        },
+        {
+          "type": "int",
+          "name": "u_characterIndex"
+        },
+        {
+          "type": "int",
+          "name": "u_isShadow"
+        },
+        {
+          "type": "float",
+          "name": "effectCharacterStart[32]"
+        },
+        {
+          "type": "float",
+          "name": "effectCharacterEnd[32]"
+        },
+        {
+          "type": "int",
+          "name": "numCharacterRanges"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec4",
+          "name": "v_textColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        },
+        {
+          "type": "float",
+          "name": "v_effect_strength"
+        }
+      ],
+      "attributes": [
+        {
+          "type": "vec4",
+          "name": "a_position"
+        },
+        {
+          "type": "vec2",
+          "name": "a_texCoord"
+        },
+        {
+          "type": "vec4",
+          "name": "a_color"
+        }
+      ],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "attribute vec4 a_position;\nattribute vec2 a_texCoord;\nattribute vec4 a_color;\n\nuniform vec4 u_textColor;\nuniform int u_characterIndex;\nuniform int u_isShadow;\nuniform float effectCharacterStart[32];\nuniform float effectCharacterEnd[32];\nuniform int numCharacterRanges;\n\n#ifdef GL_ES\nvarying lowp vec4 v_fragmentColor;\nvarying lowp vec4 v_textColor;\nvarying mediump vec2 v_texCoord;\nvarying lowp float v_effect_strength;\n#else\nvarying vec4 v_fragmentColor;\nvarying vec4 v_textColor;\nvarying vec2 v_texCoord;\nvarying float v_effect_strength;\n#endif\n\n\nint clampInt(int x, int minVal, int maxVal) {\n    return (x < minVal) ? minVal : ((x > maxVal) ? maxVal : x);\n}\n\nvoid main()\n{\n    gl_Position = CC_MVPMatrix * a_position;\n    v_fragmentColor = a_color;\n    v_texCoord = a_texCoord;\n    int numOfRanges = clampInt(numCharacterRanges, 0, 32);\n    v_textColor = a_color;\n    v_effect_strength = 0.0;\n    for(int i = 0; i < numOfRanges; ++i)\n    {\n        if(int(effectCharacterStart[i]) <= u_characterIndex && u_characterIndex < int(effectCharacterEnd[i]))\n        {\n            v_textColor = vec4(1.0, 0.0, 0.0, a_color.w);\n            v_effect_strength = 1.0;\n            break;\n        }\n    }\n    \n    vec2 beforePos = gl_Position.xy;\n\n    gl_Position.y += cos((CC_Time[1] * 0.8) + (a_texCoord.x * 15.0)) * v_effect_strength * 4.0;\n    gl_Position.x += sin((CC_Time[1] * 1.0) + (a_texCoord.y * 19.5)) * v_effect_strength * 2.0;\n}"
+    },
+    {
+      "relpath": "assets/img/text_pixelate_normal.fsh",
+      "shader_type": "fragment",
+      "category": "typography_effect",
+      "line_count": 58,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "u_effectColor"
+        },
+        {
+          "type": "vec4",
+          "name": "u_textColor"
+        },
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "int",
+          "name": "u_characterIndex"
+        },
+        {
+          "type": "int",
+          "name": "u_isShadow"
+        },
+        {
+          "type": "int",
+          "name": "u_targetIndex"
+        },
+        {
+          "type": "float",
+          "name": "u_targetTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        },
+        {
+          "type": "vec4",
+          "name": "v_outPos"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "effect_length",
+          "value": "0.5"
+        }
+      ],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\nvarying vec4 v_outPos;\n\nuniform vec4 u_effectColor;\nuniform vec4 u_textColor;\nuniform vec4 params;\nuniform int u_characterIndex;\nuniform int u_isShadow;\nuniform int u_targetIndex;\nuniform float u_targetTime;\n\nfloat glitch_intensity = 1.0;\n\n \nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nvec4 effect(vec2 uv, vec4 color)\n{\n    float r = rand(float(u_characterIndex));\n    float v = CC_Time[2] + params[0] - r + float(u_characterIndex);\n\n    const float effect_length = 0.5;\n    float power = effect_length - clamp(CC_Time[1] - u_targetTime, 0.0, effect_length);\n    if (u_characterIndex - u_targetIndex == 0 && power > 0.0) \n    {\n        float dx = 0.01 * (power * 2.5);\n        float dy = 0.01 * (power * 2.5);\n        uv = vec2(dx * (floor(uv.x / dx) + 0.5),\n                  dy * (floor(uv.y / dy) + 0.5));\n\n        vec2 direction = glitch_intensity * vec2(1.0,0);\n        float modValueX = 0.000137 + rand(v - mod(v, 0.00053));\n        float yPoint = (uv.y - mod(uv.y, modValueX));\n        float adjustedPointX = mod(rand(yPoint), 0.137);\n        uv.x += glitch_intensity * (adjustedPointX);\n\n        vec4 targetColor = u_isShadow != 0 ? u_effectColor : u_textColor;\n        color = v_fragmentColor * vec4(targetColor.rgb,\n                                        targetColor.a * texture2D(CC_Texture0, uv).a);\n    }\n    return color;\n}\n\nvoid main()\n{\n    vec4 targetColor = u_isShadow != 0 ? u_effectColor : u_textColor;\n    vec4 sample = v_fragmentColor * vec4(targetColor.rgb,// RGB from uniform\\n\n                                         targetColor.a * texture2D(CC_Texture0, v_texCoord).a\n    );\n    \n    vec4 col = effect(v_texCoord, sample);\n    gl_FragColor = col;\n}"
+    },
+    {
+      "relpath": "assets/img/text_pixelate_outline.fsh",
+      "shader_type": "fragment",
+      "category": "typography_effect",
+      "line_count": 62,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "u_effectColor"
+        },
+        {
+          "type": "vec4",
+          "name": "u_textColor"
+        },
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "int",
+          "name": "u_characterIndex"
+        },
+        {
+          "type": "int",
+          "name": "u_isShadow"
+        },
+        {
+          "type": "int",
+          "name": "u_targetIndex"
+        },
+        {
+          "type": "float",
+          "name": "u_targetTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [
+        {
+          "type": "float",
+          "name": "effect_length",
+          "value": "0.5"
+        }
+      ],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nuniform vec4 u_effectColor;\nuniform vec4 u_textColor;\nuniform vec4 params;\nuniform int u_characterIndex;\nuniform int u_isShadow;\nuniform int u_targetIndex;\nuniform float u_targetTime;\n\nfloat glitch_intensity = 0.2;\n\n\nvec4 getSample(vec2 uv){\n    vec4 sample = texture2D(CC_Texture0, uv);\n    float fontAlpha = sample.a; \n    float outlineAlpha = sample.r; \n    if ((fontAlpha + outlineAlpha) > 0.0){\n        vec4 targetColor = u_isShadow != 0 ? u_effectColor : u_textColor;\n        vec4 color = targetColor * fontAlpha + u_effectColor * (1.0 - fontAlpha);\n        return v_fragmentColor * vec4( color.rgb,max(fontAlpha,outlineAlpha)*color.a);\n    }\n    else {\n        return vec4(0);\n    }\n}\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nvec4 effect(vec2 uv, vec4 color)\n{\n    float r = rand(float(u_characterIndex));\n    float v = CC_Time[2] + params[0] - r + float(u_characterIndex);\n\n    const float effect_length = 0.5;\n    float power = effect_length - clamp(CC_Time[1] - u_targetTime, 0.0, effect_length);\n    if (u_characterIndex - u_targetIndex == 0 && power > 0.0) \n    {\n        float dx = 0.01 * (power * 3.5);\n        float dy = 0.01 * (power * 3.5);\n        uv = vec2(dx * (floor(uv.x / dx) + 0.5),\n                  dy * (floor(uv.y / dy) + 0.5));\n\n        vec2 direction = glitch_intensity * vec2(1.0,0);\n        float modValueX = 0.000137 + rand(v - mod(v, 0.00053));\n        float yPoint = (uv.y - mod(uv.y, modValueX));\n        float adjustedPointX = mod(rand(yPoint), 0.137);\n        uv.x += glitch_intensity * (adjustedPointX);\n        color = getSample(uv);\n    }\n    return color;\n}\n\nvoid main()\n{\n    gl_FragColor = effect(v_texCoord, getSample(v_texCoord));\n}"
+    },
+    {
+      "relpath": "assets/img/texture_external_oes.fsh",
+      "shader_type": "fragment",
+      "category": "typography_effect",
+      "line_count": 11,
+      "uniforms": [],
+      "varyings": [
+        {
+          "type": "vec4",
+          "name": "v_fragmentColor"
+        },
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision mediump float;\n#endif\n\nvarying vec4 v_fragmentColor;\nvarying vec2 v_texCoord;\n\nvoid main(void)\n{\n    gl_FragColor = texture2D(externalTexture, v_texCoord);\n}"
+    },
+    {
+      "relpath": "assets/img/undying_macula_build_bg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 172,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        },
+        {
+          "type": "sampler2D",
+          "name": "particleTexture"
+        },
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec4",
+          "name": "paramsB"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\nuniform vec2 iResolution;\nuniform float iTime;\nuniform sampler2D particleTexture;\n\nuniform vec4 params; // gradientAlpha, particleAlpha, blackoutAlpha, particleAngle\nuniform vec4 paramsB; // whiteHoleProgress, particleSpeed, particleTime, particlePlaneMultiplier\n\n#define SCREEN_BLEND_COLOR(col1, col2) (1.0 - (1.0 - col1) * (1.0 - col2))\n#define PI 3.14159\n#define KEY_SPACE 32\n\n// Blending Helpers\n// ================\nvec3 screenBlendingModeColor(vec3 px1, vec3 px2, float px2Alpha) {\n    return vec3(SCREEN_BLEND_COLOR(px1.r, px2.r * px2Alpha), SCREEN_BLEND_COLOR(px1.g, px2.g * px2Alpha), SCREEN_BLEND_COLOR(px1.b, px2.b * px2Alpha));\n}\n\nvec3 alphaBlend(vec3 under, vec3 over, float overAlpha, vec3 transparencyColor) {\n    // treat solid black as transparent\n    if (over.r == transparencyColor.r && over.g == transparencyColor.g && over.b == transparencyColor.b) {\n        return under;\n    }\n    return mix(under, over, overAlpha);\n}\n\n// Perspective-Correct Texture Sampling Helpers\n// Borrowed from https://www.shadertoy.com/view/ftKSzR\n// ===================================================\nvec3 transform_camera(vec3 p) {\n    // transform a point in view space\n    return (p + vec3(0.0, 0.0, 1.0)) - vec3(0.5,0.5,0.0);\n}\n\nvec3 transform_perspective(vec3 p) {\n    // apply a perspective transform to the point\n    return vec3(\n                0.5 + p.x / p.z,\n                0.5 + p.y / p.z,\n                1.0 / p.z);\n}\n\nbool side(vec2 p, vec2 a, vec2 b) {\n    // which side of the line a,b are we on?\n    vec2 d0 = p - a;\n    vec2 d1 = b - a;\n    return d0.x*d1.y - d0.y*d1.x > 0.0;\n}\n\nfloat area(vec2 a, vec2 b, vec2 c) {\n    // signed area of <a,b,c>\n    return 0.5 * length(cross(vec3(b-a,0.0),vec3(c-a,0.0)));\n}\n\nvec3 triangle_uv(vec2 pix,                      // compute uv coordinates from screen pixel coords\n                 vec3 p0, vec3 p1, vec3 p2,     // triangle vertices positions ...\n                 vec2 t0, vec2 t1, vec2 t2) {   // ... and texture coordinates\n    vec3 s0 = transform_perspective(transform_camera(p0));\n    vec3 s1 = transform_perspective(transform_camera(p1));\n    vec3 s2 = transform_perspective(transform_camera(p2));\n\n    // pixel in triangle?\n    if (side(pix,s0.xy,s1.xy) && side(pix,s1.xy,s2.xy) && side(pix,s2.xy,s0.xy)) {\n        // compute barycentric coordinates for interpolation\n        vec3 bar = vec3(\n                        area(pix,s1.xy,s2.xy) / area(s0.xy,s1.xy,s2.xy),\n                        area(pix,s2.xy,s0.xy) / area(s0.xy,s1.xy,s2.xy),\n                        area(pix,s0.xy,s1.xy) / area(s0.xy,s1.xy,s2.xy));\n        \n        // corrected perspective\n        // Correct barycentric interpolators first so they can be reused for other attributes\n        //\n        // Note: Thanks to @tom_forsyth for suggesting this, correcting the interpolators\n        //       allows to use them for all quantities to interpolate beyond just the uv coords.\n        //       This is very useful in a more general renderer.\n        //\n        // Note: The computations below could be simplified but I kept the same form as\n        //       for the texture coordinates above, so that one can easily see that\n        //       the exact same computation is performed, simply using unit barycentric\n        //       coordinates for the three vertices: (1,0,0), (0,1,0), (0,0,1)\n        //\n        vec3  b0_invz     = vec3(1.0,0.0,0.0) * s0.z; // (1,0,0)/z0\n        vec3  b1_invz     = vec3(0.0,1.0,0.0) * s1.z;\n        vec3  b2_invz     = vec3(0.0,0.0,1.0) * s2.z;\n        vec3  bar_invz    = (b0_invz*bar.x + b1_invz*bar.y + b2_invz*bar.z);\n        float inv_z       = dot(bar,vec3(s0.z,s1.z,s2.z)); // interpolates 1/z\n        vec3  bar_correct = bar_invz / inv_z;\n        // now use bar_correct to interpolate any per-vertex attributes\n        // here we interpolate the texture coordinates\n        vec2  tuv         = (t0*bar_correct.x + t1*bar_correct.y + t2*bar_correct.z);\n        return vec3(tuv,1.0);\n   }\n   return vec3(0.0);\n}\n\nvoid main(void) {\n    // Undying Macula BG - Phase 1 (Build)\n    vec4 orig = texture2D(CC_Texture0, v_texCoord);\n    \n    // Fade Dark Gradient On Bottom\n    // ============================\n    float gradientAlpha = params.x;\n    vec2 uv = gl_FragCoord.xy / iResolution.xy;\n    \n    vec3 gradient = vec3(clamp(uv.y, 1.0 - gradientAlpha, 1.0));\n    vec3 gradientComposited = orig.rgb * gradient;\n\n    // Particle Perspective Layers\n    // ===========================\n    float particleAlpha = params.y;\n    float particleSpeed = paramsB.y;\n    float particleTime = paramsB.z;\n    float particleAngle = params.w;\n    float particlePlaneMultiplier = paramsB.w;\n    vec4 particleColorA = vec4(0.0);\n    vec4 particleColorB = vec4(0.0);"
+    },
+    {
+      "relpath": "assets/img/undying_macula_glitch_fg.fsh",
+      "shader_type": "fragment",
+      "category": "glitch_chromatic_postfx",
+      "line_count": 33,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": true,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec2 params;\nuniform vec2 iResolution;\nuniform float iTime;\n\nfloat rand(float n){return fract(sin(n) * 43758.5453123);}\n\nvoid main(void)\n{\n    // Undying Macula foreground shader\n    // Unpack uniform params\n    // =====================\n    float voidProgress = params.x;\n    float glitchIntensity = params.y;\n    \n    // Layer 0: Foreground Glitch Effects\n    // Stolen from Arghena GLSL (gate.fsh)\n    // ===================================\n    vec4 orig = texture2D(CC_Texture0, v_texCoord);\n    vec2 samplePoint = v_texCoord;\n    vec2 direction = vec2(0,0);\n    direction = glitchIntensity * vec2(0.001,0);\n    float modValueX = 0.00137 + rand(CC_Time[1] - mod(CC_Time[1], 0.053));\n    float yPoint = (samplePoint.y - mod(samplePoint.y, modValueX));\n    float adjustedPointX = mod(rand(yPoint), 0.0137);\n    samplePoint.x += glitchIntensity * (adjustedPointX * 3.0);\n    gl_FragColor = texture2D(CC_Texture0, samplePoint);\n}"
+    },
+    {
+      "relpath": "assets/img/undying_macula_nil_bg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 14,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "paramsB"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "varying vec2 v_texCoord;\n\nuniform vec4 params; // gradientAlpha, particleAlpha, blackoutAlpha, fogAlpha\nuniform vec2 paramsB; // whiteHoleProgress, particleSpeed\n\nuniform vec2 iResolution;\nuniform float iTime;\n\nvoid main(void)\n{\n    // Undying Macula background shader - \"nil\" shader\n    // This is just a passthrough\n    gl_FragColor = texture2D(CC_Texture0, v_texCoord);\n}"
+    },
+    {
+      "relpath": "assets/img/undying_macula_nil_fg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 12,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "varying vec2 v_texCoord;\n\nuniform vec2 params;\nuniform vec2 iResolution;\nuniform float iTime;\n\nvoid main(void)\n{\n    // Undying Macula foreground shader - \"nil\" shader\n    // This is just a passthrough\n    gl_FragColor = texture2D(CC_Texture0, v_texCoord);\n}"
+    },
+    {
+      "relpath": "assets/img/undying_macula_salvation_bg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 203,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec4",
+          "name": "paramsB"
+        },
+        {
+          "type": "sampler2D",
+          "name": "particleTexture"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\n#define SCREEN_BLEND_COLOR(col1, col2) (1.0 - (1.0 - col1) * (1.0 - col2))\n\nvarying vec2 v_texCoord;\n\nuniform vec4 params; // gradientAlpha, particleAlpha, blackoutAlpha, particleAngle\nuniform vec4 paramsB; // whiteHoleProgress, particleSpeed, particleTime, particlePlaneMultiplier\nuniform sampler2D particleTexture;\n\nuniform vec2 iResolution;\nuniform float iTime;\n\nvec3 screenBlendingModeColor(vec3 px1, vec3 px2, float px2Alpha) {\n    return vec3(SCREEN_BLEND_COLOR(px1.r, px2.r * px2Alpha), SCREEN_BLEND_COLOR(px1.g, px2.g * px2Alpha), SCREEN_BLEND_COLOR(px1.b, px2.b * px2Alpha));\n}\n\nvec3 alphaBlend(vec3 under, vec3 over, float overAlpha, vec3 transparencyColor) {\n    // treat solid black as transparent\n    if (over.r == transparencyColor.r && over.g == transparencyColor.g && over.b == transparencyColor.b) {\n        return under;\n    }\n    return mix(under, over, overAlpha);\n}\n\nvec3 whiteHole(vec3 orig, float desiredRadius, float progress) {\n    vec2 centerOfHole = iResolution.xy * vec2(0.5, 0.99);\n    float radius = desiredRadius * progress;\n    float distanceFromCenter = length(gl_FragCoord.xy - centerOfHole);\n    if (distanceFromCenter <= radius) {\n        return orig;\n    }\n\n    vec3 borderColor = vec3(1.0, 0.98, 0.94);\n    vec3 innerBorderColor = vec3(0.29, 0.29, 0.29);\n    vec3 whiteHoleHaloColor = vec3(0.33, 0.23, 0.19);\n    float innerBorderThickness = 2.0;\n    float outerBorderThickness = 3.0;\n    float outerGlowThickness = 100.0;\n    \n    if (distanceFromCenter >= radius && distanceFromCenter < (radius + innerBorderThickness)) {\n        return innerBorderColor;\n    }\n    if (distanceFromCenter >= radius + innerBorderThickness && distanceFromCenter < (radius + innerBorderThickness + outerBorderThickness)) {\n        return borderColor;\n    }\n    \n    float _min = radius + innerBorderThickness + outerBorderThickness;\n    float _max = radius + innerBorderThickness + outerBorderThickness + outerGlowThickness;\n    float gradientVal = 1.0 - smoothstep(_min, _max, distanceFromCenter);\n    return whiteHoleHaloColor * gradientVal;\n}\n\n// Perspective-Correct Texture Sampling Helpers\n// Borrowed from https://www.shadertoy.com/view/ftKSzR\n// ===================================================\nvec3 transform_camera(vec3 p) {\n    // transform a point in view space\n    return (p + vec3(0.0, 0.0, 1.0)) - vec3(0.5,0.5,0.0);\n}\n\nvec3 transform_perspective(vec3 p) {\n    // apply a perspective transform to the point\n    return vec3(\n                0.5 + p.x / p.z,\n                0.5 + p.y / p.z,\n                1.0 / p.z);\n}\n\nbool side(vec2 p, vec2 a, vec2 b) {\n    // which side of the line a,b are we on?\n    vec2 d0 = p - a;\n    vec2 d1 = b - a;\n    return d0.x*d1.y - d0.y*d1.x > 0.0;\n}\n\nfloat area(vec2 a, vec2 b, vec2 c) {\n    // signed area of <a,b,c>\n    return 0.5 * length(cross(vec3(b-a,0.0),vec3(c-a,0.0)));\n}\n\nvec3 triangle_uv(vec2 pix,                      // compute uv coordinates from screen pixel coords\n                 vec3 p0, vec3 p1, vec3 p2,     // triangle vertices positions ...\n                 vec2 t0, vec2 t1, vec2 t2) {   // ... and texture coordinates\n    vec3 s0 = transform_perspective(transform_camera(p0));\n    vec3 s1 = transform_perspective(transform_camera(p1));\n    vec3 s2 = transform_perspective(transform_camera(p2));\n\n    // pixel in triangle?\n    if (side(pix,s0.xy,s1.xy) && side(pix,s1.xy,s2.xy) && side(pix,s2.xy,s0.xy)) {\n        // compute barycentric coordinates for interpolation\n        vec3 bar = vec3(\n                        area(pix,s1.xy,s2.xy) / area(s0.xy,s1.xy,s2.xy),\n                        area(pix,s2.xy,s0.xy) / area(s0.xy,s1.xy,s2.xy),\n                        area(pix,s0.xy,s1.xy) / area(s0.xy,s1.xy,s2.xy));\n        \n        // corrected perspective\n        // Correct barycentric interpolators first so they can be reused for other attributes\n        //\n        // Note: Thanks to @tom_forsyth for suggesting this, correcting the interpolators\n        //       allows to use them for all quantities to interpolate beyond just the uv coords.\n        //       This is very useful in a more general renderer.\n        //\n        // Note: The computations below could be simplified but I kept the same form as\n        //       for the texture coordinates above, so that one can easily see that\n        //       the exact same computation is performed, simply using unit barycentric\n        //       coordinates for the three vertices: (1,0,0), (0,1,0), (0,0,1)\n        //\n        vec3  b0_invz     = vec3(1.0,0.0,0.0) * s0.z; // (1,0,0)/z0\n        vec3  b1_invz     = vec3(0.0,1.0,0.0) * s1.z;\n        vec3  b2_invz     = vec3(0.0,0.0,1.0) * s2.z;\n        vec3  bar_invz    = (b0_invz*bar.x + b1_invz*bar.y + b2_invz*bar.z);\n        float inv_z       = dot(bar,vec3(s0.z,s1.z,s2.z)); // interpolates 1/z\n        vec3  bar_correct = bar_invz / inv_z;\n        // now use bar_correct to interpolate any per-vertex attributes\n        // here we interpolate the texture coordinates\n        vec2  tuv         = (t0*bar_correct.x + t1*bar_correct.y + t2*bar_correct.z);\n        return vec3(tuv,1.0);"
+    },
+    {
+      "relpath": "assets/img/undying_macula_void_bg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 33,
+      "uniforms": [
+        {
+          "type": "vec4",
+          "name": "params"
+        },
+        {
+          "type": "vec3",
+          "name": "paramsB"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec4 params; // gradientAlpha, particleAlpha, blackoutAlpha, fogAlpha\nuniform vec3 paramsB; // whiteHoleProgress, particleSpeed\n\nuniform vec2 iResolution;\nuniform float iTime;\n\nvoid main(void) {\n    // Undying Macula BG - Phase 2 (Void/Black Hole)\n    vec4 orig = texture2D(CC_Texture0, v_texCoord);\n    \n    // Fade Dark Gradient On Bottom\n    // ============================\n    float gradientAlpha = params.x;\n    vec2 uv = gl_FragCoord.xy / iResolution.xy;\n    \n    vec3 gradient = vec3(clamp(uv.y, 1.0 - gradientAlpha, 1.0));\n    vec3 gradientComposited = orig.rgb * gradient;\n\n    // Black Out\n    // =========\n    float blackOutAlpha = params.z;\n    vec3 blackOutColor = mix(gradientComposited, vec3(0.0), blackOutAlpha);\n        \n    // Composite\n    // =========\n    gl_FragColor = vec4(blackOutColor, 1.0);\n}"
+    },
+    {
+      "relpath": "assets/img/undying_macula_void_fade_fg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 19,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec2 params;\nuniform vec2 iResolution;\nuniform float iTime;\n\nvoid main(void) {\n    // Undying Macula FG - Phase 2.5 - Fade Out\n    vec4 orig = texture2D(CC_Texture0, v_texCoord);\n    \n    // Black Out\n    // =========\n    float blackOutAlpha = params.x;\n    gl_FragColor = mix(orig, vec4(0.0), blackOutAlpha);\n}"
+    },
+    {
+      "relpath": "assets/img/undying_macula_void_fg.fsh",
+      "shader_type": "fragment",
+      "category": "special_story_or_boss_fx",
+      "line_count": 42,
+      "uniforms": [
+        {
+          "type": "vec2",
+          "name": "params"
+        },
+        {
+          "type": "vec2",
+          "name": "iResolution"
+        },
+        {
+          "type": "float",
+          "name": "iTime"
+        }
+      ],
+      "varyings": [
+        {
+          "type": "vec2",
+          "name": "v_texCoord"
+        }
+      ],
+      "attributes": [],
+      "consts": [],
+      "uses_cc_time": false,
+      "source_preview": "#ifdef GL_ES\nprecision highp float;\n#endif\n\nvarying vec2 v_texCoord;\n\nuniform vec2 params;\nuniform vec2 iResolution;\nuniform float iTime;\n\nvoid main(void)\n{\n    // Undying Macula foreground shader - Void swallow variant\n    // Unpack uniform params\n    // =====================\n    float voidProgress = params.x;\n    \n    // Fixed Settings\n    // ==============\n    float lengthInSeconds = 1.25;\n    float desiredRadius = (iResolution.x + 250.0);\n    vec4 borderColor = vec4(0.95, 0.18, 0.22, 1.0);\n    vec4 backgroundColor = vec4(0.0, 0.0, 0.0, 1.0);\n    vec4 orig = texture2D(CC_Texture0, v_texCoord);\n\n    // Layer 1: Void Swallow\n    // =====================\n    vec2 center = iResolution.xy * 0.5;\n    float radius = desiredRadius * voidProgress;\n    float distortionFactor = 2.2;\n        \n    if (length(gl_FragCoord.xy - center) < radius) {\n        // Fill the vortex\n        gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n        return;\n    }\n        \n    // Render the border distortion\n    vec2 centerDelta = center - gl_FragCoord.xy;\n    vec2 mappedCoord = gl_FragCoord.xy + centerDelta * (1.0 / (1.0 + (radius -  length(centerDelta)) / distortionFactor));\n    gl_FragColor = texture2D(CC_Texture0, mappedCoord / iResolution.xy);\n}"
+    }
+  ]
+}

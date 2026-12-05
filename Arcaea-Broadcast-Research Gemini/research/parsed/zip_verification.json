@@ -1,0 +1,50 @@
+{
+  "zip_path": "C:\\Users\\yan62\\.gemini\\antigravity\\brain\\d55baac0-96c7-4a6a-92b3-d4acf6309168\\scratch\\Arcaea-Broadcast-Research\\Arcaea-UI-Asset-Pack.zip",
+  "zip_size_bytes": 45657232,
+  "zip_size_mb": 43.54,
+  "packed_file_count": 490,
+  "zip_entry_count": 490,
+  "crc_check": "OK",
+  "required_docs_present": [
+    "README.md",
+    "LICENSE_AND_PROVENANCE.md",
+    "ASSET_CATALOG.md",
+    "ASSET_PREVIEW.html",
+    "ASSET_MANIFEST.json",
+    "ASSET_MANIFEST.csv"
+  ],
+  "directories_count": 18,
+  "directories": [
+    "01_general_ui",
+    "02_song_selection",
+    "03_song_pack",
+    "04_difficulty",
+    "05_player_information",
+    "06_gameplay_hud",
+    "07_score_and_results",
+    "08_ranking",
+    "09_buttons_and_icons",
+    "10_frames_and_panels",
+    "11_geometric_elements",
+    "12_background_textures",
+    "13_masks_and_gradients",
+    "14_lighting_and_particles",
+    "15_transitions",
+    "16_loading",
+    "17_miscellaneous",
+    "contact-sheets"
+  ],
+  "curated_asset_count": 470,
+  "ext_counts": {
+    ".png": 464,
+    ".svg": 1,
+    ".jpg": 5
+  },
+  "sha256_verified_count": 470,
+  "image_parse_verified_count": 470,
+  "catalog_image_links_checked": 470,
+  "broken_catalog_links": 0,
+  "preview_asset_paths_checked": 470,
+  "broken_preview_links": 0,
+  "all_passed": true
+}

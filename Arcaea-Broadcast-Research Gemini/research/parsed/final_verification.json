@@ -1,0 +1,64 @@
+{
+  "section_11_1_inventory_parsing": {
+    "inventory_total": 12768,
+    "walk_total": 12768,
+    "genuine_apk": 8127,
+    "non_apk_dot_dir": 4641,
+    "scan_errors": 0,
+    "unresolved_closed": [
+      "res/e1"
+    ],
+    "csb_parsed": 199,
+    "csb_nodes": 4105,
+    "shaders_total": 28,
+    "fonts_total": 18,
+    "passed": true
+  },
+  "section_11_2_asset_pack_zip": {
+    "zip_size_bytes": 45657232,
+    "zip_crc": "OK",
+    "curated_count": 470,
+    "tier_counts": {
+      "A": 213,
+      "B": 168,
+      "S": 89
+    },
+    "excluded_and_tier_c": 3519,
+    "categories_17_populated": 17,
+    "passed": true
+  },
+  "section_11_3_docs_tokens_motion": {
+    "docs_verified": 12,
+    "doc_bytes": {
+      "00-Executive-Summary.md": 10295,
+      "01-Repository-Analysis.md": 14661,
+      "02-Game-Resource-Analysis.md": 10948,
+      "03-Visual-Design-System.md": 10467,
+      "04-Typography.md": 9689,
+      "05-UI-Components.md": 33778,
+      "06-Motion-Design.md": 31414,
+      "07-Scene-Transitions.md": 8026,
+      "08-Broadcast-Adaptation.md": 32929,
+      "09-Web-Implementation-Guide.md": 8245,
+      "10-Technical-Limitations.md": 5918,
+      "11-Validation-Report.md": 11671
+    },
+    "tokens_matched": 62,
+    "css_sync_exact": true,
+    "animations_verified": 22,
+    "unique_ui_ids_cited": 207,
+    "unique_anim_ids_cited": 22,
+    "scenarios_19_covered": 19,
+    "passed": true
+  },
+  "section_11_4_demos_screenshots": {
+    "chrome_tests_passed": "14/14",
+    "screenshots_verified": 12,
+    "obs_scoreboard_size": "1920x1080",
+    "obs_scoreboard_zero_alpha_pixels": 861203,
+    "obs_scoreboard_zero_alpha_pct": 41.53,
+    "external_dependency_hits": 0,
+    "passed": true
+  },
+  "all_passed": true
+}

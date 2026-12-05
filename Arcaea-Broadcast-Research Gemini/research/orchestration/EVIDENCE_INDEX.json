@@ -1,0 +1,307 @@
+{
+  "schema_version": "1.0",
+  "project": "Arcaea 7.3.1c UI Research & Broadcast Adaptation",
+  "updated_at": "2026-12-04T22:47:00+08:00",
+  "evidence": [
+    {
+      "id": "EVD-0001",
+      "source_relpath": "ref_repo/.git",
+      "location": "HEAD (main)",
+      "extraction_method": "git rev-parse --abbrev-ref HEAD / HEAD",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "参考仓库 VivoWalker/ACAHKU-Phigros-Competition-2026 分支 main，Commit SHA d87140d19540b6120a2cb014312af8e984de087d，共 490 个文件。"
+    },
+    {
+      "id": "EVD-0002",
+      "source_relpath": "ref_repo/package.json",
+      "location": "L1-L30",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "技术栈为 Node >=24.22.1 <25 + Express 5.1.0 + Socket.IO 4.8.1 + @fontsource/saira 5.2.8，无前端打包框架。"
+    },
+    {
+      "id": "EVD-0003",
+      "source_relpath": "ref_repo/server.js",
+      "location": "L28-L276",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "4 个 Socket.IO 命名空间 (/control, /overlay, /scorekeeper, /host) 与 3 角色 HMAC-SHA256 PIN 鉴权，基于 expectedRevision 实现乐观锁同步。"
+    },
+    {
+      "id": "EVD-0004",
+      "source_relpath": "ref_repo/public/js/overlay.js",
+      "location": "L255-L381, L709-L716",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "1920x1080 画布缩放、SVG #capture-mask 挖空坐标（4:3单画面与16:9+手元双画面）、OBS active/visible 事件监听及离线状态提示。"
+    },
+    {
+      "id": "EVD-0005",
+      "source_relpath": "ref_repo/public/js/motion.js",
+      "location": "L4-L619",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "三段式场景转场引擎：Exit 560ms / Logo Move 760ms / Enter 560ms (stagger 65ms, cubic-bezier(.45,0,.55,1)) 及 epoch 取消抢占与 reduced-motion 退化。"
+    },
+    {
+      "id": "EVD-0006",
+      "source_relpath": "ref_repo/public/js/countdown.js",
+      "location": "L7-L172",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "3 次 RTT 最小延迟采样时钟同步与 5000ms (650+3700+650ms) 斜切覆盖倒计时层。"
+    },
+    {
+      "id": "EVD-0007",
+      "source_relpath": "ref_repo/lib/store.js",
+      "location": "L15-L195",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "atomicWrite 写盘、500 份历史快照及启动期自动损坏备份恢复机制。"
+    },
+    {
+      "id": "EVD-0008",
+      "source_relpath": "ref_repo/public/js/media-warmup.js",
+      "location": "L20-L220",
+      "extraction_method": "read_file",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-01"],
+      "review_status": "verified",
+      "summary": "最大缓存 12 张、并发 2、超时 2200ms 的有界图像/字体预热解码控制器。"
+    },
+    {
+      "id": "EVD-0009",
+      "source_relpath": "assets/layouts/songselect/DifficultySelector.csb",
+      "location": "CSParseBinary v2.1.0.0 NodeTree/Text/Button",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-04"],
+      "review_status": "verified",
+      "summary": "验证 CSB v2.1.0.0 FlatBuffers 结构：引用 layouts/1080/songselect/difficulty_selector_0..3[_selected].png 与 song_score_tab[-byd].png，字体 Fonts/Exo-Medium.ttf (32px)，BYD 描边色 #B5122E，Button 文本色 #414146。"
+    },
+    {
+      "id": "EVD-0010",
+      "source_relpath": "assets/layouts/results/Results.csb",
+      "location": "NodeTree & Action timelines (0..215 frames)",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-04", "WP-05"],
+      "review_status": "verified",
+      "summary": "结算界面的精确节点层级与入场时间轴：主分数使用 GeosansLight.ttf 60px 格式 09'123'456；PURE(#7E74A2)/FAR(#A67259)/LOST(#957885) 使用 L2-Regular/L2-Semibold 20px；入场动画 215 帧含 40 条时间轴。"
+    },
+    {
+      "id": "EVD-0011",
+      "source_relpath": "assets/layouts/multiplayer/MultiplayerInGameLayer.csb",
+      "location": "NodeTree top_left / bottom_middle",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-04"],
+      "review_status": "verified",
+      "summary": "多人/Link Play 局内实时 HUD：玩家名 GeosansLight.ttf 27px/21px (#EEE7EF)、分差 Exo-Medium.ttf 20px (+10'123'456, 描边 #BD2D2D)、加载进度条及名次菱形框。"
+    },
+    {
+      "id": "EVD-0012",
+      "source_relpath": "assets/startup/StartScreen.csb",
+      "location": "NodeTree & animations (loading 0..54, intro 55..1020, introSkip 996..1020)",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "1280x720 设计基准尺寸与 59 条多阶段入场时间轴（mainGlass 玻璃层、char_t/char_h 立绘、title_glow 辉光与 m1/m2/m3 分层），另有 Ak/Ember/Legacy/LephonSelect/Saya 共 6 个主题变体。"
+    },
+    {
+      "id": "EVD-0013",
+      "source_relpath": "assets/layouts/dialog/LoadingOverlay.csb",
+      "location": "Action timelines (50 frames)",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "Loading 遮罩动画含 10 条时间轴，验证 Position/Scale/RotationSkew/Alpha/FileData/BlendFunc/CColor 关键帧及 Expo_EaseIn 缓动。"
+    },
+    {
+      "id": "EVD-0014",
+      "source_relpath": "assets/layouts/ingame/end/GameEnd.csb",
+      "location": "Animations (end 0..50, out 50..80)",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "曲目结束/结算前过渡动画：end (0..50f) 与 out (50..80f) 共 24 条时间轴。"
+    },
+    {
+      "id": "EVD-0015",
+      "source_relpath": "assets/layouts/dialog/side/SideDialog.csb",
+      "location": "Animations (in 0..30, out 30..55, speed 0.75)",
+      "extraction_method": "scripts/parse_csb.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "侧边弹窗进出场时间轴（0.75 倍速，in 0..30f，out 30..55f，含 Sine_EaseOut 缓动）。"
+    },
+    {
+      "id": "EVD-0016",
+      "source_relpath": "assets/img/scene_beam_transition.fsh",
+      "location": "L1-L69",
+      "extraction_method": "scripts/parse_shaders_fonts_native.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "Arcaea 场景光束扫屏转场片段着色器：基于 u_progress 与 u_resolution 计算 targetX = u_progress + 0.5*(sin(50y)+sin(70y))*0.05 + (2y-1)，在 dist<0.05 处叠加 pow(withinDist, 0.65) 白色光束边沿。"
+    },
+    {
+      "id": "EVD-0017",
+      "source_relpath": "assets/img/sprite_mask_exact.fsh",
+      "location": "L1-L90",
+      "extraction_method": "scripts/parse_shaders_fonts_native.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "双采样遮罩着色器：结合 u_exactmask 与缓慢水平流动噪声辉光 u_glowmask (uvAmountPerSecond = -0.005) 实现 UI 发光纹理遮罩。"
+    },
+    {
+      "id": "EVD-0018",
+      "source_relpath": "assets/img/multiplayer/shape-mask.svg",
+      "location": "viewBox 0 0 1115.629 386.375",
+      "extraction_method": "scripts/parse_atlases.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-04"],
+      "review_status": "verified",
+      "summary": "多人房间斜切面板 SVG 矢量遮罩：填色 #4C4555，右缘双折角实测斜角 -61.36° 与 -120.09°，无脚本或外链。"
+    },
+    {
+      "id": "EVD-0019",
+      "source_relpath": "assets/img/ingame.plist",
+      "location": "frames (5 items) + img/ingame.png (1024x1)",
+      "extraction_method": "scripts/parse_atlases.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03"],
+      "review_status": "verified",
+      "summary": "游戏内图集含 5 个 1px 色彩梯度精灵（arc_left, arc_right, hold 各 256x1；grey, white 各 1x1），已全部无损切分验证。"
+    },
+    {
+      "id": "EVD-0020",
+      "source_relpath": "assets/Fonts/",
+      "location": "18 TTF/OTF files",
+      "extraction_method": "scripts/parse_shaders_fonts_native.py (fontTools)",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-04"],
+      "review_status": "verified",
+      "summary": "解析 18 个原游戏字体文件：Exo (Light/Regular/Medium/SemiBold, SIL OFL 1.1)、GeosansLight (Regular/Oblique)、L2 (Light/Regular/Semibold, CJK+日文假名子集)、NanumBarunGothic (韩文)、NotoSansCJKsc/tc (简繁子集)。"
+    },
+    {
+      "id": "EVD-0021",
+      "source_relpath": "lib/arm64-v8a/libcocos2dcpp.so",
+      "location": "84,596 ASCII strings",
+      "extraction_method": "scripts/parse_shaders_fonts_native.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-03", "WP-05"],
+      "review_status": "verified",
+      "summary": "从原生 C++ 引擎提取 1,995 条资源引用路径（匹配 1,927 个现存文件）及关键场景/转场符号（TransitionShutter, SceneControl, SongSelectScene, World/Beyond/CourseGameResultScene, MultiplayerLobbyLayer）。"
+    },
+    {
+      "id": "EVD-0022",
+      "source_relpath": "research/DESIGN_TOKENS.json",
+      "location": "62 tokens (25 Verified / 22 Observed / 15 Proposed)",
+      "extraction_method": "scripts/probe_colors.py + scripts/build_design_tokens.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-04"],
+      "review_status": "verified",
+      "summary": "构建与 DESIGN_TOKENS.css 1:1 对齐的 62 项视觉设计令牌，覆盖 Light/Conflict/Beyond 三主题变量、难度与名次色、OFL 安全字体栈及 61.36°/45° 几何规律。"
+    },
+    {
+      "id": "EVD-0023",
+      "source_relpath": "research/ANIMATION_CATALOG.json",
+      "location": "ANIM-001..ANIM-022",
+      "extraction_method": "scripts/build_animation_catalog.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-05"],
+      "review_status": "verified",
+      "summary": "提取并核验 22 项动效记录（18 Verified, 1 Observed, 1 Inferred, 2 Proposed）与 16 种 Cocos TweenType -> CSS cubic-bezier 映射，明确标记原生 C++ 未公开时长为 Unknown。"
+    },
+    {
+      "id": "EVD-0024",
+      "source_relpath": "asset_pack/ASSET_MANIFEST.json",
+      "location": "470 curated UI assets across 17 categories",
+      "extraction_method": "scripts/curate_assets.py + contact-sheets inspection",
+      "evidence_level": "Observed",
+      "linked_ids": ["WP-06"],
+      "review_status": "verified",
+      "summary": "从 3,989 UI 候选中经 SHA-256 去重及跨目录 1080 高清优胜筛选出 470 项 S/A/B 级素材（S=89, A=213, B=168），其余 879 项 C 级参考与 2,640 项排除资产全数记入 EXCLUDED_ASSETS.csv。"
+    },
+    {
+      "id": "EVD-0025",
+      "source_relpath": "docs/05-UI-Components.md",
+      "location": "16 UI Components + component_probe.txt",
+      "extraction_method": "scripts/probe_components.py + CSB audit",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-04"],
+      "review_status": "verified",
+      "summary": "拆解全游戏 16 类核心界面与组件，逐项提供 9 项必答要点、层级结构与实测 CSB 坐标/字号/UI-xxxx 引用。"
+    },
+    {
+      "id": "EVD-0026",
+      "source_relpath": "docs/08-Broadcast-Adaptation.md",
+      "location": "19 broadcast scenarios x 9 items",
+      "extraction_method": "scripts/verify_batch2.py cross-check",
+      "evidence_level": "Proposed",
+      "linked_ids": ["WP-07"],
+      "review_status": "verified",
+      "summary": "完成 Opening 至 Ending 全部 19 个赛事直播场景适配设计，引用 207 个去重 UI-xxxx ID 与全量 22 个 ANIM-xxx ID，0 虚构引用，并标明所有未授权官方素材替代方案。"
+    },
+    {
+      "id": "EVD-0027",
+      "source_relpath": "research/parsed/demo_test_report.json",
+      "location": "14 Chromium CDP test suites + visual polish",
+      "extraction_method": "scripts/test_demos_chrome.mjs",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-08"],
+      "review_status": "verified",
+      "summary": "无头 Chromium CDP (1920x1080) 实测 14/14 全数通过：0 外部网络请求、0 加载失败、0 JS 异常或控制台错误；覆盖 Gallery、Song Select BYD/压测、?obs=1 透明组件、5 连快速中断 FSM 与 ASSET_PREVIEW.html 470 项筛选。"
+    },
+    {
+      "id": "EVD-0028",
+      "source_relpath": "research/demo_screenshots/comp_live_scoreboard_obs.png",
+      "location": "1920x1080 RGBA alpha channel + 12 key screenshots",
+      "extraction_method": "Pillow alpha pixel check + visual screenshot inspection",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-08"],
+      "review_status": "verified",
+      "summary": "实测 OBS Scoreboard (?obs=1) 截图为 1920x1080 RGBA，含 859,528 像素（41.45%）精确 alpha=0 镂空捕获窗；并完成原包字体 (Exo/GeosansLight/L2/NotoSansCJKsc)、精选贴图与实机曲绘/搭档头像套用及多轮视觉复检。"
+    },
+    {
+      "id": "EVD-0029",
+      "source_relpath": "research/parsed/zip_verification.json",
+      "location": "Arcaea-UI-Asset-Pack.zip (45,657,232 bytes)",
+      "extraction_method": "scripts/build_asset_pack_zip.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-09"],
+      "review_status": "verified",
+      "summary": "打包生成 43.54 MB ZIP（490 条目：470 素材 + 6 根目录文档 + 14 Contact Sheets），独立解压测试验证 CRC OK、470/470 SHA-256 与图像/SVG 解析无误，且 ASSET_CATALOG.md 与 ASSET_PREVIEW.html 内 470 条相对链接零断链。"
+    },
+    {
+      "id": "EVD-0030",
+      "source_relpath": "research/parsed/final_verification.json",
+      "location": "Sections 11.1 - 11.4 post-final-edit audit",
+      "extraction_method": "scripts/verify_final.py",
+      "evidence_level": "Verified",
+      "linked_ids": ["WP-10"],
+      "review_status": "verified",
+      "summary": "独立终验脚本在写入全部 12 篇文档后重跑通过（exit 0）：确认 12,768 扫描一致、res/e1 记账闭环、62 项 Tokens 逐字节同步、207 UI-xxxx + 22/22 ANIM-xxx 零虚构引用、ZIP 与 14/14 Chrome 测试全通过。"
+    }
+  ]
+}

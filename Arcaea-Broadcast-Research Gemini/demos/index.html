@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Arcaea 7.3.1c Broadcast UI &amp; Motion Demo Gallery</title>
+<link rel="icon" type="image/png" href="../asset_pack/16_loading/UI-0462_start_icon.png">
+<link rel="stylesheet" href="assets/design-tokens.css">
+<link rel="stylesheet" href="assets/arcaea-fonts.css">
+<style>
+  :root {
+    --arc-font-display: 'ArcaeaExo', 'Exo', sans-serif;
+    --arc-font-score: 'ArcaeaGeosans', 'ArcaeaExo', sans-serif;
+    --arc-font-ui: 'ArcaeaL2', 'ArcaeaNotoSC', 'ArcaeaExo', sans-serif;
+    --arc-font-ui-cjk: 'ArcaeaNotoSC', 'ArcaeaL2', 'ArcaeaExo', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+    background: #14101c; color: #eee7ef; font-family: var(--arc-font-ui);
+  }
+  .shell { display: grid; grid-template-columns: 320px 1fr; height: 100vh; width: 100vw; }
+  aside {
+    background: linear-gradient(180deg, #1f172e 0%, #161120 100%);
+    border-right: 1px solid rgba(232, 226, 244, 0.22);
+    display: flex; flex-direction: column; padding: 16px; gap: 12px; overflow-y: auto;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 12px; padding-bottom: 12px;
+    border-bottom: 1px solid rgba(232, 226, 244, 0.16);
+  }
+  .brand img { width: 42px; height: 42px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(48, 181, 223, 0.55)); }
+  .brand h1 { font-family: var(--arc-font-display); font-size: 16px; margin: 0; letter-spacing: 0.05em; color: #ffffff; }
+  .brand small { display: block; font-size: 11px; color: #9adbf0; }
+
+  .sec-label {
+    font-family: var(--arc-font-display); font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.12em; color: #9f93b2; margin-top: 4px;
+  }
+  .nav-btn {
+    width: 100%; text-align: left; padding: 10px 12px; background: #261e36;
+    border: 1px solid rgba(232, 226, 244, 0.16); color: #eee7ef; cursor: pointer;
+    font-family: var(--arc-font-ui); font-size: 13px; border-left: 4px solid transparent;
+    transition: background 150ms, border-color 150ms;
+  }
+  .nav-btn:hover { background: #332847; }
+  .nav-btn.active { background: #3e2e56; border-left-color: #30b5df; border-color: #7ee3ff; font-weight: 600; }
+  .nav-btn span.sub { display: block; font-size: 11px; color: #b4a7c6; margin-top: 2px; font-weight: 400; }
+
+  .provenance-note {
+    margin-top: auto; padding: 10px 12px; background: rgba(20, 15, 29, 0.72);
+    border: 1px solid rgba(154, 219, 240, 0.25); font-size: 11px; line-height: 1.45; color: #c4b7d2;
+  }
+  .provenance-note strong { color: #9adbf0; display: block; margin-bottom: 3px; }
+
+  main { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  .toolbar {
+    padding: 10px 16px; background: #181322; border-bottom: 1px solid rgba(232, 226, 244, 0.18);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px;
+    font-family: var(--arc-font-display);
+  }
+  .toolbar button, .toolbar select {
+    background: #2b223c; color: #eee7ef; border: 1px solid rgba(232, 226, 244, 0.25);
+    padding: 5px 10px; font-size: 12px; font-family: inherit; cursor: pointer;
+  }
+  .toolbar button:hover { background: #3f3258; border-color: #7ee3ff; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar a.obs-link {
+    background: #006BAA; color: #fff; text-decoration: none; padding: 5px 12px;
+    font-weight: 600; border: 1px solid #4cc4ff;
+  }
+  .viewport-wrap {
+    flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
+    background: #100c16; overflow: hidden; padding: 16px;
+  }
+  .frame-box {
+    width: 100%; height: 100%; max-width: 1920px; max-height: 1080px;
+    aspect-ratio: 16 / 9; border: 1px solid rgba(232, 226, 244, 0.28);
+    box-shadow: 0 12px 42px rgba(0, 0, 0, 0.72); background: transparent;
+  }
+  iframe { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">
+      <img src="../asset_pack/16_loading/UI-0462_start_icon.png" alt="Arcaea Prism Logo">
+      <div><h1>ARCAEA BROADCAST</h1><small>Authentic 7.3.1c In-Game Assets UI</small></div>
+    </div>
+
+    <div class="sec-label">UI Components (4)</div>
+    <button class="nav-btn active" data-src="components/song-selection-card.html">Song Selection &amp; Diff Tab<span class="sub">song_cell_right + song_score_tab (596↔760px)</span></button>
+    <button class="nav-btn" data-src="components/live-scoreboard.html">OBS Live Scoreboard &amp; Mask<span class="sub">roomplayer-basic + Hikari/Tairitsu + #capture-mask</span></button>
+    <button class="nav-btn" data-src="components/result-comparison.html">Dual-Player Result Screen<span class="sub">res_scoresection + PURE/FAR/LOST + EX+</span></button>
+    <button class="nav-btn" data-src="components/player-intro-drawer.html">Player Intro Side Drawer<span class="sub">sidedialog_top/bottom + char_diamond</span></button>
+
+    <div class="sec-label">Motion Primitives (3)</div>
+    <button class="nav-btn" data-src="animations/score-rollup-and-clear.html">Clear Strike &amp; Score Rollup<span class="sub">clear_pure + burst glow + GeosansLight</span></button>
+    <button class="nav-btn" data-src="animations/song-draw-roulette.html">Song Draw Roulette (2305ms)<span class="sub">16-Step Deceleration + Authentic Jackets</span></button>
+    <button class="nav-btn" data-src="animations/match-countdown.html">3-2-1-START Match Countdown<span class="sub">start_wreath + burst_blue + Cancel Guard</span></button>
+
+    <div class="sec-label">Scene Transitions (2)</div>
+    <button class="nav-btn" data-src="transitions/shutter-transition.html">Dual-Chevron Shutter FSM<span class="sub">shutter_l + shutter_r Interlock (6-State)</span></button>
+    <button class="nav-btn" data-src="transitions/crystal-beam-sweep.html">45° Crystal Beam Sweep<span class="sub">scene_beam_transition.fsh WebGL GLSL</span></button>
+
+    <div class="provenance-note">
+      <strong>Authentic APK Asset Mode</strong>
+      直接调用 Arcaea 7.3.1c 原包字体 (Exo / GeosansLight / L2 / NotoSansCJKsc)、精选贴图及曲绘，仅限本地研究与内部测试；公开直播分发请参考 asset_pack/LICENSE_AND_PROVENANCE.md。
+    </div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <button id="gPlay">▶ Play / Replay</button>
+      <button id="gPause">⏸ Pause</button>
+      <button id="gResume">⏵ Resume</button>
+      <button id="gReset">↺ Reset</button>
+      <button id="gStress">⚡ Rapid Stress</button>
+      <label>Speed:
+        <select id="gSpeed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1.0x</option><option value="2">2.0x</option></select>
+      </label>
+      <label>KF Scrub:
+        <input id="gScrub" type="range" min="0" max="1" step="0.02" value="0.5" style="width:90px;">
+      </label>
+      <label>Theme:
+        <select id="gTheme"><option value="conflict" selected>Conflict</option><option value="light">Light</option><option value="beyond">Beyond</option></select>
+      </label>
+      <label>Canvas BG:
+        <select id="gBg"><option value="game" selected>Arcaea In-Game BG</option><option value="checker">Checkerboard</option><option value="dark">Broadcast Dark</option><option value="light">Light Canvas</option><option value="obs">OBS Transparent (?obs=1)</option></select>
+      </label>
+      <span class="spacer"></span>
+      <a id="obsDirect" class="obs-link" target="_blank" href="components/song-selection-card.html?obs=1">Open ?obs=1 Overlay</a>
+    </div>
+
+    <div class="viewport-wrap">
+      <div class="frame-box">
+        <iframe id="previewFrame" src="components/song-selection-card.html" title="Demo Preview"></iframe>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  const frame = document.getElementById('previewFrame');
+  const speedEl = document.getElementById('gSpeed');
+  const themeEl = document.getElementById('gTheme');
+  const bgEl = document.getElementById('gBg');
+  const obsDirect = document.getElementById('obsDirect');
+  let activePath = 'components/song-selection-card.html';
+
+  function buildUrl(forceObs) {
+    const isObs = forceObs || bgEl.value === 'obs';
+    const q = new URLSearchParams();
+    if (isObs) q.set('obs', '1');
+    else q.set('bg', bgEl.value);
+    q.set('theme', themeEl.value);
+    q.set('speed', speedEl.value);
+    return activePath + '?' + q.toString();
+  }
+
+  function reloadFrame() {
+    frame.src = buildUrl(false);
+    obsDirect.href = buildUrl(true);
+  }
+
+  function callDemo(fnName, arg) {
+    try {
+      const api = frame.contentWindow && frame.contentWindow.ArcaeaDemo;
+      if (api && typeof api[fnName] === 'function') api[fnName](arg);
+    } catch (_) {}
+  }
+
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activePath = btn.dataset.src;
+      reloadFrame();
+    });
+  });
+
+  [themeEl, bgEl].forEach(el => el.addEventListener('change', reloadFrame));
+  speedEl.addEventListener('change', () => callDemo('setSpeed', parseFloat(speedEl.value)));
+  document.getElementById('gPlay').addEventListener('click', () => callDemo('replay'));
+  document.getElementById('gPause').addEventListener('click', () => callDemo('pause'));
+  document.getElementById('gResume').addEventListener('click', () => callDemo('resume'));
+  document.getElementById('gReset').addEventListener('click', () => callDemo('reset'));
+  document.getElementById('gStress').addEventListener('click', () => callDemo('triggerRapidStress'));
+  document.getElementById('gScrub').addEventListener('input', (e) => {
+    callDemo('pause');
+    callDemo('seekProgress', parseFloat(e.target.value));
+  });
+}());
+</script>
+</body>
+</html>

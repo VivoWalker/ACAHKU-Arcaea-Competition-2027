@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Component Demo — OBS Live Gameplay Overlay &amp; Scoreboard (Arcaea UI)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .aperture-svg {
+    position: absolute; inset: 0; width: 1920px; height: 1080px; z-index: 10; pointer-events: none;
+  }
+
+  /* Match Scoreboard Header powered by roomplayer-basic (708x111) + char_diamond + rating_6 */
+  .sb-header {
+    position: absolute; top: 82px; left: 64px; right: 64px; height: 112px; z-index: 25;
+    display: grid; grid-template-columns: 1fr 226px 1fr; align-items: center; gap: 16px;
+  }
+
+  .player-bar {
+    position: relative; height: 111px; overflow: visible;
+    filter: drop-shadow(0 10px 22px rgba(10, 6, 18, 0.50));
+    transition: filter 240ms var(--arc-ease-cubic-out);
+  }
+  .player-bar .bar-sprite {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: url('../../asset_pack/05_player_information/UI-0160_roomplayer-basic.png') left center / 100% 100% no-repeat;
+  }
+  .player-bar.p2 .bar-sprite { transform: scaleX(-1); }
+  .player-bar.leading { filter: drop-shadow(0 0 18px rgba(212, 177, 88, 0.62)); }
+
+  /* Upper dark zone of UI-0160 (y=0..82) */
+  .p-top-row {
+    position: absolute; left: 50px; right: 24px; top: 0; height: 80px; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .player-bar.p2 .p-top-row { left: 24px; right: 50px; flex-direction: row-reverse; }
+
+  .p-identity { display: flex; align-items: center; gap: 22px; }
+  .player-bar.p2 .p-identity { flex-direction: row-reverse; text-align: right; }
+
+  .partner-emblem {
+    position: relative; width: 76px; height: 76px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .partner-emblem .frame-bg {
+    position: absolute; inset: 0;
+    background: url('../../asset_pack/05_player_information/UI-0149_char_diamond.png') center / contain no-repeat;
+  }
+  .partner-emblem img.char-pic {
+    position: relative; z-index: 2; width: 58px; height: 58px; object-fit: contain;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .partner-emblem .arc-ptt-badge {
+    position: absolute; right: -14px; bottom: -6px; z-index: 4; width: 46px; height: 46px; font-size: 12px;
+  }
+  .player-bar.p2 .partner-emblem .arc-ptt-badge { right: auto; left: -14px; }
+
+  .p-name {
+    font-family: var(--arc-font-score); font-size: 32px; font-weight: 700; color: #ffffff;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72); line-height: 1.05;
+  }
+  .p-live-score { font-size: 52px; font-weight: 700; color: #ffffff; line-height: 1; }
+
+  /* Lower light slanted strip of UI-0160 (y=83..111) */
+  .p-bot-strip {
+    position: absolute; left: 108px; right: 32px; bottom: 4px; height: 24px; z-index: 2;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .player-bar.p2 .p-bot-strip { left: 32px; right: 108px; flex-direction: row-reverse; }
+  .p-lead-tag {
+    display: none; width: 67px; height: 20px;
+    background: url('../../asset_pack/08_ranking/UI-0299_tag-host-player1.png') center / contain no-repeat;
+  }
+  .player-bar.leading .p-lead-tag { display: inline-block; }
+  .p-sets {
+    font-family: var(--arc-font-display); font-size: 14px; font-weight: 600;
+    color: #ffffff; letter-spacing: 0.08em;
+    text-shadow: -1px -1px 0 #261b35, 1px -1px 0 #261b35, -1px 1px 0 #261b35, 1px 1px 0 #261b35, 0 2px 5px rgba(0, 0, 0, 0.85);
+  }
+
+  .vs-center-box {
+    position: relative; height: 98px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(24, 17, 36, 0.94); border: 1px solid rgba(232, 226, 244, 0.42);
+    clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+  }
+  .vs-ind-l, .vs-ind-r {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 16px; height: 54px; pointer-events: none;
+    background: center / contain no-repeat;
+  }
+  .vs-ind-l { left: 10px; background-image: url('../../asset_pack/07_score_and_results/UI-0252_indicator-s-light.png'); }
+  .vs-ind-r { right: 10px; background-image: url('../../asset_pack/07_score_and_results/UI-0251_indicator-s-conf.png'); }
+  .vs-sets-big { font-family: var(--arc-font-score); font-size: 38px; font-weight: 700; color: #fff; letter-spacing: 0.08em; line-height: 1; }
+  .vs-diff-chip {
+    margin-top: 4px; padding: 2px 12px; font-family: var(--arc-font-score); font-size: 17px; font-weight: 700;
+    font-variant-numeric: tabular-nums; border: 1px solid var(--arc-diff-lead-outline); color: #ffd4d4;
+    background: rgba(189, 45, 45, 0.36);
+  }
+
+  /* Aperture Borders (MUST keep exact SVG rects so alpha=0 ratio stays >40%) */
+  .aperture-frame {
+    position: absolute; z-index: 15; pointer-events: none;
+    border: 2px solid rgba(232, 226, 244, 0.65);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 0 26px rgba(14, 10, 24, 0.45);
+  }
+  .frame-main-p1 { left: 64px; top: 210px; width: 872px; height: 491px; border-top: 4px solid var(--arc-theme-light-accent); }
+  .frame-main-p2 { left: 984px; top: 210px; width: 872px; height: 491px; border-top: 4px solid var(--arc-theme-conflict-accent); }
+  .frame-cam-p1 { left: 64px; top: 738px; width: 256px; height: 144px; border-top: 3px solid var(--arc-theme-light-accent); }
+  .frame-cam-p2 { left: 1600px; top: 738px; width: 256px; height: 144px; border-top: 3px solid var(--arc-theme-conflict-accent); }
+
+  /* Lower-center current song pill backed by authentic namecard + Tempestissimo jacket + BYD corner */
+  .lower-song-pill {
+    position: absolute; left: 50%; bottom: 162px; transform: translateX(-50%); width: 690px; height: 138px; z-index: 25;
+    background: url('../../asset_pack/05_player_information/UI-0169_namecard-profile.png') center / 100% 100% no-repeat;
+    display: flex; align-items: center; gap: 22px; padding: 0 76px;
+    filter: drop-shadow(0 12px 28px rgba(10, 6, 18, 0.62));
+  }
+  .lower-song-pill .jacket-mini {
+    position: relative; width: 82px; height: 82px; flex: 0 0 auto;
+    border: 2px solid rgba(255, 255, 255, 0.78);
+  }
+  .lower-song-pill .jacket-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .lower-song-pill .corner-mini {
+    position: absolute; left: -12px; top: -8px; width: 64px; height: 40px;
+    background: url('../../asset_pack/02_song_selection/UI-0017_song_cell_corner_3.png') center / 100% 100% no-repeat;
+    display: flex; align-items: center; justify-content: center; padding: 0 2px 3px 4px;
+    font-family: var(--arc-font-display); font-size: 20px; font-weight: 600; color: #fff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  }
+  .lower-song-pill .meta-title {
+    font-family: var(--arc-font-score); font-size: 32px; font-weight: 700; color: #ffffff;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72); line-height: 1.05;
+  }
+  .lower-song-pill .meta-diff {
+    font-family: var(--arc-font-display); font-size: 17px; color: #ffb3bf; font-weight: 600;
+    margin-top: 4px; letter-spacing: 0.05em;
+  }
+</style>
+</head>
+<body class="bg-checker" data-default-bg="checker">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <svg class="aperture-svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id="capture-mask">
+          <rect x="0" y="0" width="1920" height="1080" fill="#ffffff"/>
+          <rect x="64" y="210" width="872" height="491" fill="#000000"/>
+          <rect x="984" y="210" width="872" height="491" fill="#000000"/>
+          <rect x="64" y="738" width="256" height="144" fill="#000000"/>
+          <rect x="1600" y="738" width="256" height="144" fill="#000000"/>
+        </mask>
+      </defs>
+      <rect x="0" y="0" width="1920" height="1080" fill="rgba(22, 17, 30, 0.84)" mask="url(#capture-mask)"/>
+    </svg>
+
+    <div class="aperture-frame frame-main-p1"></div>
+    <div class="aperture-frame frame-main-p2"></div>
+    <div class="aperture-frame frame-cam-p1"></div>
+    <div class="aperture-frame frame-cam-p2"></div>
+
+    <div class="arc-topbar">
+      <div class="tb-left"><span class="tb-diamond"></span><span>Live Match — Double Elimination R3</span></div>
+      <div class="tb-status">TRACK 3 OF 5 // IN PROGRESS</div>
+      <div class="tb-pills"><div class="tb-pill-group"><span class="tb-pill-lbl">FPS</span><div class="tb-hex cyan">60</div></div></div>
+    </div>
+
+    <div class="sb-header">
+      <div class="player-bar p1 leading" id="barP1">
+        <div class="bar-sprite"></div>
+        <div class="p-top-row">
+          <div class="p-identity">
+            <div class="partner-emblem">
+              <div class="frame-bg"></div>
+              <img class="char-pic" src="../assets/game-media/char_hikari.png" alt="Hikari">
+              <div class="arc-ptt-badge"><span>12.74</span></div>
+            </div>
+            <div class="p-name">Hikari_Ace</div>
+          </div>
+          <div class="p-live-score arc-score-num" id="scoreP1">09'948'210</div>
+        </div>
+        <div class="p-bot-strip">
+          <span class="p-lead-tag" aria-label="LEAD"></span>
+          <span class="p-sets">SEED #1 // LIGHT</span>
+        </div>
+      </div>
+
+      <div class="vs-center-box">
+        <div class="vs-ind-l"></div>
+        <div class="vs-ind-r"></div>
+        <div class="vs-sets-big">2 : 1</div>
+        <div class="vs-diff-chip" id="diffChip">+00'036'090</div>
+      </div>
+
+      <div class="player-bar p2" id="barP2">
+        <div class="bar-sprite"></div>
+        <div class="p-top-row">
+          <div class="p-identity">
+            <div class="partner-emblem">
+              <div class="frame-bg"></div>
+              <img class="char-pic" src="../assets/game-media/char_tairitsu.png" alt="Tairitsu">
+              <div class="arc-ptt-badge"><span>12.69</span></div>
+            </div>
+            <div class="p-name">Tairitsu_K</div>
+          </div>
+          <div class="p-live-score arc-score-num" id="scoreP2">09'912'120</div>
+        </div>
+        <div class="p-bot-strip">
+          <span class="p-lead-tag" aria-label="LEAD"></span>
+          <span class="p-sets">SEED #4 // CONFLICT</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="lower-song-pill">
+      <div class="jacket-mini">
+        <img src="../assets/game-media/jacket_tempestissimo.jpg" alt="Tempestissimo">
+        <div class="corner-mini">11</div>
+      </div>
+      <div>
+        <div class="meta-title">Tempestissimo</div>
+        <div class="meta-diff">BEYOND 11 // t+pazolite // BPM 231 // PICK P1</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Live Scoreboard &amp; Capture Mask</span>
+  <button id="btnPlay">Animate Lead Change (ANIM-021)</button>
+  <button id="btnReset">Reset</button>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const canvas = document.getElementById('canvas');
+  const cfg = M.applyEnvironmentFromQuery(canvas);
+  const group = M.createTimelineGroup(cfg.speed);
+  const elS1 = document.getElementById('scoreP1');
+  const elS2 = document.getElementById('scoreP2');
+  const elDiff = document.getElementById('diffChip');
+  const statePill = document.getElementById('statePill');
+
+  let cur1 = 9948210, cur2 = 9912120;
+  let rafId = null;
+
+  function renderScores(s1, s2) {
+    elS1.textContent = M.formatArcaeaScore(s1);
+    elS2.textContent = M.formatArcaeaScore(s2);
+    elDiff.textContent = M.formatScoreDiff(s1 - s2);
+    document.getElementById('barP1').classList.toggle('leading', s1 >= s2);
+    document.getElementById('barP2').classList.toggle('leading', s2 > s1);
+  }
+
+  function animateTo(target1, target2, durationMs) {
+    if (rafId) cancelAnimationFrame(rafId);
+    const start1 = cur1, start2 = cur2;
+    const t0 = performance.now();
+    statePill.textContent = 'ROLLING';
+    group.track(elDiff.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 280, easing: M.EASING.Cubic_EaseOut }));
+    function step(now) {
+      const p = Math.min(1, ((now - t0) * group.getSpeed()) / durationMs);
+      const ease = 1 - Math.pow(1 - p, 4);
+      cur1 = Math.round(start1 + (target1 - start1) * ease);
+      cur2 = Math.round(start2 + (target2 - start2) * ease);
+      renderScores(cur1, cur2);
+      if (p < 1) { rafId = requestAnimationFrame(step); }
+      else { rafId = null; statePill.textContent = 'IDLE'; }
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function play() { animateTo(9964100, 9981450, 900); }
+  function reset() {
+    if (rafId) cancelAnimationFrame(rafId);
+    group.cancelAll();
+    cur1 = 9948210; cur2 = 9912120;
+    renderScores(cur1, cur2);
+    statePill.textContent = 'IDLE';
+  }
+
+  renderScores(cur1, cur2);
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnReset').addEventListener('click', reset);
+
+  window.ArcaeaDemo = {
+    play,
+    stop: reset,
+    replay: () => { reset(); play(); },
+    reset,
+    pause: () => group.pause(),
+    resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s),
+    seekProgress: () => {},
+    getState: () => ({ state: statePill.textContent, score1: cur1, score2: cur2 }),
+    triggerRapidStress: () => { for (let i = 0; i < 5; i++) setTimeout(() => animateTo(9950000 + i * 7500, 9960000 + i * 2000, 300), i * 40); }
+  };
+}());
+</script>
+</body>
+</html>

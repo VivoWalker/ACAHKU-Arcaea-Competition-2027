@@ -1,0 +1,1422 @@
+{
+  "total_csb_found": 199,
+  "parsed_ok": 199,
+  "parse_errors": [],
+  "total_nodes": 4105,
+  "class_distribution": {
+    "Text": 954,
+    "Sprite": 888,
+    "ImageView": 628,
+    "SingleNode": 617,
+    "Button": 419,
+    "ProjectNode": 366,
+    "Node": 199,
+    "ListView": 12,
+    "TextField": 12,
+    "ScrollView": 4,
+    "Panel": 4,
+    "PageView": 2
+  },
+  "animated_csb_count": 26,
+  "animated_csbs": [
+    {
+      "rel_path": "assets/layouts/dialog/LoadingOverlay.csb",
+      "duration_frames": 50,
+      "speed": 1.0,
+      "timeline_count": 10,
+      "animations": [],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "CColor",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/dialog/side/SideDialog.csb",
+      "duration_frames": 55,
+      "speed": 0.75,
+      "timeline_count": 8,
+      "animations": [
+        {
+          "name": "in",
+          "start_frame": 0,
+          "end_frame": 30
+        },
+        {
+          "name": "out",
+          "start_frame": 30,
+          "end_frame": 55
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/finale/FinaleMajorNodeLayer.csb",
+      "duration_frames": 72,
+      "speed": 1.0,
+      "timeline_count": 38,
+      "animations": [
+        {
+          "name": "enter",
+          "start_frame": 0,
+          "end_frame": 72
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/finale/FinaleOverviewMajorNode.csb",
+      "duration_frames": 30000,
+      "speed": 1.0,
+      "timeline_count": 67,
+      "animations": [
+        {
+          "name": "initialLoop",
+          "start_frame": 0,
+          "end_frame": 240
+        },
+        {
+          "name": "initialLoopToStage1",
+          "start_frame": 240,
+          "end_frame": 435
+        },
+        {
+          "name": "stage1Loop",
+          "start_frame": 435,
+          "end_frame": 675
+        },
+        {
+          "name": "stage1LoopToStage2",
+          "start_frame": 675,
+          "end_frame": 835
+        },
+        {
+          "name": "stage2Loop",
+          "start_frame": 835,
+          "end_frame": 1075
+        },
+        {
+          "name": "stage2LoopToStage3",
+          "start_frame": 1075,
+          "end_frame": 1235
+        },
+        {
+          "name": "stage3Loop",
+          "start_frame": 1235,
+          "end_frame": 1475
+        },
+        {
+          "name": "stage3LoopToStage4",
+          "start_frame": 1475,
+          "end_frame": 1635
+        },
+        {
+          "name": "stage4Loop",
+          "start_frame": 1635,
+          "end_frame": 1875
+        },
+        {
+          "name": "stage4LoopEnd",
+          "start_frame": 1875,
+          "end_frame": 2115
+        },
+        {
+          "name": "broken",
+          "start_frame": 2116,
+          "end_frame": 30000
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/finale/FinaleOverviewMinorChallengeNode.csb",
+      "duration_frames": 50,
+      "speed": 1.0,
+      "timeline_count": 13,
+      "animations": [
+        {
+          "name": "base",
+          "start_frame": 0,
+          "end_frame": 0
+        },
+        {
+          "name": "baseToComplete",
+          "start_frame": 0,
+          "end_frame": 50
+        },
+        {
+          "name": "complete",
+          "start_frame": 50,
+          "end_frame": 50
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "CColor",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/finale/FinaleOverviewMinorNode.csb",
+      "duration_frames": 240,
+      "speed": 1.0,
+      "timeline_count": 104,
+      "animations": [
+        {
+          "name": "locked",
+          "start_frame": 0,
+          "end_frame": 0
+        },
+        {
+          "name": "lockedToOpen",
+          "start_frame": 0,
+          "end_frame": 120
+        },
+        {
+          "name": "open",
+          "start_frame": 120,
+          "end_frame": 120
+        },
+        {
+          "name": "openToBroken",
+          "start_frame": 120,
+          "end_frame": 240
+        },
+        {
+          "name": "broken",
+          "start_frame": 240,
+          "end_frame": 240
+        }
+      ],
+      "timeline_properties": [
+        "ActionValue",
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/finale/major/FinaleSingleChallengeMajorNode.csb",
+      "duration_frames": 51,
+      "speed": 1.0,
+      "timeline_count": 21,
+      "animations": [
+        {
+          "name": "base",
+          "start_frame": 0,
+          "end_frame": 0
+        },
+        {
+          "name": "baseToDone",
+          "start_frame": 0,
+          "end_frame": 50
+        },
+        {
+          "name": "done",
+          "start_frame": 50,
+          "end_frame": 50
+        },
+        {
+          "name": "baseShowingHint",
+          "start_frame": 51,
+          "end_frame": 51
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/finale/minor/FinaleSingleChallengeNode.csb",
+      "duration_frames": 50,
+      "speed": 1.0,
+      "timeline_count": 44,
+      "animations": [
+        {
+          "name": "base",
+          "start_frame": 0,
+          "end_frame": 0
+        },
+        {
+          "name": "baseToDone",
+          "start_frame": 0,
+          "end_frame": 49
+        },
+        {
+          "name": "done",
+          "start_frame": 49,
+          "end_frame": 49
+        },
+        {
+          "name": "baseShowingHint",
+          "start_frame": 50,
+          "end_frame": 50
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/ingame/end/GameEnd.csb",
+      "duration_frames": 80,
+      "speed": 1.0,
+      "timeline_count": 24,
+      "animations": [
+        {
+          "name": "end",
+          "start_frame": 0,
+          "end_frame": 50
+        },
+        {
+          "name": "out",
+          "start_frame": 50,
+          "end_frame": 80
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/ingame/PauseOverlay.csb",
+      "duration_frames": 0,
+      "speed": 1.0,
+      "timeline_count": 14,
+      "animations": [
+        {
+          "name": "in",
+          "start_frame": 0,
+          "end_frame": 30
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/mainmenu/MainMenu.csb",
+      "duration_frames": 50,
+      "speed": 1.0,
+      "timeline_count": 74,
+      "animations": [],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/mainmenu/MemoryDiamond.csb",
+      "duration_frames": 0,
+      "speed": 1.0,
+      "timeline_count": 3,
+      "animations": [],
+      "timeline_properties": [
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/mainmenu/network/MemorySelectLayer.csb",
+      "duration_frames": 25,
+      "speed": 1.0,
+      "timeline_count": 4,
+      "animations": [],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/results/AnomalyUnlock.csb",
+      "duration_frames": 50,
+      "speed": 1.0,
+      "timeline_count": 18,
+      "animations": [
+        {
+          "name": "unlock",
+          "start_frame": 20,
+          "end_frame": 50
+        },
+        {
+          "name": "start",
+          "start_frame": 0,
+          "end_frame": 20
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/results/Results.csb",
+      "duration_frames": 180,
+      "speed": 1.0,
+      "timeline_count": 40,
+      "animations": [
+        {
+          "name": "in",
+          "start_frame": 0,
+          "end_frame": 215
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/songselect/CharacterPreviewLayer.csb",
+      "duration_frames": 90,
+      "speed": 1.0,
+      "timeline_count": 20,
+      "animations": [
+        {
+          "name": "in",
+          "start_frame": 0,
+          "end_frame": 90
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/songselect/SongSelectionCell.csb",
+      "duration_frames": 30,
+      "speed": 1.0,
+      "timeline_count": 35,
+      "animations": [
+        {
+          "name": "unlock",
+          "start_frame": 5,
+          "end_frame": 30
+        },
+        {
+          "name": "normal",
+          "start_frame": 0,
+          "end_frame": 0
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/world/FragmentDiamond.csb",
+      "duration_frames": 0,
+      "speed": 1.0,
+      "timeline_count": 3,
+      "animations": [],
+      "timeline_properties": [
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/world/map/WorldResult.csb",
+      "duration_frames": 245,
+      "speed": 1.0,
+      "timeline_count": 56,
+      "animations": [],
+      "timeline_properties": [
+        "Alpha",
+        "BlendFunc",
+        "CColor",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/layouts/world/MemoryDiamond.csb",
+      "duration_frames": 0,
+      "speed": 1.0,
+      "timeline_count": 3,
+      "animations": [],
+      "timeline_properties": [
+        "Position",
+        "RotationSkew",
+        "Scale"
+      ]
+    },
+    {
+      "rel_path": "assets/startup/StartScreen.csb",
+      "duration_frames": 1032,
+      "speed": 1.0,
+      "timeline_count": 59,
+      "animations": [
+        {
+          "name": "loading",
+          "start_frame": 0,
+          "end_frame": 54
+        },
+        {
+          "name": "intro",
+          "start_frame": 55,
+          "end_frame": 1020
+        },
+        {
+          "name": "introSkip",
+          "start_frame": 996,
+          "end_frame": 1020
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/startup/StartScreen_Ak.csb",
+      "duration_frames": 939,
+      "speed": 1.0,
+      "timeline_count": 59,
+      "animations": [
+        {
+          "name": "loading",
+          "start_frame": 0,
+          "end_frame": 54
+        },
+        {
+          "name": "intro",
+          "start_frame": 55,
+          "end_frame": 940
+        },
+        {
+          "name": "introSkip",
+          "start_frame": 916,
+          "end_frame": 940
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/startup/StartScreen_Ember.csb",
+      "duration_frames": 1020,
+      "speed": 1.0,
+      "timeline_count": 49,
+      "animations": [
+        {
+          "name": "loading",
+          "start_frame": 0,
+          "end_frame": 54
+        },
+        {
+          "name": "intro",
+          "start_frame": 55,
+          "end_frame": 1020
+        },
+        {
+          "name": "introSkip",
+          "start_frame": 996,
+          "end_frame": 1020
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/startup/StartScreen_Legacy.csb",
+      "duration_frames": 1032,
+      "speed": 1.0,
+      "timeline_count": 59,
+      "animations": [
+        {
+          "name": "loading",
+          "start_frame": 0,
+          "end_frame": 54
+        },
+        {
+          "name": "intro",
+          "start_frame": 55,
+          "end_frame": 1020
+        },
+        {
+          "name": "introSkip",
+          "start_frame": 996,
+          "end_frame": 1020
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/startup/StartScreen_LephonSelect.csb",
+      "duration_frames": 1032,
+      "speed": 1.0,
+      "timeline_count": 59,
+      "animations": [
+        {
+          "name": "loading",
+          "start_frame": 0,
+          "end_frame": 54
+        },
+        {
+          "name": "intro",
+          "start_frame": 55,
+          "end_frame": 1020
+        },
+        {
+          "name": "introSkip",
+          "start_frame": 996,
+          "end_frame": 1020
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    },
+    {
+      "rel_path": "assets/startup/StartScreen_Saya.csb",
+      "duration_frames": 1032,
+      "speed": 1.0,
+      "timeline_count": 59,
+      "animations": [
+        {
+          "name": "loading",
+          "start_frame": 0,
+          "end_frame": 54
+        },
+        {
+          "name": "intro",
+          "start_frame": 55,
+          "end_frame": 1020
+        },
+        {
+          "name": "introSkip",
+          "start_frame": 996,
+          "end_frame": 1020
+        }
+      ],
+      "timeline_properties": [
+        "Alpha",
+        "AnchorPoint",
+        "BlendFunc",
+        "FileData",
+        "Position",
+        "RotationSkew",
+        "Scale",
+        "VisibleForFrame"
+      ]
+    }
+  ],
+  "easing_distribution": {
+    "Linear": 1962,
+    "Sine_EaseInOut": 402,
+    "Quad_EaseOut": 251,
+    "Sine_EaseOut": 248,
+    "Cubic_EaseOut": 139,
+    "Quint_EaseOut": 114,
+    "Quad_EaseInOut": 68,
+    "Cubic_EaseInOut": 63,
+    "Quint_EaseIn": 46,
+    "Expo_EaseInOut": 18,
+    "Cubic_EaseIn": 10,
+    "Quad_EaseIn": 4,
+    "Expo_EaseIn": 3,
+    "Expo_EaseOut": 3,
+    "Sine_EaseIn": 1,
+    "Quart_EaseOut": 1
+  },
+  "top_referenced_images": [
+    {
+      "path": "img/white.png",
+      "csb_count": 57
+    },
+    {
+      "path": "Default/Button_Disable.png",
+      "csb_count": 57
+    },
+    {
+      "path": "Default/Button_Normal.png",
+      "csb_count": 40
+    },
+    {
+      "path": "Default/Button_Press.png",
+      "csb_count": 40
+    },
+    {
+      "path": "Default/Sprite.png",
+      "csb_count": 16
+    },
+    {
+      "path": "layouts/songselect/song_cell_lock.png",
+      "csb_count": 15
+    },
+    {
+      "path": "Default/ImageFile.png",
+      "csb_count": 15
+    },
+    {
+      "path": "layouts/1080/title_float.png",
+      "csb_count": 11
+    },
+    {
+      "path": "startup/1080/char_h.png",
+      "csb_count": 10
+    },
+    {
+      "path": "layouts/1080/mainmenu/new_badge.png",
+      "csb_count": 8
+    },
+    {
+      "path": "layouts/multiplayer/unknown_icon.png",
+      "csb_count": 8
+    },
+    {
+      "path": "layouts/mainmenu/close.png",
+      "csb_count": 7
+    },
+    {
+      "path": "layouts/mainmenu/close_pressed.png",
+      "csb_count": 7
+    },
+    {
+      "path": "layouts/mainmenu/main_button.png",
+      "csb_count": 7
+    },
+    {
+      "path": "layouts/mainmenu/main_button_pressed.png",
+      "csb_count": 7
+    },
+    {
+      "path": "layouts/vn/chara_bg.png",
+      "csb_count": 6
+    },
+    {
+      "path": "layouts/world/chapter/arrow.png",
+      "csb_count": 6
+    },
+    {
+      "path": "layouts/multiplayer/explus.png",
+      "csb_count": 6
+    },
+    {
+      "path": "layouts/multiplayer/pure.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/1080/char_t.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/1080/title.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/1080/title_glow.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/lowiro_white.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/m1.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/m2.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/m3.png",
+      "csb_count": 6
+    },
+    {
+      "path": "startup/main_glass.png",
+      "csb_count": 6
+    },
+    {
+      "path": "layouts/multiplayer/songselect_random_256.jpg",
+      "csb_count": 5
+    },
+    {
+      "path": "layouts/epilogue/refuse-shadow.png",
+      "csb_count": 5
+    },
+    {
+      "path": "layouts/world/chapter/arrow_pressed.png",
+      "csb_count": 5
+    },
+    {
+      "path": "layouts/mainmenu/main_button_disabled.png",
+      "csb_count": 5
+    },
+    {
+      "path": "layouts/finale/overview/back-pressed.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/finale/overview/back.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/mainmenu/help_button.png",
+      "csb_count": 4
+    },
+    {
+      "path": "img/title_back.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/1080/mainmenu/event_button_purple.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/1080/mainmenu/event_button_purple_pressed.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/world/stamina_pip_shadow.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/mainmenu/network/icon_back.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/mainmenu/network/icon_back_pressed.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/multiplayer/sticker_tray/sticker-button-pressed.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/multiplayer/sticker_tray/sticker-button.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/multiplayer/tag-difficulty-future.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/1080/world/stam-cost-2.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/world/map/infinite.png",
+      "csb_count": 4
+    },
+    {
+      "path": "img/triangle.png",
+      "csb_count": 4
+    },
+    {
+      "path": "layouts/finale/overview/top-bar.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/diff-backing-shadowblock.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/diff-backing-slideout.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/diff-backing.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-byd-press.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-byd.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-default-byd.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-default-ftr.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-default-prs.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-default-pst-press.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-default-pst.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-ftr-press.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-ftr.png",
+      "csb_count": 3
+    },
+    {
+      "path": "layouts/finale/overview/diff_bar/nodeview-diff-select-prs-press.png",
+      "csb_count": 3
+    }
+  ],
+  "font_and_size_distribution": [
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 20,
+      "count": 54
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 24,
+      "count": 47
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 20,
+      "count": 37
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 18,
+      "count": 36
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 24,
+      "count": 31
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 26,
+      "count": 24
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 28,
+      "count": 22
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 24,
+      "count": 21
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 20,
+      "count": 21
+    },
+    {
+      "font": "Fonts/L2-Light.ttf",
+      "size": 20,
+      "count": 21
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 14,
+      "count": 20
+    },
+    {
+      "font": "Fonts/GeosansLight.ttf",
+      "size": 50,
+      "count": 19
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 22,
+      "count": 19
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 14,
+      "count": 18
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 16,
+      "count": 18
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 27,
+      "count": 18
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 30,
+      "count": 16
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 22,
+      "count": 15
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 18,
+      "count": 15
+    },
+    {
+      "font": "Fonts/Exo-Regular.ttf",
+      "size": 24,
+      "count": 15
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 14,
+      "count": 15
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 16,
+      "count": 14
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 18,
+      "count": 14
+    },
+    {
+      "font": "Fonts/GeosansLight.ttf",
+      "size": 32,
+      "count": 14
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 20,
+      "count": 13
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 32,
+      "count": 12
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 18,
+      "count": 12
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 16,
+      "count": 11
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 30,
+      "count": 11
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 44,
+      "count": 11
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 24,
+      "count": 11
+    },
+    {
+      "font": "Fonts/L2-Light.ttf",
+      "size": 24,
+      "count": 9
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 26,
+      "count": 8
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 23,
+      "count": 8
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 19,
+      "count": 8
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 22,
+      "count": 7
+    },
+    {
+      "font": "Fonts/Exo-Regular.ttf",
+      "size": 26,
+      "count": 7
+    },
+    {
+      "font": "Fonts/L2-Regular.ttf",
+      "size": 27,
+      "count": 7
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 34,
+      "count": 7
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 17,
+      "count": 7
+    },
+    {
+      "font": "Fonts/Exo-Medium.ttf",
+      "size": 32,
+      "count": 7
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 28,
+      "count": 7
+    },
+    {
+      "font": "Fonts/L2-Semibold.ttf",
+      "size": 26,
+      "count": 6
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 50,
+      "count": 6
+    },
+    {
+      "font": "Fonts/Exo-SemiBold.ttf",
+      "size": 30,
+      "count": 6
+    },
+    {
+      "font": "Fonts/Exo-Regular.ttf",
+      "size": 32,
+      "count": 6
+    },
+    {
+      "font": "Fonts/GeosansLight.ttf",
+      "size": 20,
+      "count": 6
+    },
+    {
+      "font": "Fonts/L2-Light.ttf",
+      "size": 16,
+      "count": 6
+    },
+    {
+      "font": "Fonts/Exo-Regular.ttf",
+      "size": 20,
+      "count": 5
+    },
+    {
+      "font": "Fonts/Exo-Regular.ttf",
+      "size": 48,
+      "count": 5
+    }
+  ],
+  "top_colors": [
+    {
+      "hex": "#FFFFFF",
+      "count": 100
+    },
+    {
+      "hex": "#000000",
+      "count": 98
+    },
+    {
+      "hex": "#414141",
+      "count": 65
+    },
+    {
+      "hex": "#352D3D",
+      "count": 37
+    },
+    {
+      "hex": "#351827",
+      "count": 25
+    },
+    {
+      "hex": "#2D2D2D",
+      "count": 12
+    },
+    {
+      "hex": "#3E253E",
+      "count": 12
+    },
+    {
+      "hex": "#51485C",
+      "count": 12
+    },
+    {
+      "hex": "#081A2A",
+      "count": 12
+    },
+    {
+      "hex": "#5B5353",
+      "count": 12
+    },
+    {
+      "hex": "#F0ECEB",
+      "count": 12
+    },
+    {
+      "hex": "#31334E",
+      "count": 12
+    },
+    {
+      "hex": "#912764",
+      "count": 11
+    },
+    {
+      "hex": "#3C3876",
+      "count": 11
+    },
+    {
+      "hex": "#383953",
+      "count": 10
+    },
+    {
+      "hex": "#1A404E",
+      "count": 10
+    },
+    {
+      "hex": "#2A3F4E",
+      "count": 10
+    },
+    {
+      "hex": "#172B3F",
+      "count": 9
+    },
+    {
+      "hex": "#E95757",
+      "count": 9
+    },
+    {
+      "hex": "#BDBDBD",
+      "count": 9
+    },
+    {
+      "hex": "#E6DEFF",
+      "count": 8
+    },
+    {
+      "hex": "#7547A1",
+      "count": 8
+    },
+    {
+      "hex": "#A495BB",
+      "count": 8
+    },
+    {
+      "hex": "#595061",
+      "count": 8
+    },
+    {
+      "hex": "#392839",
+      "count": 8
+    },
+    {
+      "hex": "#6A132A",
+      "count": 8
+    },
+    {
+      "hex": "#3B3B3B",
+      "count": 7
+    },
+    {
+      "hex": "#363248",
+      "count": 7
+    },
+    {
+      "hex": "#3F3C46",
+      "count": 7
+    },
+    {
+      "hex": "#5C5C5C",
+      "count": 7
+    },
+    {
+      "hex": "#4B405C",
+      "count": 7
+    },
+    {
+      "hex": "#D3D3D3",
+      "count": 7
+    },
+    {
+      "hex": "#651423",
+      "count": 7
+    },
+    {
+      "hex": "#071B2C",
+      "count": 7
+    },
+    {
+      "hex": "#2B2B2B",
+      "count": 6
+    },
+    {
+      "hex": "#454545",
+      "count": 6
+    },
+    {
+      "hex": "#201C4C",
+      "count": 6
+    },
+    {
+      "hex": "#463C55",
+      "count": 6
+    },
+    {
+      "hex": "#50A0A0",
+      "count": 6
+    },
+    {
+      "hex": "#5F37CE",
+      "count": 6
+    },
+    {
+      "hex": "#E7E2F6",
+      "count": 6
+    },
+    {
+      "hex": "#DCDFCC",
+      "count": 6
+    },
+    {
+      "hex": "#61344B",
+      "count": 6
+    },
+    {
+      "hex": "#55536E",
+      "count": 5
+    },
+    {
+      "hex": "#393939",
+      "count": 5
+    },
+    {
+      "hex": "#2D88A6",
+      "count": 5
+    },
+    {
+      "hex": "#444246",
+      "count": 5
+    },
+    {
+      "hex": "#353535",
+      "count": 5
+    },
+    {
+      "hex": "#655370",
+      "count": 5
+    },
+    {
+      "hex": "#8B6294",
+      "count": 5
+    }
+  ]
+}

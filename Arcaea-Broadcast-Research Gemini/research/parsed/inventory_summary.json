@@ -1,0 +1,195 @@
+{
+  "source_root": "E:\\我的文件\\arcaea_7.3.1c",
+  "total_directory_files": 12768,
+  "genuine_apk_files": 8127,
+  "non_apk_dot_dir_files": 4641,
+  "unresolved_or_error_count": 0,
+  "top_dir_counts": {
+    "assets": 7592,
+    ".arcaea-broadcast-work": 4638,
+    "res": 426,
+    "META-INF": 44,
+    "<root>": 42,
+    "lib": 16,
+    "kotlin": 7,
+    ".dsh-acl-recovery": 3
+  },
+  "apk_priority_counts": {
+    "P3": 1110,
+    "P1": 479,
+    "P0": 3800,
+    "P2": 2738
+  },
+  "apk_file_type_counts": {
+    "config": 416,
+    "code_binary": 28,
+    "other": 19,
+    "image_texture": 6395,
+    "font": 18,
+    "ui_layout": 198,
+    "audio": 918,
+    "shader": 28,
+    "texture_atlas": 3,
+    "vector_graphic": 1,
+    "animation_timeline": 1,
+    "chart": 102
+  },
+  "apk_detected_format_counts": {
+    "PNG": 4619,
+    "JPEG": 1761,
+    "OGG": 802,
+    "ANDROID_AXML": 205,
+    "CSB_2.1.0.0": 199,
+    "WAV": 116,
+    "ARCAEA_AFF": 102,
+    "ARCAEA_VNS": 80,
+    "JSON": 41,
+    "TEXT_VERSION": 40,
+    "TEXT_PROPERTIES": 35,
+    "GLSL_FSH": 27,
+    "ELF": 16,
+    "WEBP": 15,
+    "TTF": 9,
+    "OTF": 9,
+    "KOTLIN_BUILTINS": 7,
+    "WAVEFRONT_MTL": 6,
+    "WAVEFRONT_OBJ": 6,
+    "PLIST_XML": 5,
+    "GETTEXT_MO": 5,
+    "TEXT_PROTO": 3,
+    "SPINE_ATLAS": 2,
+    "DEX": 2,
+    "XML_TEXT": 2,
+    "JAVA_CLASS_BIN": 1,
+    "TEXT_COROUTINEEXCEPTIONHANDLER": 1,
+    "TEXT_MAINDISPATCHERFACTORY": 1,
+    "TEXT_TEXTPROTO": 1,
+    "TEXT_TXT": 1,
+    "TEXT_UTF8": 1,
+    "ART_PROF": 1,
+    "ART_PROFM": 1,
+    "SVG": 1,
+    "GLSL_VSH": 1,
+    "UNKNOWN_BINARY": 1,
+    "PROTOBUF_BIN": 1,
+    "ANDROID_ARSC": 1
+  },
+  "apk_analysis_status_counts": {
+    "skipped_android_packaging": 2,
+    "skipped_third_party_or_bytecode": 93,
+    "pending_visual_review": 3982,
+    "pending_deep_parse": 255,
+    "indexed_metadata_only": 2677,
+    "skipped_low_relevance": 218,
+    "skipped_non_ui_audio": 782,
+    "skipped_non_ui_chart": 102,
+    "indexed_parsed_metadata": 1,
+    "skipped_redundant_native_lib": 15
+  },
+  "apk_exact_sha256_duplicate_groups_count": 200,
+  "apk_exact_sha256_redundant_files_count": 229,
+  "sample_duplicate_groups": [
+    [
+      "META-INF/androidx.appcompat_appcompat-resources.version",
+      "META-INF/androidx.appcompat_appcompat.version"
+    ],
+    [
+      "META-INF/androidx.biometric_biometric.version",
+      "META-INF/androidx.loader_loader.version",
+      "META-INF/androidx.vectordrawable_vectordrawable-animated.version",
+      "META-INF/androidx.vectordrawable_vectordrawable.version"
+    ],
+    [
+      "META-INF/androidx.core_core-ktx.version",
+      "META-INF/androidx.core_core.version"
+    ],
+    [
+      "META-INF/androidx.credentials_credentials-play-services-auth.version",
+      "META-INF/androidx.credentials_credentials.version"
+    ],
+    [
+      "META-INF/androidx.cursoradapter_cursoradapter.version",
+      "META-INF/androidx.customview_customview.version",
+      "META-INF/androidx.documentfile_documentfile.version",
+      "META-INF/androidx.drawerlayout_drawerlayout.version",
+      "META-INF/androidx.interpolator_interpolator.version",
+      "META-INF/androidx.legacy_legacy-support-core-utils.version",
+      "META-INF/androidx.localbroadcastmanager_localbroadcastmanager.version",
+      "META-INF/androidx.print_print.version",
+      "META-INF/androidx.viewpager_viewpager.version"
+    ],
+    [
+      "META-INF/androidx.datastore_datastore-core.version",
+      "META-INF/androidx.datastore_datastore-preferences.version",
+      "META-INF/androidx.datastore_datastore.version"
+    ],
+    [
+      "META-INF/androidx.privacysandbox.ads_ads-adservices-java.version",
+      "META-INF/androidx.privacysandbox.ads_ads-adservices.version"
+    ],
+    [
+      "META-INF/androidx.startup_startup-runtime.version",
+      "META-INF/androidx.versionedparcelable_versionedparcelable.version"
+    ],
+    [
+      "META-INF/kotlinx_coroutines_android.version",
+      "META-INF/kotlinx_coroutines_core.version",
+      "META-INF/kotlinx_coroutines_play_services.version"
+    ],
+    [
+      "assets/app-data/story/vn/res/2bar_bottom.png",
+      "assets/app-data/story/vn/res/3bar_bottom.png",
+      "assets/app-data/story/vn/res/bar_bottom.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2bar_top.png",
+      "assets/app-data/story/vn/res/3bar_top.png",
+      "assets/app-data/story/vn/res/bar_top.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2black.png",
+      "assets/app-data/story/vn/res/3black.png",
+      "assets/app-data/story/vn/res/4black.png",
+      "assets/app-data/story/vn/res/5black.png",
+      "assets/app-data/story/vn/res/black.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2black_left.png",
+      "assets/app-data/story/vn/res/3black_left.png",
+      "assets/app-data/story/vn/res/black_left.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2white.png",
+      "assets/app-data/story/vn/res/3white.png",
+      "assets/app-data/story/vn/res/4white.png",
+      "assets/app-data/story/vn/res/5white.png",
+      "assets/app-data/story/vn/res/6white.png",
+      "assets/app-data/story/vn/res/7white.png",
+      "assets/app-data/story/vn/res/white.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2white40.png",
+      "assets/app-data/story/vn/res/white40.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2white50.png",
+      "assets/app-data/story/vn/res/white50.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/2white70.png",
+      "assets/app-data/story/vn/res/white70.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/catastrophe/cat_4_1_3.jpg",
+      "assets/app-data/story/vn/res/catastrophe/cat_4_1_3c.jpg"
+    ],
+    [
+      "assets/app-data/story/vn/res/catastrophe/cat_8_6_2a.png",
+      "assets/app-data/story/vn/res/catastrophe/cat_8_6_2a2.png"
+    ],
+    [
+      "assets/app-data/story/vn/res/epilogue/2last1_c3_epilogue.jpg",
+      "assets/app-data/story/vn/res/epilogue/last1_c3_epilogue.jpg"
+    ]
+  ]
+}

@@ -1,0 +1,418 @@
+=== assets/startup/StartScreen.csb | refs=10 | fonts=['Fonts/GeosansLight.ttf', 'Fonts/L2-Light.ttf', 'Fonts/L2-Regular.ttf'] | anims=[{'name': 'loading', 'start_frame': 0, 'end_frame': 54}, {'name': 'intro', 'start_frame': 55, 'end_frame': 1020}, {'name': 'introSkip', 'start_frame': 996, 'end_frame': 1020}] | dur=1032 spd=1.0 tls=59 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  Sprite:mainWhite2 pos=[640.0, 360.0] sz=[1.0, 1.0] a=0 img=img/white.png
+  Sprite:mainGlass pos=[635.0, 335.0] sz=[1458.0, 820.0] a=0 img=startup/main_glass.png
+  Sprite:mainGlass2 pos=[635.48, 349.0] sz=[1458.0, 820.0] a=0 img=startup/main_glass.png
+  SingleNode:characterContainer pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Sprite:mainCharT pos=[710.0, -520.0] sz=[1478.0, 2061.0] a=0 img=startup/1080/char_t.png
+    Sprite:mainCharH pos=[475.0, -370.0] sz=[1857.0, 1791.0] a=0 img=startup/1080/char_h.png
+  Sprite:titleGlow pos=[640.0, 124.0] sz=[1415.0, 395.0] a=91 img=startup/1080/title_glow.png
+  Sprite:title_4 pos=[640.0004, 240.1441] sz=[1415.0, 395.0] a=0 img=startup/1080/title.png
+  Text:copyright_text pos=[31.0, 19.0] sz=[96.0, 26.0] a=0 font=Fonts/GeosansLight.ttf@20 txt='lowiro - v0.6' col=#FFFFFF
+  Text:copyright_symbol pos=[20.2157, 18.0] sz=[17.0, 26.0] a=0 font=Fonts/L2-Light.ttf@16 txt='©' col=#FFFFFF
+  Sprite:mainWhite pos=[373.9069, 360.0] sz=[1.0, 1.0] a=0 img=img/white.png
+  Sprite:mainWhiteInsight pos=[373.9069, 360.0] sz=[1.0, 1.0] a=0 img=img/white.png
+  Sprite:mainTitle2 pos=[640.0, 124.0] sz=[1415.0, 395.0] a=0 img=startup/1080/title_glow.png
+  Text:loadingText pos=[640.0002, 100.0] sz=[0.0, 0.0] a=255 font=Fonts/L2-Regular.ttf@26 txt='' col=#61344B
+  Sprite:m1 pos=[319.6, 457.17] sz=[801.0, 147.0] a=0 img=startup/m1.png
+  Sprite:m2 pos=[319.62, 359.65] sz=[801.0, 147.0] a=0 img=startup/m2.png
+  Sprite:m3 pos=[319.6, 261.13] sz=[801.0, 147.0] a=0 img=startup/m3.png
+  TL[mainGlass]: Position(136->997:Linear), Scale(983->991:Expo_EaseInOut), RotationSkew(983->991:Expo_EaseInOut), Alpha(983->991:Expo_EaseInOut), FileData(991->991:Linear)
+  TL[mainCharT]: Position(965->995:Sine_EaseInOut), Scale(980->980:Linear), RotationSkew(980->980:Linear), Alpha(965->980:Quad_EaseInOut), AnchorPoint(965->965:Linear)
+  TL[mainCharH]: Position(965->995:Quint_EaseOut), Scale(980->980:Quint_EaseOut), RotationSkew(980->980:Quint_EaseOut), Alpha(965->980:Quint_EaseOut), AnchorPoint(965->965:Quint_EaseOut)
+  TL[titleGlow]: Position(0->980:Linear), Scale(0->980:Linear), RotationSkew(0->980:Linear), Alpha(0->980:Linear), VisibleForFrame(0->980:Linear)
+  TL[title_4]: Position(634->989:Linear), Alpha(634->805:Linear)
+  TL[copyright_text]: Scale(0->985:Linear), RotationSkew(0->985:Linear), VisibleForFrame(0->985:Linear), Alpha(975->985:Linear)
+  TL[copyright_symbol]: Scale(0->985:Linear), RotationSkew(0->985:Linear), VisibleForFrame(0->985:Linear), Alpha(975->985:Linear)
+  TL[mainWhite]: Position(136->1032:Linear), Scale(973->1020:Linear), RotationSkew(973->1020:Linear), Alpha(973->1020:Linear), AnchorPoint(973->980:Linear)
+=== assets/layouts/mainmenu/MainMenu.csb | refs=29 | fonts=['Fonts/Exo-SemiBold.ttf', 'Fonts/GeosansLight.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=50 spd=1.0 tls=74 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  SingleNode:stamina_node pos=[708.9597, 258.4813] sz=[0.0, 0.0] a=255
+    Sprite:staminaBg pos=[0.0, -0.2734] sz=[476.0, 58.0] a=127 img=img/title_back.png
+    Sprite:staminaPip pos=[45.0, -2.0] sz=[172.0, 81.0] a=255 img=layouts/world/stamina_pip_shadow.png
+    Text:staminaCount pos=[43.0, -1.9065] sz=[18.0, 37.0] a=255 font=Fonts/Exo-SemiBold.ttf@26 txt='3' col=#FFFFFF
+  Button:soloButton pos=[645.0, 492.0] sz=[414.0, 117.0] a=255 btn=layouts/1080/mainmenu/main_musicplay.png
+  Text:soloLabel-chinaonlylocalize pos=[402.0, 505.0] sz=[237.0, 68.0] a=255 font=Fonts/GeosansLight.ttf@56 txt='Music Play' col=#FFFFFF
+  Button:networkButton pos=[412.0, 175.0] sz=[249.0, 116.0] a=255 btn=layouts/1080/mainmenu/main_network.png
+  Button:storyButton pos=[591.0001, 387.0] sz=[419.0, 117.0] a=255 btn=layouts/1080/mainmenu/main_story.png
+  Text:storyLabel-chinaonlylocalize pos=[356.0, 403.0] sz=[258.0, 68.0] a=255 font=Fonts/GeosansLight.ttf@56 txt='Story Mode' col=#FFFFFF
+  Button:course_button pos=[587.0, 279.0] sz=[478.0, 117.0] a=255 btn=layouts/1080/mainmenu/main_course.png
+  Text:courseLabel-chinaonlylocalize pos=[299.0, 292.0] sz=[301.0, 68.0] a=255 font=Fonts/GeosansLight.ttf@56 txt='Course Mode' col=#FFFFFF
+  Sprite:new_badge pos=[258.0, 539.0] sz=[119.0, 120.0] a=255 img=layouts/1080/mainmenu/new_badge.png
+  SingleNode:event_node pos=[-7.0, -3.0] sz=[0.0, 0.0] a=255
+    Button:event_button pos=[791.39, 416.9053] sz=[160.0, 160.0] a=255 btn=layouts/1080/mainmenu/event_button_purple.png
+    Text:text pos=[790.9, 412.27] sz=[61.0, 34.0] a=255 font=Fonts/L2-Regular.ttf@23 txt='5d 2h' col=#FFFFFF
+  SingleNode:missions_node pos=[-7.0, -3.0] sz=[0.0, 0.0] a=255
+    Button:missions_button pos=[726.44, 482.4023] sz=[220.0, 220.0] a=255 btn=layouts/1080/missions/missions-button.png
+  TL[staminaPip]: Position(39->39:Linear), FileData(39->39:Linear), BlendFunc(39->39:Linear)
+  TL[stamina_node]: Position(25->50:Linear), Scale(25->50:Linear), RotationSkew(25->50:Linear), Alpha(25->50:Linear)
+  TL[soloButton]: Position(0->35:Linear), Scale(0->35:Linear), RotationSkew(0->35:Linear), Alpha(0->35:Linear), AnchorPoint(35->35:Linear)
+  TL[soloLabel-chinaonlylocalize]: Position(0->35:Linear), Scale(0->35:Linear), RotationSkew(0->35:Linear), Alpha(0->35:Linear), AnchorPoint(35->35:Linear)
+  TL[networkButton]: Position(0->35:Linear), Scale(0->35:Linear), RotationSkew(0->35:Linear), Alpha(0->35:Linear), AnchorPoint(35->35:Linear)
+  TL[storyButton]: Position(0->39:Linear), Scale(0->39:Linear), RotationSkew(0->39:Linear), Alpha(0->39:Linear), AnchorPoint(0->39:Linear)
+  TL[storyLabel-chinaonlylocalize]: Position(0->39:Linear), Scale(0->39:Linear), RotationSkew(0->39:Linear), Alpha(0->39:Linear), VisibleForFrame(0->39:Linear)
+  TL[course_button]: Position(0->43:Linear), Scale(0->43:Linear), RotationSkew(0->43:Linear), Alpha(0->43:Linear), AnchorPoint(0->43:Linear)
+=== assets/layouts/topbar/TopBar.csb | refs=16 | fonts=['Fonts/Exo-SemiBold.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 300.0] a=255
+  Button:swallowTouchesButton pos=[640.47, 250.0] sz=[1562.0, 52.0] a=255 btn=img/white.png
+  Sprite:bg pos=[640.47, 300.5] sz=[1561.0, 69.0] a=255 img=layouts/topbar/top_bar_bg.png
+  Text:titleLabel pos=[18.4379, 272.99] sz=[117.0, 38.0] a=255 font=Fonts/L2-Regular.ttf@24 txt='Arcaea 1.0' col=#351827
+  Text:fragmentsLabel pos=[925.5383, 273.0] sz=[103.0, 32.0] a=255 font=Fonts/L2-Regular.ttf@20 txt='Fragments' col=#222222
+  Button:fragmentsButton pos=[987.26, 301.0] sz=[147.0, 74.0] a=255 btn=layouts/1080/topbar/top_button.png
+  Button:fragmentStacks pos=[987.0, 262.0] sz=[147.0, 44.0] a=255 btn=layouts/1080/topbar/fragstack-single.png
+  Text:memoriesLabel pos=[1151.2, 273.0] sz=[94.0, 32.0] a=255 font=Fonts/L2-Regular.ttf@20 txt='Memories' col=#222222
+  Button:memoriesButton pos=[1215.934, 301.0] sz=[147.0, 74.0] a=255 btn=layouts/1080/topbar/top_button_special.png
+  Text:fragmentsCountLabel pos=[986.2304, 272.0] sz=[27.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='20' col=#FFFFFF
+  Text:memoriesCountLabel pos=[1215.9221, 272.0] sz=[27.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='20' col=#FFFFFF
+  Button:settingsButton pos=[762.9059, 301.0] sz=[98.0, 51.0] a=255 btn=layouts/1080/topbar/top_button_settings.png
+  Sprite:statusBg pos=[523.7878, 273.7258] sz=[232.0, 28.0] a=255 img=layouts/topbar/status_bg.png
+  Text:statusLabel pos=[524.672, 273.0] sz=[92.0, 37.0] a=255 font=Fonts/L2-Semibold.ttf@22 txt='OFFLINE' col=#666666
+  Text:fragmentsCountLabel_change pos=[986.2293, 272.0] sz=[27.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='20' col=#FFFFFF
+  Text:memoriesCountLabel_change pos=[1215.922, 272.0] sz=[27.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='20' col=#FFFFFF
+  Sprite:settingsImage pos=[761.6654, 272.0] sz=[31.0, 31.0] a=99 img=layouts/topbar/settings.png
+  Text:settingsLabel pos=[762.8451, 270.9554] sz=[37.0, 28.0] a=255 font=Fonts/L2-Semibold.ttf@16 txt='設定' col=#FFFFFF
+=== assets/layouts/songselect/SongSelectionCell.csb | refs=22 | fonts=['Fonts/Exo-Medium.ttf', 'Fonts/Exo-SemiBold.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[{'name': 'unlock', 'start_frame': 5, 'end_frame': 30}, {'name': 'normal', 'start_frame': 0, 'end_frame': 0}] | dur=30 spd=1.0 tls=35 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  ImageView:konzetsuCoolGlow pos=[-58.862, 143.963] sz=[800.0, 109.0] a=255 img=layouts/1080/konzetsu/cell-glow.png
+  ImageView:pick_ticket_icon pos=[-35.9729, 15.6163] sz=[167.0, 124.0] a=255 img=layouts/1080/missions/song-ticket.png
+  Sprite:jacket pos=[75.0, 0.0] sz=[1.0, 1.0] a=255 img=img/white.png
+  Sprite:pressed pos=[189.3152, 51.3133] sz=[222.0, 99.0] a=255 img=layouts/songselect/song-cell-pressed.png
+  ImageView:new_tag pos=[10.0, 26.5001] sz=[75.0, 79.0] a=255 img=layouts/1080/songselect/cell/new.png
+  ImageView:difficulty_corner pos=[0.0, 31.0] sz=[120.0, 73.0] a=255 img=img/songselect/1080/song_cell_corner_2.png
+  ImageView:cellRight pos=[346.08, -9.5] sz=[819.0, 184.0] a=255 img=img/songselect/1080/song_cell_right.png
+  ImageView:side_corner pos=[0.0, -1.0] sz=[118.0, 32.0] a=255 img=img/songselect/1080/song_cell_corner_light.png
+  Text:titleLabel-nolocalize pos=[96.2373, 0.0] sz=[333.0, 38.0] a=255 font=Fonts/L2-Regular.ttf@24 txt='abcdefghijklmnopqrstuvwxyz' col=#FFFFFF
+  Text:level_label pos=[55.0, 67.4828] sz=[48.0, 63.0] a=255 font=Fonts/Exo-Medium.ttf@46 txt='10' col=#E9E9E9
+  Sprite:level_labe_image pos=[56.0, 67.48] sz=[92.0, 92.0] a=255 img=img/finale-cell-lock-2.png
+  ImageView:selectedPiece pos=[2.0, 30.0001] sz=[127.0, 188.0] a=255 img=layouts/1080/songselect/cell/song_cell_selected_piece.png
+  Text:level_label_plus pos=[90.0, 86.0] sz=[21.0, 49.0] a=255 font=Fonts/Exo-Medium.ttf@35 txt='+' col=#E9E9E9
+  Sprite:clearImage pos=[414.0, 59.0] sz=[110.0, 110.0] a=255 img=layouts/multiplayer/pure.png
+  Sprite:gradeImage pos=[335.0, 59.0] sz=[110.0, 110.0] a=255 img=layouts/multiplayer/explus.png
+  Sprite:lockedOverlay pos=[345.0, 103.0] sz=[539.0, 102.0] a=178 img=layouts/songselect/song_cell_locked.png
+  Sprite:multiplayer_icon pos=[185.9034, 65.88] sz=[271.0, 70.0] a=255 img=layouts/multiplayer/icon-notowned-diff.png
+  TL[lockedOverlay]: Position(0->30:Linear), Scale(0->30:Linear), RotationSkew(0->30:Linear), VisibleForFrame(0->30:Linear), Alpha(5->30:Linear)
+  TL[multiplayer_icon]: Position(0->0:Linear), VisibleForFrame(0->0:Linear), FileData(0->0:Linear), BlendFunc(0->0:Linear)
+  TL[lockedIcon]: Position(0->29:Linear), Scale(0->30:Linear), RotationSkew(0->29:Linear), VisibleForFrame(0->29:Linear), Alpha(5->29:Linear)
+  TL[lockedCondition1Label]: Position(0->26:Linear), Scale(0->26:Linear), RotationSkew(0->26:Linear), VisibleForFrame(0->26:Linear), Alpha(5->26:Linear)
+  TL[lockedCondition2Label]: Position(0->26:Linear), Scale(0->26:Linear), RotationSkew(0->26:Linear), VisibleForFrame(0->0:Linear), Alpha(5->26:Linear)
+  TL[start]: Position(0->0:Linear), VisibleForFrame(0->0:Linear), FileData(0->0:Linear), BlendFunc(0->0:Linear)
+  TL[lockedOverlay2]: Position(0->30:Linear), Scale(0->30:Linear), RotationSkew(0->30:Linear), VisibleForFrame(0->30:Linear), Alpha(5->30:Linear)
+=== assets/layouts/songselect/DifficultySelector.csb | refs=10 | fonts=['Fonts/Exo-Medium.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  ImageView:bg pos=[0.0, 0.0] sz=[596.0, 226.0] a=255 img=layouts/1080/songselect/song_score_tab.png
+  ImageView:bg_byd pos=[0.0, 0.0] sz=[760.0, 226.0] a=255 img=layouts/1080/songselect/song_score_tab-byd.png
+  Button:diff_4 pos=[360.0, -85.0] sz=[209.0, 124.0] a=255 btn=layouts/1080/songselect/difficulty_selector_3.png
+  Button:diff_3 pos=[360.0, -85.0] sz=[209.0, 124.0] a=255 btn=layouts/1080/songselect/difficulty_selector_3.png
+  Button:diff_2 pos=[245.0, -85.0] sz=[218.0, 124.0] a=255 btn=layouts/1080/songselect/difficulty_selector_2.png
+  Button:diff_1 pos=[133.0, -85.0] sz=[218.0, 124.0] a=255 btn=layouts/1080/songselect/difficulty_selector_1.png
+  Button:diff_0 pos=[-29.0, -85.0] sz=[293.0, 124.0] a=255 btn=layouts/1080/songselect/difficulty_selector_0.png
+  SingleNode:diffLabel0_base pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Text:label pos=[97.0, -39.5] sz=[20.0, 43.0] a=255 font=Fonts/Exo-Medium.ttf@32 txt='3' col=#FFFFFF
+  SingleNode:diffLabel1_base pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Text:label pos=[209.0, -39.5] sz=[20.0, 43.0] a=255 font=Fonts/Exo-Medium.ttf@32 txt='3' col=#FFFFFF
+  SingleNode:diffLabel2_base pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Text:label pos=[320.7634, -39.5] sz=[20.0, 43.0] a=255 font=Fonts/Exo-Medium.ttf@32 txt='3' col=#FFFFFF
+  SingleNode:diffLabel3_base pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Text:label pos=[435.0, -39.5] sz=[20.0, 43.0] a=255 font=Fonts/Exo-Medium.ttf@32 txt='3' col=#FFFFFF
+  SingleNode:diffLabel4_base pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Text:label pos=[435.0, -39.5] sz=[20.0, 43.0] a=255 font=Fonts/Exo-Medium.ttf@32 txt='3' col=#FFFFFF
+=== assets/layouts/songselect/PackSelectCell.csb | refs=17 | fonts=['Fonts/Exo-Medium.ttf', 'Fonts/Exo-Regular.ttf', 'Fonts/Exo-SemiBold.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Button:bgButton pos=[0.0, 0.0] sz=[309.0, 559.0] a=255 btn=layouts/songselect/pack.png
+  Button:limited_button pos=[65.1569, 535.0] sz=[230.0, 35.0] a=255 btn=layouts/1080/songselect/packselect/limited-tag.png
+    Text:text pos=[108.534, 13.3091] sz=[68.0, 24.0] a=255 font=Fonts/Exo-Medium.ttf@18 txt='LIMITED' col=#FFFFFF
+  ImageView:packImage pos=[153.5, 28.8496] sz=[251.0, 504.0] a=255 img=Default/ImageFile.png
+  ImageView:packImage_alt pos=[153.5, 280.85] sz=[251.0, 504.0] a=255 img=Default/ImageFile.png
+  Sprite:top pos=[153.2867, 454.0746] sz=[252.0, 158.0] a=255 img=layouts/songselect/pack_top.png
+  Text:packName pos=[154.5, 495.3105] sz=[137.0, 36.0] a=255 font=Fonts/Exo-Medium.ttf@27 txt='Pack Name' col=#FFFFFF
+  Text:fullComboCountLabel pos=[75.8521, 438.2766] sz=[18.0, 34.0] a=255 font=Fonts/Exo-SemiBold.ttf@24 txt='8' col=#FFFFFF
+  Text:Text_8_0 pos=[75.6977, 415.7876] sz=[46.0, 21.0] a=255 font=Fonts/Exo-SemiBold.ttf@14 txt='FR/PM' col=#FFFFFF
+  Text:clearCountLabel pos=[153.5001, 438.2769] sz=[18.0, 34.0] a=255 font=Fonts/Exo-SemiBold.ttf@24 txt='8' col=#FFFFFF
+  Text:Text_8_0_0 pos=[153.5001, 415.7877] sz=[29.0, 21.0] a=255 font=Fonts/Exo-SemiBold.ttf@14 txt='CLR' col=#FFFFFF
+  Text:allCountLabel pos=[231.4785, 438.4885] sz=[18.0, 34.0] a=255 font=Fonts/Exo-SemiBold.ttf@24 txt='8' col=#FFFFFF
+  Text:Text_8_0_1 pos=[231.324, 415.9996] sz=[30.0, 21.0] a=255 font=Fonts/Exo-SemiBold.ttf@14 txt='ALL' col=#FFFFFF
+  Sprite:lock_icon pos=[152.9999, 280.8499] sz=[57.0, 84.0] a=255 img=layouts/songselect/song_cell_lock.png
+  ImageView:new_badge pos=[265.0, 520.0] sz=[119.0, 120.0] a=255 img=layouts/1080/mainmenu/new_badge.png
+  SingleNode:singleInfo pos=[0.0, -1.0] sz=[0.0, 0.0] a=255
+    Text:singleCountC pos=[171.1397, 63.8966] sz=[12.0, 21.0] a=255 font=Fonts/Exo-SemiBold.ttf@14 txt='C' col=#FFFFFF
+=== assets/layouts/songselect/ScoreHeader.csb | refs=2 | fonts=['Fonts/L2-Regular.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  ImageView:bg pos=[77.0, 2.0] sz=[346.0, 56.0] a=255 img=layouts/1080/songselect/scorelist_header.png
+  ImageView:bg_fade pos=[125.0, -12.639] sz=[490.0, 445.0] a=255 img=layouts/1080/songselect/scorelist_bg.png
+  Text:text pos=[150.0, 1.0] sz=[62.0, 32.0] a=255 font=Fonts/L2-Regular.ttf@20 txt='Friend' col=#503B56
+=== assets/layouts/mainmenu/card/CardLayer.csb | refs=22 | fonts=['Fonts/Exo-SemiBold.ttf', 'Fonts/GeosansLight.ttf', 'Fonts/L2-Light.ttf', 'Fonts/L2-Regular.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 960.0] a=255
+  ImageView:backBanner pos=[325.6181, 403.9785] sz=[564.0, 74.0] a=255 img=layouts/multiplayer/course_banner_1.png
+  ImageView:cardoverlay pos=[15.0, 745.0] sz=[2400.0, 793.0] a=255 img=layouts/1080/profileedit/card-overlay-mask-light.png
+  ImageView:cardoverlayDiamond pos=[120.4633, 312.1875] sz=[68.0, 67.0] a=255 img=layouts/1080/profileedit/card_overlay_diamond_dark.png
+  ImageView:bannerBacking pos=[702.6551, 404.0] sz=[1935.0, 106.0] a=188 img=layouts/1080/profileedit/card-overlay-mask-dark.png
+  SingleNode:bannerNode pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    ImageView:dropshadow pos=[309.489, 402.09] sz=[625.0, 125.0] a=255 img=layouts/1080/bannerselect/banner-shadow.png
+    ImageView:banner pos=[310.2, 402.0] sz=[564.0, 74.0] a=255 img=layouts/multiplayer/course_banner_1.png
+    Text:username pos=[173.1548, 408.0] sz=[118.0, 40.0] a=255 font=Fonts/GeosansLight.ttf@30 txt='Username' col=#263642
+    Text:userid pos=[175.1786, 385.0] sz=[96.0, 18.0] a=255 font=Fonts/GeosansLight.ttf@15 txt='ID: 123 456 789' col=#263642
+    Text:overlay_userid pos=[175.18, 385.0] sz=[96.0, 18.0] a=255 font=Fonts/GeosansLight.ttf@15 txt='ID: 123 456 789' col=#263642
+    Text:overlay_username pos=[173.15, 408.0] sz=[116.0, 36.0] a=255 font=Fonts/GeosansLight.ttf@30 txt='Username' col=#263642
+    SingleNode:potential pos=[122.0421, 400.0] sz=[0.0, 0.0] a=255
+  SingleNode:statNode pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Text:clearlabel pos=[262.2625, 337.3733] sz=[62.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='CLEAR' col=#FFFFFF
+    Text:frlabel pos=[262.2625, 310.6565] sz=[124.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='FULL RECALL' col=#FFFFFF
+    Text:pmlabel pos=[262.2625, 283.9397] sz=[139.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='PURE MEMORY' col=#FFFFFF
+    Text:clearcount pos=[250.0968, 337.3711] sz=[69.0, 27.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='70 / 70' col=#FFFFFF
+=== assets/layouts/ingame/IngameUILeft.csb | refs=2 | fonts=[] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Button:pauseButton pos=[170.0, 0.0] sz=[356.0, 140.0] a=255 btn=layouts/1080/ingame/uileft.png
+=== assets/layouts/ingame/IngameUIRight.csb | refs=8 | fonts=['Fonts/Exo-Light.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:uiright_1 pos=[0.0, 0.0] sz=[616.0, 314.0] a=255 img=layouts/ingame/uiright.png
+  Sprite:uiright_2 pos=[0.0, 3.5] sz=[616.0, 319.0] a=255 img=layouts/ingame/uiright_2.png
+  ImageView:jacketImageHidden pos=[-347.0, -113.0] sz=[90.0, 90.0] a=255 img=Default/ImageFile.png
+  ImageView:jacketImage pos=[-347.0, -113.0002] sz=[90.0, 90.0] a=255 img=Default/ImageFile.png
+  Text:titleLabel-fullnolocalize pos=[-244.9982, -144.9989] sz=[96.0, 30.0] a=255 font=Fonts/L2-Regular.ttf@20 txt='Song Title' col=#FFFFFF
+  Text:artistLabel-fullnolocalize pos=[-244.9997, -173.0] sz=[92.0, 24.0] a=255 font=Fonts/L2-Semibold.ttf@16 txt='Artist name' col=#FFFFFF
+  Sprite:cutoff_dia pos=[-25.0, -90.0] sz=[226.0, 49.0] a=255 img=layouts/ingame/cutoff_dia_2.png
+  Text:difficultyLabel-fullnolocalize pos=[-84.0, -107.0004] sz=[108.0, 29.0] a=255 font=Fonts/L2-Semibold.ttf@18 txt='FUTURE 10+' col=#FFFFFF
+  Sprite:progress_bar pos=[-405.0527, -90.0805] sz=[1.0, 1.0] a=255 img=img/white.png
+  Sprite:progress_glow pos=[-405.0004, -90.0001] sz=[33.0, 33.0] a=255 img=layouts/ingame/progress_glow.png
+  Text:pacemakerLabel pos=[-59.5146, -58.55] sz=[41.0, 45.0] a=255 font=Fonts/L2-Semibold.ttf@30 txt='AA' col=#FFFFFF
+  Text:pacemakerPlusMinus pos=[-345.8432, -57.0] sz=[26.0, 64.0] a=255 font=Fonts/Exo-Light.ttf@48 txt='+' col=#FFFFFF
+  SingleNode:noteInfo pos=[-22.0, -242.0] sz=[0.0, 0.0] a=255
+    ImageView:infoSpriteTop pos=[0.0, 0.0] sz=[271.0, 84.0] a=255 img=layouts/1080/ingame/notecount-top.png
+    ImageView:infoSpriteBottom pos=[0.0, -60.0] sz=[202.0, 84.0] a=255 img=layouts/1080/ingame/notecount-bottom.png
+    Text:farLabel-fullnolocalize pos=[-79.4064, -37.0] sz=[44.0, 29.0] a=255 font=Fonts/L2-Regular.ttf@18 txt='0000' col=#FFFFFF
+    Text:pureLabel-fullnolocalize pos=[-126.6719, -37.0] sz=[44.0, 29.0] a=255 font=Fonts/L2-Regular.ttf@18 txt='0000' col=#FFFFFF
+=== assets/layouts/ingame/HpBar.csb | refs=7 | fonts=['Fonts/Exo-SemiBold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:beyond_marker pos=[-12.0, -492.5] sz=[85.0, 493.0] a=255 img=layouts/ingame/hp_beyond_marker.png
+  Sprite:hp_base pos=[-7.0, -515.5] sz=[70.0, 517.0] a=255 img=layouts/ingame/hp_base.png
+  Sprite:hpBar pos=[0.0, -486.0001] sz=[39.0, 487.0] a=255 img=layouts/ingame/hp_bar.png
+  Sprite:hpBar2 pos=[0.0, -486.0] sz=[39.0, 487.0] a=255 img=layouts/ingame/hp_bar.png
+  Sprite:insightOverlay pos=[0.0, -486.0] sz=[46.0, 46.0] a=0 img=Default/Sprite.png
+  Sprite:hpGlow pos=[0.0, -0.0002] sz=[39.0, 486.0] a=52 img=layouts/ingame/hp_glow.png
+  Sprite:hp_top pos=[0.0, -0.0001] sz=[39.0, 147.0] a=153 img=layouts/ingame/hp_top.png
+  Sprite:hp_grid pos=[0.0, 0.0001] sz=[39.0, 486.0] a=153 img=layouts/ingame/hp_grid.png
+  Text:hpLabel pos=[18.9963, -14.0] sz=[28.0, 29.0] a=255 font=Fonts/Exo-SemiBold.ttf@20 txt='99' col=#FFFFFF
+=== assets/layouts/ingame/PauseOverlay.csb | refs=8 | fonts=['Fonts/Exo-Light.ttf', 'Fonts/Exo-Regular.ttf', 'Fonts/L2-Regular.ttf'] | anims=[{'name': 'in', 'start_frame': 0, 'end_frame': 30}] | dur=0 spd=1.0 tls=14 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  ImageView:darken pos=[0.0, 0.0] sz=[1920.0, 1110.0] a=255 img=layouts/1080/pause/pause_background_shadow.png
+  ImageView:bg pos=[640.0, 360.0] sz=[1920.0, 660.0] a=255 img=layouts/1080/pause/pause_backing_multiplayer.png
+  Text:pauseText pos=[640.0, 366.3767] sz=[181.0, 64.0] a=255 font=Fonts/Exo-Light.ttf@48 txt='PAUSED' col=#FFFFFF
+  Text:multiplayer_disconnected_text pos=[640.0, 310.0] sz=[376.0, 41.0] a=255 font=Fonts/L2-Regular.ttf@26 txt='Disconnected from Multiplayer' col=#E6E6E6
+  Sprite:multiplayer_disconnected_icon pos=[640.0, 492.0] sz=[126.0, 87.0] a=255 img=layouts/ingame/icn-pausemenu-disconnect.png
+  Text:multiplayer_disconnecting_text pos=[640.0, 334.0] sz=[226.0, 41.0] a=255 font=Fonts/L2-Regular.ttf@26 txt='Disconnecting in...' col=#E6E6E6
+  Text:multiplayer_number_text pos=[640.0, 287.0] sz=[63.0, 55.0] a=255 font=Fonts/Exo-Regular.ttf@40 txt='123' col=#FFFFFF
+  Button:resumeButton-chinaonlylocalize pos=[332.8, 292.0] sz=[402.0, 85.0] a=255 btn=layouts/1080/pause/resume_button.png
+    Text:resume_text-chinaonlylocalize pos=[195.0, 40.0] sz=[147.0, 58.0] a=255 font=Fonts/L2-Regular.ttf@39 txt='Resume' col=#FFFFFF
+  Button:retryButton-chinaonlylocalize pos=[640.0005, 292.0] sz=[404.0, 107.0] a=255 btn=layouts/1080/pause/button.png
+    Text:retry_text-chinaonlylocalize pos=[199.1343, 52.9423] sz=[147.0, 58.0] a=255 font=Fonts/L2-Regular.ttf@39 txt='Resume' col=#FFFFFF
+  Button:quitButton-chinaonlylocalize pos=[947.2, 292.0] sz=[404.0, 107.0] a=255 btn=layouts/1080/pause/button.png
+    Text:quit_text-chinaonlylocalize pos=[204.0352, 52.204] sz=[82.0, 58.0] a=255 font=Fonts/L2-Regular.ttf@39 txt='Quit' col=#FFFFFF
+  TL[pauseText]: Position(0->0:Cubic_EaseOut), Scale(0->0:Cubic_EaseOut), RotationSkew(0->0:Cubic_EaseOut), Alpha(0->0:Cubic_EaseOut)
+  TL[resumeButton-chinaonlylocalize]: Scale(0->0:Cubic_EaseOut), RotationSkew(0->0:Cubic_EaseOut), Alpha(0->0:Cubic_EaseOut)
+  TL[retryButton-chinaonlylocalize]: Position(0->0:Cubic_EaseOut), Scale(0->0:Cubic_EaseOut), RotationSkew(0->0:Cubic_EaseOut), Alpha(0->0:Cubic_EaseOut)
+  TL[quitButton-chinaonlylocalize]: Scale(0->0:Cubic_EaseOut), RotationSkew(0->0:Cubic_EaseOut), Alpha(0->0:Cubic_EaseOut)
+=== assets/layouts/ingame/end/GameEnd.csb | refs=6 | fonts=[] | anims=[{'name': 'end', 'start_frame': 0, 'end_frame': 50}, {'name': 'out', 'start_frame': 50, 'end_frame': 80}] | dur=80 spd=1.0 tls=24 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  Sprite:Sprite_8 pos=[640.0, 360.0] sz=[1.0, 1.0] a=51 img=img/grey.png
+  Sprite:back pos=[640.0, 360.0] sz=[1286.0, 1.0] a=0 img=layouts/ingame/end/end_back.png
+  Sprite:stripeTop pos=[780.0, 500.0] sz=[1673.0, 31.0] a=0 img=layouts/ingame/end/end_stripe_top.png
+  Sprite:stripeBottom pos=[500.0, 220.0] sz=[1675.0, 31.0] a=0 img=layouts/ingame/end/end_stripe_bottom.png
+  Sprite:mid pos=[640.0, 360.0] sz=[1049.0, 1049.0] a=0 img=layouts/ingame/end/end_mid_c.png
+  Sprite:clearImage pos=[640.0, 360.0] sz=[839.0, 77.0] a=0 img=img/clear_normal.png
+  TL[Sprite_8]: Position(0->0:Sine_EaseOut), Scale(0->0:Sine_EaseOut), RotationSkew(0->0:Sine_EaseOut), Alpha(0->50:Linear)
+  TL[back]: Position(0->80:Linear), Scale(0->80:Linear), RotationSkew(0->80:Linear), Alpha(0->80:Linear)
+  TL[stripeTop]: Position(0->80:Linear), Scale(0->80:Linear), RotationSkew(0->80:Linear), Alpha(0->80:Linear)
+  TL[stripeBottom]: Position(0->80:Linear), Scale(0->80:Linear), RotationSkew(0->80:Linear), Alpha(0->80:Linear)
+  TL[mid]: Position(10->75:Linear), Scale(10->75:Linear), RotationSkew(10->75:Linear), Alpha(10->75:Linear)
+  TL[clearImage]: Position(20->75:Linear), Scale(20->75:Linear), RotationSkew(20->75:Linear), Alpha(20->75:Linear)
+=== assets/layouts/results/Results.csb | refs=26 | fonts=['Fonts/Exo-Medium.ttf', 'Fonts/Exo-Regular.ttf', 'Fonts/GeosansLight.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[{'name': 'in', 'start_frame': 0, 'end_frame': 215}] | dur=180 spd=1.0 tls=40 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  ImageView:back pos=[640.0, 720.0] sz=[1920.0, 1440.0] a=255 img=layouts/1080/results/results_bg.png
+  Sprite:back_2 pos=[640.0, 720.0] sz=[1.0, 1.0] a=255 img=img/white.png
+  ImageView:back_bar pos=[640.0, 347.4413] sz=[1920.0, 944.0] a=255 img=layouts/1080/results/res_banner.png
+  Sprite:back_bar_2 pos=[640.0, 347.44] sz=[1.0, 1.0] a=255 img=img/white.png
+  Text:songArtistLabel-fullnolocalize pos=[639.9998, 572.3527] sz=[132.0, 42.0] a=255 font=Fonts/L2-Regular.ttf@28 txt='REDSHiFT' col=#FFFFFF
+  Text:songNameLabel-fullnolocalize pos=[640.0001, 616.5171] sz=[421.0, 71.0] a=255 font=Fonts/L2-Regular.ttf@48 txt='Sayonara Hatsukoi' col=#FFFFFF
+  SingleNode:spine_container pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  SingleNode:character_decoration_behind pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:character pos=[750.0, 670.032] sz=[1857.0, 1791.0] a=0 img=startup/1080/char_h.png
+  SingleNode:character_decoration pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  SingleNode:beyond_result_node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+    Sprite:res_scoresection_beyond_4 pos=[649.0001, 324.5] sz=[776.0, 431.0] a=255 img=layouts/results/res_scoresection_beyond.png
+    Sprite:beyond_cool_line pos=[630.0, 452.85] sz=[56.0, 310.0] a=255 img=layouts/results/beyond_cool_line.png
+    Sprite:scaled_and_rotated_pixel pos=[630.0005, 258.0003] sz=[1.0, 1.0] a=255 img=img/white.png
+    Sprite:percentage_back pos=[635.0, 220.0] sz=[315.0, 63.0] a=255 img=layouts/results/percentage_back.png
+    Text:performance_text pos=[607.0, 405.0] sz=[105.0, 28.0] a=255 font=Fonts/L2-Semibold.ttf@16 txt='Performance' col=#FFFFFF
+    Text:partner_text pos=[607.0, 365.0] sz=[63.0, 28.0] a=255 font=Fonts/L2-Semibold.ttf@16 txt='Partner' col=#FFFFFF
+  TL[hpNode]: Position(0->25:Linear), Scale(0->25:Linear), RotationSkew(0->25:Linear), Alpha(0->15:Linear)
+  TL[songImage]: Position(0->25:Linear), Scale(0->25:Linear), RotationSkew(0->25:Linear), Alpha(0->25:Linear)
+  TL[pastScoreLabel]: Position(95->120:Linear), Scale(95->120:Linear), RotationSkew(95->120:Linear), Alpha(95->120:Linear)
+  TL[scoreDiffLabel]: Position(105->130:Linear), Scale(105->130:Linear), RotationSkew(105->130:Linear), Alpha(105->130:Linear)
+  TL[perfectCountLabel]: Position(0->25:Linear), Scale(0->25:Linear), RotationSkew(0->25:Linear), Alpha(0->25:Linear)
+  TL[nearCountLabel]: Position(5->30:Linear), Scale(5->30:Linear), RotationSkew(5->30:Linear), Alpha(5->30:Linear)
+  TL[missCountLabel]: Position(10->35:Linear), Scale(10->35:Linear), RotationSkew(10->35:Linear), Alpha(10->35:Linear)
+  TL[maxComboCountLabel]: Position(0->25:Linear), Scale(0->25:Linear), RotationSkew(0->25:Linear), Alpha(0->25:Linear)
+=== assets/layouts/results/RatingChange.csb | refs=3 | fonts=['Fonts/Exo-SemiBold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:bg pos=[0.0, -43.0] sz=[236.0, 237.0] a=255 img=layouts/results/rating_up.png
+  Text:text pos=[0.0, -91.0] sz=[112.0, 57.0] a=255 font=Fonts/Exo-SemiBold.ttf@38 txt='+ 3.68' col=#FFFFFF
+  Sprite:potential_text pos=[0.0, -28.0] sz=[139.0, 30.0] a=255 img=layouts/results/potentialtext.png
+  Sprite:keep_text pos=[0.0, -96.0] sz=[90.0, 33.0] a=255 img=layouts/results/keeptext.png
+=== assets/layouts/results/Reward.csb | refs=4 | fonts=['Fonts/Exo-Regular.ttf', 'Fonts/L2-Light.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:bg pos=[-816.167, -1862.5912] sz=[791.0, 563.0] a=0 img=layouts/1080/results/reward/dark_corner.png
+  Button:front pos=[-20.3241, 39.8336] sz=[386.0, 341.0] a=255 btn=layouts/1080/results/reward/frame_reward.png
+  Button:front_fragments pos=[-0.6104, -106.8036] sz=[199.0, 91.0] a=255 btn=layouts/1080/results/reward/frame_fragments.png
+  Text:title pos=[0.0, 70.5632] sz=[0.0, 90.0] a=255 font=Fonts/L2-Light.ttf@30 txt='\n' col=#FFFFFF
+  Text:fragments_label pos=[0.67, -69.8129] sz=[0.0, 0.0] a=255 font=Fonts/L2-Semibold.ttf@20 txt='' col=#D9D9D9
+  Text:total pos=[-1.0, -114.25] sz=[18.0, 35.0] a=255 font=Fonts/Exo-Regular.ttf@26 txt='0' col=#E8E8E8
+  Text:contents pos=[0.0, -0.5529] sz=[109.0, 108.0] a=255 font=Fonts/L2-Regular.ttf@18 txt='CLEAR\nGRADE\nFIRST CLEAR\nPARTNER' col=#FFFFFF
+  SingleNode:character_node pos=[-225.963, 3.8811] sz=[0.0, 0.0] a=255
+    Sprite:bg pos=[72.3339, -78.816] sz=[271.0, 272.0] a=255 img=layouts/1080/results/reward/frame_character.png
+    Text:partner pos=[72.8514, -65.3935] sz=[86.0, 28.0] a=255 font=Fonts/L2-Regular.ttf@19 txt='PARTNER' col=#FFFFFF
+    Text:offline pos=[73.7416, -97.1948] sz=[79.0, 24.0] a=204 font=Fonts/L2-Regular.ttf@16 txt='-OFFLINE-' col=#FFFFFF
+    Text:multiplier pos=[71.4215, -98.8423] sz=[61.0, 45.0] a=204 font=Fonts/Exo-Regular.ttf@32 txt='x1.6' col=#FFFFFF
+=== assets/layouts/multiplayer/MultiplayerLobbyBanner.csb | refs=5 | fonts=['Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:mask_shape_shadow pos=[0.0, -7.0] sz=[684.0, 133.0] a=126 img=layouts/multiplayer/banner_bg_shape.png
+  Sprite:mask_shape_bg pos=[-5.0, 0.0] sz=[684.0, 133.0] a=255 img=layouts/multiplayer/banner_bg_shape.png
+  Sprite:mask_shape pos=[-5.5, 0.0] sz=[684.0, 133.0] a=255 img=layouts/multiplayer/banner_bg_shape.png
+  SingleNode:mask_banner_holder pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:text_bg pos=[0.0, 0.0] sz=[658.0, 133.0] a=218 img=layouts/multiplayer/backing-title-justplayed.png
+  Text:just_played pos=[218.9997, 40.9999] sz=[80.0, 21.0] a=216 font=Fonts/L2-Semibold.ttf@14 txt='Last Played' col=#FFFFFF
+  Text:song-fullnolocalize pos=[200.0002, 11.0] sz=[386.0, 47.0] a=255 font=Fonts/L2-Regular.ttf@30 txt='Long Song Title Name Here' col=#FFFFFF
+  Text:artist-fullnolocalize pos=[199.9998, -19.5] sz=[189.0, 29.0] a=255 font=Fonts/L2-Regular.ttf@18 txt='artist ft. another artist' col=#FFFFFF
+  Sprite:side pos=[0.0, 0.0] sz=[27.0, 131.0] a=255 img=layouts/multiplayer/card-justplayed-markerconflict.png
+  Sprite:jacket_shadow pos=[100.0, -5.0] sz=[1.0, 1.0] a=76 img=img/white.png
+  Sprite:jacket_bg pos=[105.0, 0.0] sz=[1.0, 1.0] a=25 img=img/white.png
+  Sprite:jacket pos=[105.0, 0.0] sz=[256.0, 256.0] a=255 img=layouts/multiplayer/songselect_random_256.jpg
+  Sprite:white_5 pos=[205.7441, 43.8152] sz=[1.0, 1.0] a=216 img=img/white.png
+=== assets/layouts/multiplayer/MultiplayerReadyUpLayer.csb | refs=8 | fonts=['Fonts/Exo-Regular.ttf', 'Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 960.0] a=255
+  SingleNode:right_difficulty_content pos=[1280.0, 480.0] sz=[0.0, 0.0] a=255
+    Sprite:bg pos=[0.0, 0.0001] sz=[197.0, 65.0] a=255 img=layouts/multiplayer/backing-difficulty-ind.png
+    Sprite:difficulty pos=[-120.0, 0.0] sz=[121.0, 100.0] a=255 img=layouts/multiplayer/difficulty-Past.png
+  SingleNode:bottom_right pos=[1280.0, 0.0] sz=[0.0, 0.0] a=255
+    Sprite:bg pos=[0.0, 0.0] sz=[518.0, 202.0] a=255 img=layouts/multiplayer/bottom-shadow2.png
+    Text:text pos=[-75.0, 23.0] sz=[193.0, 33.0] a=0 font=Fonts/L2-Regular.ttf@22 txt='Round starting in...' col=#FFFFFF
+    Text:number pos=[-30.0, 10.0] sz=[48.0, 64.0] a=0 font=Fonts/Exo-Regular.ttf@48 txt='10' col=#FFFFFF
+    SingleNode:button_content pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+      Button:ready_up_button pos=[0.0, 13.0] sz=[384.0, 57.0] a=255 btn=layouts/multiplayer/btn-ready.png
+      Text:ready_up_text pos=[-100.0, 47.0] sz=[99.0, 32.0] a=255 font=Fonts/L2-Semibold.ttf@20 txt='Download' col=#FFFFFF
+      Sprite:dl_icon pos=[-142.0, 46.0] sz=[103.0, 40.0] a=255 img=layouts/multiplayer/icn-download.png
+  SingleNode:player_nodes pos=[0.0, 400.0] sz=[0.0, 0.0] a=255
+    ProjectNode:player1 pos=[0.0, 180.0] sz=[0.0, 0.0] a=255
+    ProjectNode:player2 pos=[0.0, 90.0] sz=[0.0, 0.0] a=255
+    ProjectNode:player3 pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+=== assets/layouts/multiplayer/MultiplayerInGameLayer.csb | refs=11 | fonts=['Fonts/Exo-Medium.ttf', 'Fonts/GeosansLight.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 960.0] a=255
+  SingleNode:bottom_middle pos=[640.0, 0.0] sz=[0.0, 0.0] a=255
+    Sprite:loading_strip pos=[0.0, 100.0] sz=[1200.0, 33.0] a=255 img=layouts/multiplayer/ingame-loadingstrip.png
+    Sprite:waiting_diamond pos=[1.0, 102.0] sz=[945.0, 304.0] a=255 img=layouts/multiplayer/ingame-waiting-shadow.png
+    Text:text pos=[0.0, 99.0] sz=[295.0, 35.0] a=255 font=Fonts/L2-Semibold.ttf@22 txt='Waiting for players to load..' col=#FFFFFF
+  SingleNode:top_left pos=[0.0, 960.0] sz=[0.0, 0.0] a=255
+    Sprite:bg pos=[-119.0, -27.0] sz=[726.0, 561.0] a=255 img=layouts/multiplayer/backing-hp-multiplayer.png
+    Sprite:winning_backchip pos=[310.4339, -60.4178] sz=[605.0, 132.0] a=255 img=layouts/multiplayer/ingame/winning_backchip.png
+    SingleNode:player1 pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+      Sprite:char_diamond pos=[146.0, -60.0] sz=[129.0, 129.0] a=255 img=layouts/multiplayer/char_diamond.png
+      Sprite:char_icon pos=[146.0, -60.0] sz=[169.0, 170.0] a=255 img=layouts/multiplayer/unknown_icon.png
+      Sprite:position pos=[90.0, -60.0] sz=[66.0, 93.0] a=255 img=layouts/multiplayer/ingame/position-1.png
+      Text:name pos=[187.9995, -59.9997] sz=[206.0, 34.0] a=255 font=Fonts/GeosansLight.ttf@27 txt='YourLongNameHere' col=#EEE7EF
+    SingleNode:player2 pos=[0.0, -70.0] sz=[0.0, 0.0] a=255
+      Sprite:network pos=[370.0, -74.5] sz=[63.0, 28.0] a=0 img=layouts/multiplayer/signal.png
+      Sprite:bg pos=[97.0, -60.0] sz=[390.0, 83.0] a=255 img=layouts/multiplayer/ingame/backing-player.png
+      Sprite:diff pos=[166.0, -74.0] sz=[53.0, 22.0] a=255 img=layouts/multiplayer/ingame-diff-pst.png
+      Sprite:char_diamond pos=[140.0, -60.0] sz=[129.0, 129.0] a=255 img=layouts/multiplayer/char_diamond.png
+=== assets/layouts/multiplayer/MultiplayerResultsContent.csb | refs=26 | fonts=['Fonts/Exo-Medium.ttf', 'Fonts/GeosansLight.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Node pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+  Sprite:1_glow pos=[0.0, 250.0] sz=[247.0, 92.0] a=255 img=layouts/multiplayer/results/glow-gold.png
+  Sprite:2_glow pos=[0.0, 177.0] sz=[247.0, 92.0] a=255 img=layouts/multiplayer/results/glow-silver.png
+  Sprite:3_glow pos=[0.0, 114.0] sz=[247.0, 92.0] a=255 img=layouts/multiplayer/results/glow-bronze.png
+  Sprite:4_glow pos=[0.0, 50.0] sz=[247.0, 92.0] a=255 img=layouts/multiplayer/results/glow-purple.png
+  Button:cover_button pos=[139.7168, 130.0] sz=[1.0, 1.0] a=0 btn=img/white.png
+  SingleNode:position_2 pos=[23.0, 120.0003] sz=[0.0, 0.0] a=255
+    Sprite:bg pos=[0.0, 0.0] sz=[422.0, 103.0] a=216 img=layouts/multiplayer/results/resultcard_02.png
+    Text:name pos=[59.6645, 44.1039] sz=[467.0, 80.0] a=255 font=Fonts/GeosansLight.ttf@64 txt='MyLongNameHere' col=#FFFFFF
+    Text:score pos=[70.0, 21.0] sz=[106.0, 24.0] a=255 font=Fonts/Exo-Medium.ttf@18 txt="00'000'000" col=#FFFFFF
+    Sprite:grade_diamond_back_4 pos=[200.0, 22.0] sz=[66.0, 66.0] a=255 img=img/grade_diamond_back.png
+    Sprite:grade_diamond_back_4_0 pos=[230.0, 22.0] sz=[66.0, 66.0] a=255 img=img/grade_diamond_back.png
+    Sprite:grade pos=[200.5, 21.5002] sz=[110.0, 110.0] a=255 img=layouts/multiplayer/explus.png
+    Sprite:clear pos=[230.4999, 21.5] sz=[110.0, 110.0] a=255 img=layouts/multiplayer/pure.png
+    Sprite:you_tag pos=[286.3084, 47.423] sz=[130.0, 42.0] a=229 img=layouts/multiplayer/results/you-tag.png
+    SingleNode:detailed_info pos=[0.0, 45.0] sz=[0.0, 0.0] a=255
+      ImageView:cardBacking pos=[141.72, -10.7786] sz=[633.0, 154.0] a=255 img=layouts/1080/multiplayer/results/resultcard-extra_02.png
+      ImageView:lifebarBacking pos=[60.3984, -1.6021] sz=[156.0, 55.0] a=255 img=layouts/1080/multiplayer/results/gauge-normal.png
+=== assets/layouts/dialog/LoadingOverlay.csb | refs=2 | fonts=['Fonts/L2-Regular.ttf'] | anims=[] | dur=50 spd=1.0 tls=10 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 964.0] a=255
+  Sprite:Sprite_11 pos=[640.0, 0.0] sz=[1.0, 1.0] a=76 img=img/white.png
+  Sprite:spinner pos=[640.0, 482.0] sz=[97.0, 146.0] a=255 img=img/activity_icon.png
+  Text:text pos=[640.0002, 376.9006] sz=[246.0, 43.0] a=255 font=Fonts/L2-Regular.ttf@26 txt='Downloading... 12%' col=#0B2C4F
+  TL[Sprite_11]: Position(0->0:Linear), Scale(0->0:Linear), FileData(0->0:Linear), BlendFunc(0->0:Linear), CColor(0->0:Linear)
+  TL[spinner]: Position(0->50:Linear), Scale(0->50:Linear), RotationSkew(0->50:Linear)
+=== assets/layouts/dialog/Dialog.csb | refs=10 | fonts=['Fonts/L2-Regular.ttf', 'Fonts/L2-Semibold.ttf'] | anims=[] | dur=0 spd=1.0 tls=0 ===
+Node:Layer pos=[0.0, 0.0] sz=[800.0, 800.0] a=255
+  Sprite:base pos=[400.0, -7.0] sz=[801.0, 691.0] a=255 img=layouts/dialog/dialogbase.png
+  Button:button1 pos=[2.0001, 3.0] sz=[395.0, 58.0] a=255 btn=layouts/dialog/button_dual.png
+  Button:button2 pos=[792.0002, 3.0] sz=[395.0, 58.0] a=255 btn=layouts/dialog/button_dual.png
+  Text:button1text pos=[201.5001, 30.4445] sz=[49.0, 45.0] a=255 font=Fonts/L2-Regular.ttf@30 txt='Yes' col=#FFFFFF
+  Text:button2text pos=[593.5001, 30.4444] sz=[42.0, 45.0] a=255 font=Fonts/L2-Regular.ttf@30 txt='No' col=#FFFFFF
+  Button:button3 pos=[397.12, 32.3503] sz=[788.0, 58.0] a=255 btn=layouts/dialog/button_single.png
+  Button:button4 pos=[397.12, 32.35] sz=[788.0, 58.0] a=255 btn=layouts/dialog/button_secondary.png
+  Sprite:top pos=[-1.0, 678.9626] sz=[801.0, 159.0] a=255 img=layouts/dialog/dialogtop.png
+  Text:title pos=[400.0, 721.04] sz=[67.0, 45.0] a=255 font=Fonts/L2-Semibold.ttf@30 txt='Title' col=#FFFFFF
+=== assets/layouts/dialog/side/SideDialog.csb | refs=2 | fonts=[] | anims=[{'name': 'in', 'start_frame': 0, 'end_frame': 30}, {'name': 'out', 'start_frame': 30, 'end_frame': 55}] | dur=55 spd=0.75 tls=8 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  Sprite:sidedialog_bottom_3 pos=[602.4208, 720.0] sz=[219.0, 541.0] a=247 img=layouts/dialog/side/sidedialog_bottom.png
+  Sprite:sidedialog_top_1 pos=[0.0, 720.0] sz=[756.0, 964.0] a=255 img=layouts/dialog/side/sidedialog_top.png
+  TL[sidedialog_bottom_3]: Position(10->45:Linear), Scale(30->45:Linear), RotationSkew(30->45:Linear), Alpha(10->45:Linear)
+  TL[sidedialog_top_1]: Position(0->55:Linear), Scale(0->55:Linear), RotationSkew(0->55:Linear), Alpha(0->55:Linear)
+=== assets/layouts/results/AnomalyUnlock.csb | refs=5 | fonts=['Fonts/GeosansLight.ttf'] | anims=[{'name': 'unlock', 'start_frame': 20, 'end_frame': 50}, {'name': 'start', 'start_frame': 0, 'end_frame': 20}] | dur=50 spd=1.0 tls=18 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  Sprite:anomaly_unlock_bg_1 pos=[640.0, 360.0] sz=[1560.0, 572.0] a=255 img=layouts/results/anomaly_unlock_bg.png
+  Sprite:label_lost pos=[640.0, 100.0] sz=[517.0, 94.0] a=0 img=layouts/results/anomaly_lost.png
+  Sprite:label_unlocked pos=[640.0, 100.0] sz=[842.0, 101.0] a=0 img=layouts/results/anomaly_unlocked.png
+  ImageView:jacket pos=[640.0, 360.0] sz=[346.0, 346.0] a=255 img=Default/ImageFile.png
+  Sprite:overlay pos=[640.0, 360.0] sz=[1.0, 1.0] a=121 img=img/white.png
+  Text:percent pos=[640.0, 360.0] sz=[164.0, 129.0] a=31 font=Fonts/GeosansLight.ttf@100 txt='67%' col=#FFFFFF
+  TL[label_lost]: Position(0->30:Linear), Scale(0->20:Linear), RotationSkew(0->20:Linear), Alpha(0->30:Linear)
+  TL[label_unlocked]: Position(0->50:Linear), Scale(0->50:Linear), RotationSkew(0->50:Linear), VisibleForFrame(0->50:Linear), Alpha(30->50:Linear)
+  TL[jacket]: Alpha(40->40:Linear)
+  TL[overlay]: Position(0->40:Linear), Scale(0->40:Linear), RotationSkew(0->40:Linear), Alpha(0->40:Linear)
+  TL[percent]: Position(20->40:Linear), Scale(20->40:Linear), RotationSkew(20->40:Linear), Alpha(20->40:Linear)
+=== assets/layouts/results/AlterEgoUnlock.csb | refs=5 | fonts=[] | anims=[{'name': 'unlock', 'start_frame': 20, 'end_frame': 50}, {'name': 'start', 'start_frame': 1, 'end_frame': 20}] | dur=0 spd=1.0 tls=0 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 720.0] a=255
+  ImageView:jacket_shadow pos=[640.4594, 360.1432] sz=[855.0, 855.0] a=255 img=layouts/1080/alterego/shadow.png
+  ImageView:jacket pos=[640.0, 360.0] sz=[346.0, 346.0] a=255 img=Default/ImageFile.png
+  SingleNode:lock_overlay pos=[640.0, 360.0] sz=[0.0, 0.0] a=255
+    Sprite:lock_overlay_actual pos=[0.0, 0.0] sz=[1.0, 1.0] a=151 img=img/white.png
+    ImageView:lock_image pos=[0.0, 0.0] sz=[57.0, 84.0] a=153 img=layouts/songselect/song_cell_lock.png
+  ImageView:text_bg pos=[640.0, 356.16] sz=[1199.0, 307.0] a=255 img=layouts/epilogue/refuse-shadow.png
+  ImageView:text_bg_stack1 pos=[640.0, 356.16] sz=[1199.0, 307.0] a=255 img=layouts/epilogue/refuse-shadow.png
+  SingleNode:text_label_holder pos=[640.0, 356.0] sz=[0.0, 0.0] a=255
+=== assets/layouts/finale/FinaleMajorNodeLayer.csb | refs=19 | fonts=[] | anims=[{'name': 'enter', 'start_frame': 0, 'end_frame': 72}] | dur=72 spd=1.0 tls=38 ===
+Node:Layer pos=[0.0, 0.0] sz=[1280.0, 960.0] a=255
+  SingleNode:center_content pos=[640.0, 480.0] sz=[0.0, 0.0] a=255
+    SingleNode:challenge_content pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+      ProjectNode:challenge_1 pos=[-300.0, 220.0] sz=[0.0, 0.0] a=255
+      ProjectNode:challenge_2 pos=[300.0, 220.0] sz=[0.0, 0.0] a=255
+      ProjectNode:challenge_3 pos=[-300.0, -250.0] sz=[0.0, 0.0] a=255
+      ProjectNode:challenge_4 pos=[300.0, -250.0] sz=[0.0, 0.0] a=255
+    SingleNode:center pos=[0.0, 0.0] sz=[0.0, 0.0] a=255
+      Sprite:glow pos=[0.0, 0.0] sz=[720.0, 742.0] a=255 img=layouts/finale/major/center-glow.png
+      Sprite:jacket pos=[0.0, 0.0] sz=[285.0, 261.0] a=255 img=layouts/finale/overview/major/middle.png
+      Sprite:speckles pos=[0.0, 0.0] sz=[764.0, 644.0] a=255 img=layouts/finale/major/shard-specks.png
+    Button:center_button pos=[0.0, 0.0] sz=[1.0, 1.0] a=0 btn=img/white.png
+    SingleNode:right_side pos=[270.0, 0.0] sz=[0.0, 0.0] a=0
+      Sprite:large pos=[0.0, 0.0] sz=[153.0, 215.0] a=255 img=layouts/finale/major/shape-dark-major.png
+      Sprite:medium_1 pos=[-109.9, -49.3109] sz=[58.0, 79.0] a=255 img=layouts/finale/major/shape-dark-minor-bottom1.png
+      Sprite:medium_2 pos=[-92.72, -158.1936] sz=[85.0, 84.0] a=255 img=layouts/finale/major/shape-dark-minor-bottom2.png
+      Sprite:medium_3 pos=[-63.15, 122.9718] sz=[86.0, 92.0] a=255 img=layouts/finale/major/shape-dark-minor-top1.png
+      Sprite:small pos=[-131.09, 151.913] sz=[50.0, 93.0] a=255 img=layouts/finale/major/shape-dark-minor-top1-1.png
+  TL[large]: Position(0->72:Linear), Scale(0->72:Linear), RotationSkew(0->72:Linear), Position(0->72:Linear), Scale(0->72:Linear)
+  TL[medium_1]: Position(0->71:Linear), Scale(0->71:Linear), RotationSkew(0->71:Linear), Position(0->67:Linear), Scale(0->67:Linear)
+  TL[medium_2]: Position(0->60:Linear), Scale(0->60:Linear), RotationSkew(0->60:Linear), Position(0->62:Linear), Scale(0->62:Linear)
+  TL[medium_3]: Position(0->64:Linear), Scale(0->64:Linear), RotationSkew(0->64:Linear)
+  TL[small]: Position(0->56:Linear), Scale(0->56:Linear), RotationSkew(0->56:Linear)
+  TL[right_side]: Position(0->72:Linear), Scale(0->72:Linear), RotationSkew(0->72:Linear), Alpha(0->72:Linear)
+  TL[small_1]: Position(0->72:Linear), Scale(0->72:Linear), RotationSkew(0->72:Linear)
+  TL[small_2]: Position(0->58:Linear), Scale(0->58:Linear), RotationSkew(0->58:Linear)

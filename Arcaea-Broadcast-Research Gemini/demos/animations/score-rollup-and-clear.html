@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Animation Demo — GameEnd Clear Strike &amp; Score Rollup (Arcaea UI)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .anim-stage {
+    position: relative; z-index: 5;
+    width: 1920px; height: 1080px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  }
+
+  /* GameEnd.csb Clear Strike with UI-0277/0276 stripes + UI-0274 diamond + UI-0223_clear_pure */
+  .clear-banner-stage {
+    position: relative; width: 1920px; height: 320px; display: flex; align-items: center; justify-content: center;
+  }
+  .stripe {
+    position: absolute; width: 1673px; height: 31px; left: 50%; margin-left: -836.5px;
+    background: center / 100% 100% no-repeat;
+  }
+  .stripe.top { top: 44px; background-image: url('../../asset_pack/07_score_and_results/UI-0278_end_stripe_top_p.png'); }
+  .stripe.bot { bottom: 44px; background-image: url('../../asset_pack/07_score_and_results/UI-0276_end_stripe_bottom_p.png'); }
+  .burst-glow {
+    position: absolute; width: 520px; height: 520px; pointer-events: none; mix-blend-mode: screen;
+    background: url('../../asset_pack/14_lighting_and_particles/UI-0431_burst_blue.png') center / contain no-repeat;
+  }
+  .burst-gold {
+    position: absolute; width: 420px; height: 420px; pointer-events: none; mix-blend-mode: screen; opacity: 0.72;
+    background: url('../../asset_pack/14_lighting_and_particles/UI-0430_burst.png') center / contain no-repeat;
+  }
+  .end-diamond {
+    position: absolute; width: 310px; height: 310px; mix-blend-mode: screen; opacity: 0.90;
+    background: url('../../asset_pack/07_score_and_results/UI-0274_end_mid_p.png') center / contain no-repeat;
+    filter: drop-shadow(0 0 24px rgba(126, 227, 255, 0.72));
+  }
+  .clear-sprite {
+    position: relative; z-index: 4; width: 920px; height: 114px;
+    background: url('../../asset_pack/07_score_and_results/UI-0223_clear_pure.png') center / contain no-repeat;
+    filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.65));
+  }
+
+  /* Lower Deck: Authentic res_scoresection_high (691x394) + RatingChange Diamond */
+  .lower-deck { display: flex; align-items: center; gap: 38px; }
+  .rollup-section {
+    position: relative; width: 691px; height: 394px;
+    background: url('../../asset_pack/07_score_and_results/UI-0231_res_scoresection_high.png') left top / 100% 100% no-repeat;
+    filter: drop-shadow(0 16px 38px rgba(0, 0, 0, 0.55));
+    overflow: hidden;
+  }
+  .shimmer-sweep {
+    position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.22) 48%, transparent 72%);
+    background-size: 220% 100%;
+    animation: maskShimmer 6s linear infinite;
+  }
+  @keyframes maskShimmer {
+    0% { background-position: 180% 0; }
+    100% { background-position: -120% 0; }
+  }
+  .rollup-num {
+    position: absolute; left: 45.4%; top: 22.7%; transform: translate(-50%, -50%);
+    font-size: 66px; font-weight: 700; color: #ffffff; line-height: 1; white-space: nowrap;
+  }
+  .rollup-prev {
+    position: absolute; left: 53.5%; top: 46.2%; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-score); font-size: 27px; font-weight: 700; color: rgba(255, 255, 255, 0.92);
+    white-space: nowrap;
+  }
+  .rollup-meta {
+    position: absolute; left: 79.8%; top: 46.2%; transform: translate(-50%, -50%);
+    font-family: var(--arc-font-score); font-size: 21px; font-weight: 700; color: #ffffff;
+    white-space: nowrap;
+  }
+  .rollup-grade {
+    position: absolute; left: 44.2%; top: 73.1%; transform: translate(-55%, -50%); width: 226px; height: 110px;
+    background: url('../../asset_pack/07_score_and_results/UI-0227_explus.png') center / contain no-repeat;
+    filter: drop-shadow(0 2px 6px rgba(40, 20, 64, 0.35));
+  }
+
+  .spinner-card {
+    width: 268px; height: 344px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: rgba(24, 18, 35, 0.88); border: 1px solid rgba(232, 226, 244, 0.34);
+    backdrop-filter: blur(10px); padding: 18px;
+  }
+  .spinner-diamond {
+    width: 66px; height: 66px;
+    background: url('../../asset_pack/05_player_information/UI-0149_char_diamond.png') center / contain no-repeat;
+    filter: drop-shadow(0 0 18px rgba(48, 181, 223, 0.58));
+  }
+  .rating-up-badge {
+    position: relative; width: 164px; height: 164px;
+    background: url('../../asset_pack/07_score_and_results/UI-0264_rating_up.png') center / contain no-repeat;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
+  }
+  .ptt-word {
+    width: 82px; height: 18px; margin-top: -8px;
+    background: url('../../asset_pack/07_score_and_results/UI-0259_potentialtext.png') center / contain no-repeat;
+  }
+  .ptt-delta-val {
+    font-family: var(--arc-font-display); font-size: 24px; font-weight: 600; color: #9cf2ff; line-height: 1;
+    text-shadow: -1px -1px 0 #1b1128, 1px -1px 0 #1b1128, -1px 1px 0 #1b1128, 1px 1px 0 #1b1128, 0 2px 6px rgba(0, 0, 0, 0.85);
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div class="anim-stage">
+      <div class="clear-banner-stage">
+        <div class="stripe top" id="stTop"></div>
+        <div class="burst-glow" id="burstGlow"></div>
+        <div class="burst-gold"></div>
+        <div class="end-diamond" id="endDia"></div>
+        <div class="clear-sprite" id="clearTitle" aria-label="PURE MEMORY"></div>
+        <div class="stripe bot" id="stBot"></div>
+      </div>
+
+      <div class="lower-deck arc-isolation-glow">
+        <div class="rollup-section">
+          <div class="shimmer-sweep"></div>
+          <div class="rollup-num arc-score-num" id="scoreVal">00'000'000</div>
+          <div class="rollup-prev">09'984'120</div>
+          <div class="rollup-meta">+00'017'330</div>
+          <div class="rollup-grade"></div>
+        </div>
+
+        <div class="spinner-card">
+          <div class="spinner-diamond" id="spinnerDia"></div>
+          <div class="rating-up-badge">
+            <div class="ptt-word"></div>
+            <div class="ptt-delta-val">+0.02</div>
+          </div>
+          <div style="font-family:var(--arc-font-display);font-size:15px;letter-spacing:0.10em;color:#d8c9e8;">ANIM-006 (833ms)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Clear Banner &amp; Score Rollup (ANIM-006/009/016/021)</span>
+  <button id="btnPlay">Play All</button>
+  <button id="btnPause">Pause / Resume</button>
+  <button id="btnReset">Reset</button>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const cfg = M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+  const group = M.createTimelineGroup(cfg.speed);
+  const scoreEl = document.getElementById('scoreVal');
+  const statePill = document.getElementById('statePill');
+  let rafId = null;
+
+  function startSpinner() {
+    const s = document.getElementById('spinnerDia').animate([
+      { transform: 'rotate(0deg) scale(0.82)' },
+      { transform: 'rotate(180deg) scale(1.08)', offset: 0.5 },
+      { transform: 'rotate(360deg) scale(0.82)' }
+    ], { duration: 833, iterations: Infinity, easing: M.EASING.Expo_EaseOut });
+    group.track(s);
+  }
+
+  function play() {
+    group.cancelAll();
+    if (rafId) cancelAnimationFrame(rafId);
+    statePill.textContent = 'PLAYING';
+    group.track(document.getElementById('stTop').animate([
+      { opacity: 0, transform: 'translateX(-480px)' }, { opacity: 1, transform: 'translateX(0)' }
+    ], { duration: 667, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    group.track(document.getElementById('stBot').animate([
+      { opacity: 0, transform: 'translateX(480px)' }, { opacity: 1, transform: 'translateX(0)' }
+    ], { duration: 667, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    group.track(document.getElementById('endDia').animate([
+      { opacity: 0, transform: 'scale(0.45) rotate(-25deg)' }, { opacity: 0.90, transform: 'scale(1) rotate(0deg)' }
+    ], { duration: 667, delay: 167, easing: M.EASING.Quad_EaseOut, fill: 'both' }));
+    group.track(document.getElementById('burstGlow').animate([
+      { opacity: 0, transform: 'scale(0.6)' }, { opacity: 0.95, transform: 'scale(1.05)' }
+    ], { duration: 667, delay: 167, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    const ct = group.track(document.getElementById('clearTitle').animate([
+      { opacity: 0, transform: 'scale(1.22)' },
+      { opacity: 1, transform: 'scale(1)' }
+    ], { duration: 500, delay: 333, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    startSpinner();
+
+    const target = 10001450;
+    const t0 = performance.now();
+    function roll(now) {
+      const p = Math.min(1, ((now - t0) * group.getSpeed()) / 900);
+      const ease = 1 - Math.pow(1 - p, 4);
+      scoreEl.textContent = M.formatArcaeaScore(target * ease);
+      if (p < 1) rafId = requestAnimationFrame(roll);
+      else { rafId = null; }
+    }
+    rafId = requestAnimationFrame(roll);
+    ct.finished.then(() => { statePill.textContent = 'LOOP_SPIN'; }).catch(() => {});
+  }
+
+  function reset() {
+    if (rafId) cancelAnimationFrame(rafId);
+    group.cancelAll();
+    scoreEl.textContent = M.formatArcaeaScore(10001450);
+    ['stTop', 'stBot', 'endDia', 'burstGlow', 'clearTitle'].forEach(id => {
+      const e = document.getElementById(id);
+      e.style.opacity = '1'; e.style.transform = 'none';
+    });
+    statePill.textContent = 'IDLE';
+  }
+
+  play();
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnReset').addEventListener('click', reset);
+  document.getElementById('btnPause').addEventListener('click', () => {
+    if (group.isPaused()) group.resume(); else group.pause();
+  });
+
+  window.ArcaeaDemo = {
+    play, stop: reset, replay: play, reset,
+    pause: () => group.pause(), resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s), seekProgress: (f) => group.seekFraction(f),
+    getState: () => ({ state: statePill.textContent, score: scoreEl.textContent }),
+    triggerRapidStress: () => { for (let i = 0; i < 4; i++) setTimeout(play, i * 40); }
+  };
+}());
+</script>
+</body>
+</html>

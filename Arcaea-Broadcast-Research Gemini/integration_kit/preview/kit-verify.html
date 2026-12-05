@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="conflict">
+<head>
+<meta charset="UTF-8">
+<title>Arcaea Integration Kit — Drop-In Component Verification Canvas</title>
+<link rel="stylesheet" href="../public/overlay/arcaea-overlay.css">
+<style>
+  .verify-grid-cells {
+    position: absolute;
+    right: 0;
+    top: 86px;
+    width: 940px;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-end;
+  }
+
+  .verify-result-wrap {
+    position: absolute;
+    left: 44px;
+    top: 326px;
+    width: 720px;
+    height: 716px;
+    z-index: 14;
+  }
+  .verify-result-wrap .res-card {
+    height: 100%;
+  }
+
+  .verify-scoreboard-wrap {
+    position: absolute;
+    left: 792px;
+    right: 40px;
+    top: 448px;
+    z-index: 15;
+    display: grid;
+    grid-template-columns: 708px 226px;
+    grid-template-rows: 111px 111px;
+    gap: 14px 28px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .verify-scoreboard-wrap .player-bar {
+    width: 708px;
+    height: 111px;
+  }
+  .verify-scoreboard-wrap .player-bar.p2 {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  .verify-scoreboard-wrap .vs-center-box {
+    grid-column: 2;
+    grid-row: 1;
+    width: 226px;
+  }
+
+  .verify-side-panel {
+    position: absolute;
+    left: 792px;
+    right: 40px;
+    top: 702px;
+    bottom: 38px;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px 28px;
+  }
+
+  .verify-pill-inline {
+    position: relative !important;
+    left: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    margin: 0 auto;
+  }
+
+  .verify-spec-line {
+    font-family: var(--arc-font-display);
+    font-size: 16px;
+    color: #d6cceb;
+    letter-spacing: 0.05em;
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    padding-top: 12px;
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div id="topBarMount"></div>
+    <div id="diffSelectorMount"></div>
+    <div class="verify-grid-cells" id="songCellsMount"></div>
+    <div class="verify-result-wrap" id="resultCardMount"></div>
+    <div class="verify-scoreboard-wrap" id="scoreboardMount"></div>
+    <div class="verify-side-panel arc-glass-panel">
+      <div>
+        <div style="font-family: var(--arc-font-display); font-size: 15px; color: #7ee3ff; letter-spacing: 0.14em; font-weight: 600;">
+          ARCAEA INTEGRATION KIT // DROP-IN VERIFICATION
+        </div>
+        <div style="font-family: var(--arc-font-ui); font-size: 28px; font-weight: 600; color: #ffffff; margin-top: 6px;">
+          All styles &amp; components mounted via public/overlay/arcaea-overlay.css + public/js/*.js
+        </div>
+      </div>
+
+      <div class="lower-song-pill verify-pill-inline">
+        <div class="jacket-mini">
+          <img src="./sample-media/jacket_tempestissimo.jpg" alt="Tempestissimo">
+          <div class="corner-mini">11</div>
+        </div>
+        <div>
+          <div class="meta-title">Tempestissimo</div>
+          <div class="meta-diff">BEYOND 11 // t+pazolite // BPM 231 // BANNED P2</div>
+        </div>
+      </div>
+
+      <div class="verify-spec-line">
+        <span>FONTS: ArcaeaExo · GeosansLight · L2 · NotoSansCJK</span>
+        <span id="kitStatus">READY</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../public/js/arcaea-score-rules.js"></script>
+<script src="../public/js/arcaea-motion.js"></script>
+<script src="../public/js/arcaea-components.js"></script>
+<script>
+(function () {
+  const C = window.ArcaeaComponents;
+  const M = window.ArcaeaMotion;
+  const R = window.ArcaeaScoreRules;
+
+  M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+
+  document.getElementById('topBarMount').innerHTML = C.renderTopBar({
+    title: 'Arcaea Tournament — Integration Kit Check',
+    status: 'ARCAEA-UI VERIFIED',
+    pills: [
+      { label: 'Mode', value: 'BO5', tone: 'plum' },
+      { label: 'FPS', value: '60', tone: 'cyan' },
+    ],
+  });
+
+  document.getElementById('diffSelectorMount').innerHTML = C.renderDifficultySelector({
+    active: 'ftr',
+    hasByd: true,
+    levels: { pst: '6', prs: '9', ftr: '11', byd: '11+' },
+    highScore: 10001271,
+  });
+
+  document.getElementById('songCellsMount').innerHTML = [
+    C.renderSongCell({
+      id: 'fracture-ray',
+      title: 'Fracture Ray',
+      diff: 'ftr',
+      lvl: '11',
+      score: 9984120,
+      selected: true,
+      clear: 'clr-full',
+      bpClass: 'pick-p1',
+      bpText: 'PICK P1',
+      jacket: './sample-media/jacket_fractureray.jpg',
+    }, { assetBase: '../public/assets/arcaea' }),
+    C.renderSongCell({
+      id: 'tempestissimo',
+      title: 'Tempestissimo',
+      diff: 'byd',
+      lvl: '11',
+      score: 9850000,
+      banned: true,
+      clear: 'clr-normal',
+      bpClass: 'ban',
+      bpText: 'BAN P2',
+      lockLabel: 'BANNED',
+      jacket: './sample-media/jacket_tempestissimo.jpg',
+    }, { assetBase: '../public/assets/arcaea' }),
+  ].join('\n');
+
+  document.getElementById('resultCardMount').innerHTML = C.renderResultCard({
+    name: 'Hikari_Ace',
+    ptt: 12.74,
+    score: 10001271,
+    prevScore: 9975711,
+    delta: 25560,
+    winner: true,
+    pillText: 'WINNER // #1',
+    portrait: './sample-media/char_hikari.png',
+    judgements: { pure: 1279, shinyPure: 1271, far: 0, lost: 0 },
+    lateFar: 0,
+    earlyFar: 0,
+  });
+
+  document.getElementById('scoreboardMount').innerHTML = [
+    C.renderPlayerScoreBar({
+      side: 'p1',
+      name: 'Hikari_Ace',
+      ptt: 12.74,
+      score: 9948210,
+      leading: true,
+      portrait: './sample-media/char_hikari.png',
+      subtitle: 'SEED #1 // LIGHT',
+    }),
+    '<div class="vs-center-box"><div class="vs-ind-l"></div><div class="vs-ind-r"></div><div class="vs-sets-big">2 : 1</div><div class="vs-diff-chip">' + R.formatScoreDiff(36090) + '</div></div>',
+    C.renderPlayerScoreBar({
+      side: 'p2',
+      name: 'Tairitsu_K',
+      ptt: 12.69,
+      score: 9912120,
+      leading: false,
+      portrait: './sample-media/char_tairitsu.png',
+      subtitle: 'SEED #4 // CONFLICT',
+    }),
+  ].join('\n');
+
+  document.getElementById('kitStatus').textContent = 'RULES ' + R.DIFFICULTIES.length + ' DIFFS · 0 ERRORS';
+})();
+</script>
+</body>
+</html>

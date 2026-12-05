@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Transition Demo — Authentic Dual-Chevron TransitionShutter FSM (UI-0438 + UI-0440)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .scene-layer {
+    position: relative; z-index: 2;
+    position: absolute; inset: 0; padding: 120px 80px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 20px;
+  }
+  .scene-card {
+    padding: 46px 84px; background: rgba(24, 17, 36, 0.88); border: 2px solid var(--arc-border-glass);
+    clip-path: polygon(36px 0, 100% 0, calc(100% - 36px) 100%, 0 100%);
+    backdrop-filter: blur(8px);
+    text-align: center;
+  }
+  .scene-badge { font-family: var(--arc-font-display); font-size: 20px; letter-spacing: 0.2em; color: #7ee3ff; font-weight: 600; }
+  .scene-name { font-family: var(--arc-font-score); font-size: 64px; font-weight: 700; color: #fff; margin-top: 8px; }
+
+  /* Authentic Arcaea TransitionShutter (UI-0438_shutter_l 1216x965 + UI-0440_shutter_r 425x965) */
+  .shutter-root {
+    position: absolute; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden;
+  }
+  .shutter-panel {
+    position: absolute; top: 0; bottom: 0; height: 1080px; will-change: transform;
+  }
+  .shutter-l {
+    left: -40px; width: 1400px; z-index: 2;
+    transform: translate3d(-1440px, 0, 0);
+  }
+  .shutter-l .left-ext {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 96px; background: #e8e5ed;
+  }
+  .shutter-l .left-sprite {
+    position: absolute; right: 0; top: 0; width: 1361px; height: 1080px;
+    background: url('../../asset_pack/15_transitions/UI-0438_shutter_l.png') right center / 100% 100% no-repeat;
+    filter: drop-shadow(8px 0 18px rgba(18, 12, 30, 0.45));
+  }
+  .shutter-r {
+    right: -40px; width: 1080px; z-index: 1;
+    transform: translate3d(1120px, 0, 0);
+  }
+  .shutter-r .right-ext {
+    position: absolute; left: 472px; right: 0; top: 0; bottom: 0;
+    background: linear-gradient(180deg, #332947 0%, #342948 45%, #3b3255 72%, #3f3256 100%);
+  }
+  .shutter-r .right-sprite {
+    position: absolute; left: 0; top: 0; width: 476px; height: 1080px;
+    background: url('../../asset_pack/15_transitions/UI-0440_shutter_r.png') left center / 100% 100% no-repeat;
+  }
+
+  .shutter-seam {
+    position: absolute; left: 1332px; top: 50%; transform: translate(-50%, -50%);
+    width: 190px; height: 190px; z-index: 4;
+    display: flex; align-items: center; justify-content: center; opacity: 0;
+  }
+  .seam-wreath {
+    position: absolute; inset: -45px;
+    background: url('../../asset_pack/14_lighting_and_particles/UI-0431_burst_blue.png') center / contain no-repeat;
+    mix-blend-mode: screen; opacity: 0.78;
+  }
+  .seam-diamond {
+    position: relative; width: 92px; height: 92px; transform: rotate(45deg);
+    background: rgba(34, 24, 52, 0.94); border: 3px solid #ffffff;
+    box-shadow: 0 0 26px rgba(48, 181, 223, 0.9), inset 0 0 14px rgba(126, 227, 255, 0.35);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .shutter-emblem {
+    transform: rotate(-45deg); width: 58px; height: 58px; object-fit: contain;
+    filter: drop-shadow(0 0 12px rgba(126, 227, 255, 0.95));
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div class="arc-topbar">
+      <div class="tb-left"><span class="tb-diamond"></span><span>Transition Shutter FSM — ANIM-019</span></div>
+      <div class="tb-status" id="fsmBadgeTop">FSM STATE: IDLE</div>
+      <div class="tb-pills"><div class="tb-pill-group"><span class="tb-pill-lbl">Scene</span><div class="tb-hex cyan" id="sceneTag">S-01</div></div></div>
+    </div>
+
+    <div class="scene-layer">
+      <div class="scene-card">
+        <div class="scene-badge" id="sceneSub">STAGE LAYER // EPOCH SAFE</div>
+        <div class="scene-name" id="sceneTitle">SONG POOL</div>
+      </div>
+    </div>
+
+    <div class="shutter-root" aria-hidden="true">
+      <div class="shutter-panel shutter-r" id="shR">
+        <div class="right-ext"></div>
+        <div class="right-sprite"></div>
+      </div>
+      <div class="shutter-panel shutter-l" id="shL">
+        <div class="left-ext"></div>
+        <div class="left-sprite"></div>
+      </div>
+      <div class="shutter-seam" id="shSeam">
+        <div class="seam-wreath"></div>
+        <div class="seam-diamond">
+          <img class="shutter-emblem" src="../../asset_pack/16_loading/UI-0462_start_icon.png" alt="Arcaea Shutter Crest">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">TransitionShutter FSM (420+120+420ms)</span>
+  <button id="btnNext">Next Scene Transition</button>
+  <button id="btnStress">5x Rapid Interrupt Test</button>
+  <button id="btnReset">Reset</button>
+  <span class="fsm-pill" id="statePill">IDLE</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const cfg = M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+  const shL = document.getElementById('shL');
+  const shR = document.getElementById('shR');
+  const shSeam = document.getElementById('shSeam');
+  const statePill = document.getElementById('statePill');
+  const fsmBadgeTop = document.getElementById('fsmBadgeTop');
+
+  const SCENES = ['SONG POOL', 'MATCH PREPARATION', 'GAMEPLAY OVERLAY', 'RESULT SCREEN', 'GRAND FINAL'];
+  let sceneCursor = 0;
+  let revCounter = 1;
+
+  const fsm = M.createTransitionFSM({
+    closeMs: 420,
+    holdMs: 120,
+    openMs: 420,
+    onStateChange: (st) => {
+      statePill.textContent = st;
+      fsmBadgeTop.textContent = 'FSM STATE: ' + st;
+    },
+    onClose: (grp, ms, easing) => {
+      const aL = grp.track(shL.animate([{ transform: 'translate3d(-1440px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: ms, easing, fill: 'both' }));
+      const aR = grp.track(shR.animate([{ transform: 'translate3d(1120px,0,0)' }, { transform: 'translate3d(0,0,0)' }], { duration: ms, easing, fill: 'both' }));
+      grp.track(shSeam.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: ms * 0.55, fill: 'both' }));
+      return Promise.all([aL.finished, aR.finished]).catch(() => {});
+    },
+    onSwap: (payload) => {
+      const name = payload && payload.scene ? payload.scene : SCENES[0];
+      const idx = Math.max(0, SCENES.indexOf(name)) + 1;
+      document.getElementById('sceneTitle').textContent = name;
+      document.getElementById('sceneTag').textContent = 'S-0' + idx;
+    },
+    onOpen: (grp, ms, easing) => {
+      grp.track(shSeam.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'both' }));
+      const aL = grp.track(shL.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-1440px,0,0)' }], { duration: ms, easing, fill: 'both' }));
+      const aR = grp.track(shR.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(1120px,0,0)' }], { duration: ms, easing, fill: 'both' }));
+      return Promise.all([aL.finished, aR.finished]).catch(() => {});
+    },
+    onReset: () => {
+      shL.style.transform = 'translate3d(-1440px,0,0)';
+      shR.style.transform = 'translate3d(1120px,0,0)';
+      shSeam.style.opacity = '0';
+    }
+  });
+  fsm.setSpeed(cfg.speed);
+
+  function triggerNext() {
+    sceneCursor = (sceneCursor + 1) % SCENES.length;
+    revCounter += 1;
+    return fsm.trigger({ scene: SCENES[sceneCursor], rev: revCounter });
+  }
+
+  function triggerStress() {
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => { triggerNext(); }, i * 40);
+    }
+  }
+
+  function snapPhase(phase) {
+    fsm.reset();
+    if (phase === 'closing') {
+      shL.style.transform = 'translate3d(-540px,0,0)';
+      shR.style.transform = 'translate3d(420px,0,0)';
+      statePill.textContent = 'EXITING';
+    } else if (phase === 'covered') {
+      shL.style.transform = 'translate3d(0,0,0)';
+      shR.style.transform = 'translate3d(0,0,0)';
+      shSeam.style.opacity = '1';
+      statePill.textContent = 'COVERED_SWAP';
+    } else if (phase === 'opening') {
+      shL.style.transform = 'translate3d(-780px,0,0)';
+      shR.style.transform = 'translate3d(620px,0,0)';
+      statePill.textContent = 'ENTERING';
+    }
+  }
+
+  const qp = new URLSearchParams(window.location.search);
+  if (qp.get('kf')) snapPhase(qp.get('kf'));
+
+  document.getElementById('btnNext').addEventListener('click', triggerNext);
+  document.getElementById('btnStress').addEventListener('click', triggerStress);
+  document.getElementById('btnReset').addEventListener('click', () => fsm.reset());
+
+  window.ArcaeaDemo = {
+    play: triggerNext,
+    stop: () => fsm.reset(),
+    replay: triggerNext,
+    reset: () => fsm.reset(),
+    pause: () => fsm.pause(),
+    resume: () => fsm.resume(),
+    setSpeed: (s) => fsm.setSpeed(s),
+    seekProgress: () => {},
+    snapPhase,
+    getState: () => Object.assign({}, fsm.getState(), { displayedScene: document.getElementById('sceneTitle').textContent }),
+    triggerRapidStress: triggerStress
+  };
+}());
+</script>
+</body>
+</html>

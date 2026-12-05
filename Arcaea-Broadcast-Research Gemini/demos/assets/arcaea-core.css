@@ -1,0 +1,381 @@
+/* Core shared stylesheet for Arcaea Broadcast UI & Motion Demos
+ * Strictly OBS 1920x1080 compatible: transparent root in ?obs=1, zero external requests, GPU-only transforms.
+ */
+@import url('./arcaea-fonts.css');
+
+:root {
+  /* Bind design tokens cleanly to authentic Arcaea APK font files */
+  --arc-font-display: 'ArcaeaExo', 'Exo', sans-serif;
+  --arc-font-score: 'ArcaeaGeosans', 'ArcaeaExo', sans-serif;
+  --arc-font-ui: 'ArcaeaL2', 'ArcaeaNotoSC', 'ArcaeaExo', sans-serif;
+  --arc-font-ui-cjk: 'ArcaeaNotoSC', 'ArcaeaL2', 'ArcaeaExo', sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  overflow: hidden;
+  color: var(--arc-theme-ink, #EEE7EF);
+  font-family: var(--arc-font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Logical 1920x1080 Broadcast Stage with automatic viewport fit */
+#stage-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: transparent;
+}
+
+#canvas.arc-app {
+  position: relative;
+  width: var(--arc-canvas-width, 1920px);
+  height: var(--arc-canvas-height, 1080px);
+  flex: 0 0 auto;
+  overflow: hidden;
+  transform-origin: center center;
+  background: transparent;
+  pointer-events: auto;
+}
+
+/* Authentic Arcaea In-Game Scenery Layer (hidden automatically in ?obs=1 or ?bg=checker) */
+.arc-scene-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('../../asset_pack/12_background_textures/UI-0410_bg_select_dark.jpg') center / cover no-repeat;
+}
+
+.arc-scene-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('../../asset_pack/12_background_textures/UI-0412_main_glass.png') center / cover no-repeat;
+  opacity: 0.42;
+  mix-blend-mode: screen;
+}
+
+html[data-theme="light"] .arc-scene-bg {
+  background-image: url('../../asset_pack/12_background_textures/UI-0411_bg_select_light.jpg');
+}
+
+html[data-theme="beyond"] .arc-scene-bg {
+  filter: hue-rotate(-32deg) saturate(1.38) brightness(0.84);
+}
+
+/* Standalone demo background options (completely disabled in ?obs=1) */
+body.bg-game #stage-root {
+  background-color: #16111e !important;
+}
+
+body.bg-checker #stage-root {
+  background-color: #201c28 !important;
+  background-image:
+    linear-gradient(45deg, #2b2638 25%, transparent 25%),
+    linear-gradient(-45deg, #2b2638 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2b2638 75%),
+    linear-gradient(-45deg, transparent 75%, #2b2638 75%);
+  background-size: 40px 40px;
+  background-position: 0 0, 0 20px, 20px -20px, -20px 0;
+}
+
+body.bg-dark #stage-root {
+  background: radial-gradient(ellipse at 50% 25%, rgba(117, 71, 161, 0.28), rgba(14, 10, 20, 0.96) 72%) !important;
+}
+
+body.bg-light #stage-root {
+  background: radial-gradient(ellipse at 50% 25%, #f4eff8, var(--arc-theme-light-bg) 78%) !important;
+}
+
+body.obs-mode #stage-root,
+body.obs-mode #canvas.arc-app {
+  background: transparent !important;
+}
+
+body.obs-mode .arc-scene-bg,
+body.bg-checker .arc-scene-bg,
+body.bg-dark .arc-scene-bg,
+body.bg-light .arc-scene-bg {
+  display: none !important;
+}
+
+body.obs-mode .demo-hud {
+  display: none !important;
+}
+
+/* Floating standalone control HUD (hidden in ?obs=1) */
+.demo-hud {
+  position: fixed;
+  left: 24px;
+  bottom: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(18, 14, 26, 0.90);
+  border: 1px solid rgba(232, 226, 244, 0.34);
+  backdrop-filter: blur(10px);
+  color: #eee7ef;
+  font-family: var(--arc-font-display);
+  font-size: 13px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+
+.demo-hud .hud-title {
+  font-weight: 600;
+  color: #7ee3ff;
+  margin-right: 6px;
+  letter-spacing: 0.04em;
+}
+
+.demo-hud button,
+.demo-hud select {
+  background: #2f2640;
+  color: #eee7ef;
+  border: 1px solid rgba(232, 226, 244, 0.28);
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.demo-hud button:hover {
+  background: #46395e;
+  border-color: #7ee3ff;
+}
+
+.demo-hud button.active {
+  background: var(--arc-theme-accent, #7547A1);
+  border-color: #ffffff;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.demo-hud .fsm-pill {
+  padding: 4px 8px;
+  background: #14101c;
+  border: 1px solid var(--arc-accent-cyan, #006BAA);
+  color: #9be8ff;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+/* Arcaea 61.36° & 45° Geometric Design Primitives */
+.arc-glass-panel {
+  background: var(--arc-theme-surface);
+  color: var(--arc-theme-ink);
+  border: 1px solid var(--arc-theme-border);
+  box-shadow: var(--arc-shadow-panel);
+  backdrop-filter: var(--arc-backdrop-blur);
+  position: relative;
+}
+
+.arc-slash-card {
+  clip-path: var(--arc-clip-slash-card);
+  background: var(--arc-theme-surface);
+  color: var(--arc-theme-ink);
+  box-shadow: var(--arc-shadow-panel);
+}
+
+.arc-chamfer-pill {
+  clip-path: var(--arc-clip-chamfer-panel);
+  background: linear-gradient(135deg, rgba(76, 69, 85, 0.94), rgba(53, 45, 61, 0.96));
+  color: var(--arc-ink-white);
+}
+
+.arc-diamond-frame {
+  transform: rotate(var(--arc-angle-diamond, 45deg));
+  border: 2px solid var(--arc-border-glass);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arc-diamond-frame > .arc-diamond-inner {
+  transform: rotate(calc(var(--arc-angle-diamond, 45deg) * -1));
+  width: 142%;
+  height: 142%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Tabular Numerals + Apostrophe Score Formatting in authentic GeosansLight */
+.arc-score-num {
+  font-family: var(--arc-font-score);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: var(--arc-shadow-text);
+  letter-spacing: 0.02em;
+}
+
+.arc-isolation-glow {
+  isolation: isolate;
+}
+
+/* Top Broadcast Bar modeled directly on TopBar.csb + UI-0001..UI-0013 + UI-0170 */
+.arc-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 38px 0 34px;
+  background:
+    url('../../asset_pack/01_general_ui/UI-0001_top_bar_bg.png') center top / 100% 69px no-repeat,
+    linear-gradient(180deg, rgba(242, 239, 247, 0.96), rgba(218, 214, 224, 0.92));
+  color: var(--arc-ink-primary-dark, #351827);
+  box-shadow: 0 3px 16px rgba(14, 10, 24, 0.30);
+  z-index: 30;
+}
+
+.arc-topbar .tb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--arc-font-ui);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #351827;
+  white-space: nowrap;
+}
+
+.arc-topbar .tb-diamond {
+  width: 14px;
+  height: 14px;
+  background: var(--arc-theme-accent);
+  transform: rotate(45deg);
+  flex: 0 0 auto;
+}
+
+.arc-topbar .tb-status {
+  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
+  padding: 7px 38px;
+  background: linear-gradient(90deg, rgba(58, 42, 76, 0.92), rgba(74, 51, 92, 0.94), rgba(58, 42, 76, 0.92));
+  border-bottom: 2px solid rgba(255, 255, 255, 0.45);
+  font-family: var(--arc-font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.arc-topbar .tb-pills {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  height: 100%;
+}
+
+.arc-topbar .tb-pill-group {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+}
+
+.arc-topbar .tb-pill-lbl {
+  align-self: center;
+  font-family: var(--arc-font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  color: #352d3d;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.arc-topbar .tb-hex {
+  width: 128px;
+  min-width: 128px;
+  height: 64px;
+  padding: 0 16px;
+  margin-top: 0;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-family: var(--arc-font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  background: url('../../asset_pack/01_general_ui/UI-0005_top_button.png') center top / 100% 100% no-repeat;
+}
+
+.arc-topbar .tb-hex.cyan {
+  background-image: url('../../asset_pack/01_general_ui/UI-0005_top_button.png');
+}
+
+.arc-topbar .tb-hex.magenta {
+  background-image: url('../../asset_pack/01_general_ui/UI-0007_top_button_max.png');
+}
+
+.arc-topbar .tb-hex.plum {
+  background-image: url('../../asset_pack/01_general_ui/UI-0011_top_button_special.png');
+}
+
+/* Unified Potential Diamond Badge (UI-0157_rating_6.png, 119x119 -> cavity centered above stars) */
+.arc-ptt-badge {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url('../../asset_pack/05_player_information/UI-0157_rating_6.png') center / contain no-repeat;
+}
+
+.arc-ptt-badge span {
+  font-family: var(--arc-font-display);
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  transform: translateY(-20%);
+  text-shadow:
+    -1px -1px 0 #1c0c24,
+     1px -1px 0 #1c0c24,
+    -1px  1px 0 #1c0c24,
+     1px  1px 0 #1c0c24,
+     0    2px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Difficulty badge semantic tokens */
+.diff-pst { --diff-col: var(--arc-diff-pst); }
+.diff-prs { --diff-col: var(--arc-diff-prs); }
+.diff-ftr { --diff-col: var(--arc-diff-ftr); }
+.diff-byd { --diff-col: var(--arc-diff-byd); }
+.diff-etr { --diff-col: var(--arc-diff-etr); }
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

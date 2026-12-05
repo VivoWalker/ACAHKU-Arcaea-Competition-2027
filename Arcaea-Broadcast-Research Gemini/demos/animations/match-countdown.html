@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Animation Demo — Match Countdown Shutter (Arcaea UI-0463 + UI-0438/0440)</title>
+<link rel="stylesheet" href="../assets/design-tokens.css">
+<link rel="stylesheet" href="../assets/arcaea-core.css">
+<style>
+  .cd-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 5;
+  }
+  .gate-wing {
+    position: absolute; top: 0; bottom: 0; height: 1080px; will-change: transform;
+  }
+  .gate-left {
+    left: -40px; width: 1400px; z-index: 2;
+    transform: translate3d(-1440px, 0, 0);
+  }
+  .gate-left::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 96px; background: #e8e5ed;
+  }
+  .gate-left::after {
+    content: ''; position: absolute; right: 0; top: 0; width: 1361px; height: 1080px;
+    background: url('../../asset_pack/15_transitions/UI-0438_shutter_l.png') right center / 100% 100% no-repeat;
+    filter: drop-shadow(8px 0 18px rgba(18, 12, 30, 0.45));
+  }
+  .gate-right {
+    right: -40px; width: 1080px; z-index: 1;
+    transform: translate3d(1120px, 0, 0);
+  }
+  .gate-right::before {
+    content: ''; position: absolute; left: 0; top: 0; width: 476px; height: 1080px;
+    background: url('../../asset_pack/15_transitions/UI-0440_shutter_r.png') left center / 100% 100% no-repeat;
+  }
+  .gate-right::after {
+    content: ''; position: absolute; left: 472px; right: 0; top: 0; bottom: 0;
+    background: linear-gradient(180deg, #332947 0%, #342948 45%, #3b3255 72%, #3f3256 100%);
+  }
+
+  .cd-core {
+    position: relative; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0;
+  }
+  .cd-wreath {
+    position: absolute; width: 380px; height: 380px; opacity: 0.72; pointer-events: none; mix-blend-mode: screen;
+    background: url('../../asset_pack/16_loading/UI-0463_start_wreath.png') center / contain no-repeat;
+  }
+  .cd-burst {
+    position: absolute; width: 420px; height: 420px; mix-blend-mode: screen; pointer-events: none;
+    background: url('../../asset_pack/14_lighting_and_particles/UI-0431_burst_blue.png') center / contain no-repeat;
+  }
+  .cd-diamond {
+    position: relative; width: 250px; height: 250px;
+    background: url('../../asset_pack/05_player_information/UI-0149_char_diamond.png') center / contain no-repeat;
+    filter: drop-shadow(0 0 30px rgba(48, 181, 223, 0.85));
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cd-diamond-bg {
+    width: 152px; height: 152px; transform: rotate(45deg);
+    background: rgba(24, 17, 36, 0.90); border: 2px solid #7ee3ff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cd-num {
+    transform: rotate(-45deg); margin-top: -6px; font-family: var(--arc-font-score); font-size: 108px; font-weight: 700; color: #ffffff; line-height: 1;
+  }
+  .cd-strip {
+    margin-top: 54px; width: 520px; height: 10px;
+    background: url('../../asset_pack/15_transitions/UI-0442_ingame-loadingstrip.png') center / 100% 100% no-repeat;
+  }
+  .cd-sub {
+    margin-top: 16px; font-family: var(--arc-font-display); font-size: 24px; letter-spacing: 0.22em; color: #ffffff;
+    background: rgba(22, 16, 34, 0.90); padding: 9px 36px; border: 1px solid rgba(126, 227, 255, 0.5);
+  }
+</style>
+</head>
+<body class="bg-game">
+<div id="stage-root">
+  <div id="canvas" class="arc-app">
+    <div class="arc-scene-bg"></div>
+    <div class="cd-overlay" id="cdOverlay">
+      <div class="gate-wing gate-left" id="wingL"></div>
+      <div class="gate-wing gate-right" id="wingR"></div>
+      <div class="cd-core" id="cdCore">
+        <div class="cd-wreath" id="cdWreath"></div>
+        <div class="cd-burst"></div>
+        <div class="cd-diamond" id="cdDiamond">
+          <div class="cd-diamond-bg"><span class="cd-num" id="cdNum">3</span></div>
+        </div>
+        <div class="cd-strip"></div>
+        <div class="cd-sub" id="cdSub">PLAYERS PREPARE TO START</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="demo-hud">
+  <span class="hud-title">Match Countdown (ANIM-022: 4700ms)</span>
+  <button id="btnPlay">Start 3-2-1-START</button>
+  <button id="btnSnap">Preview "3" Beat</button>
+  <button id="btnCancel">Cancel / Clear</button>
+  <span class="fsm-pill" id="statePill">HIDDEN</span>
+</div>
+
+<script src="../assets/arcaea-motion.js"></script>
+<script>
+(function () {
+  const M = window.ArcaeaMotion;
+  const cfg = M.applyEnvironmentFromQuery(document.getElementById('canvas'));
+  const group = M.createTimelineGroup(cfg.speed);
+  const wingL = document.getElementById('wingL');
+  const wingR = document.getElementById('wingR');
+  const core = document.getElementById('cdCore');
+  const numEl = document.getElementById('cdNum');
+  const statePill = document.getElementById('statePill');
+
+  let cdEpoch = 0;
+  let timers = [];
+
+  function clearAllTimers() {
+    timers.forEach(t => clearTimeout(t));
+    timers = [];
+  }
+
+  function showBeat(label) {
+    numEl.textContent = label;
+    numEl.style.fontSize = label.length > 2 ? '46px' : '108px';
+    group.track(document.getElementById('cdDiamond').animate([
+      { transform: 'scale(1.22)' },
+      { transform: 'scale(1.0)' }
+    ], { duration: 360, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+  }
+
+  function snapToBeat(label = '3') {
+    cdEpoch += 1; clearAllTimers(); group.cancelAll();
+    wingL.style.transform = 'translate3d(0,0,0)';
+    wingR.style.transform = 'translate3d(0,0,0)';
+    core.style.opacity = '1';
+    numEl.textContent = label;
+    numEl.style.fontSize = label.length > 2 ? '46px' : '108px';
+    statePill.textContent = 'COUNTING_' + label;
+  }
+
+  function play() {
+    cdEpoch += 1;
+    const myEpoch = cdEpoch;
+    clearAllTimers();
+    group.cancelAll();
+    statePill.textContent = 'CLOSING';
+    const spd = group.getSpeed();
+
+    group.track(wingL.animate([
+      { transform: 'translate3d(-1440px,0,0)' }, { transform: 'translate3d(0,0,0)' }
+    ], { duration: 500, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    group.track(wingR.animate([
+      { transform: 'translate3d(1120px,0,0)' }, { transform: 'translate3d(0,0,0)' }
+    ], { duration: 500, easing: M.EASING.Cubic_EaseOut, fill: 'both' }));
+    group.track(core.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: 350, fill: 'both' }));
+
+    const beats = [
+      { t: 500, label: '3' },
+      { t: 1450, label: '2' },
+      { t: 2400, label: '1' },
+      { t: 3350, label: 'START' }
+    ];
+    beats.forEach(b => {
+      timers.push(setTimeout(() => {
+        if (cdEpoch !== myEpoch) return;
+        statePill.textContent = 'COUNTING_' + b.label;
+        showBeat(b.label);
+      }, Math.round(b.t / spd)));
+    });
+
+    timers.push(setTimeout(() => {
+      if (cdEpoch !== myEpoch) return;
+      statePill.textContent = 'OPENING';
+      group.track(core.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'both' }));
+      group.track(wingL.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(-1440px,0,0)' }], { duration: 500, easing: M.EASING.Cubic_EaseInOut, fill: 'both' }));
+      const fin = group.track(wingR.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(1120px,0,0)' }], { duration: 500, easing: M.EASING.Cubic_EaseInOut, fill: 'both' }));
+      fin.finished.then(() => { if (cdEpoch === myEpoch) statePill.textContent = 'HIDDEN'; }).catch(() => {});
+    }, Math.round(4200 / spd)));
+  }
+
+  function cancelOverlay() {
+    cdEpoch += 1;
+    clearAllTimers();
+    group.cancelAll();
+    wingL.style.transform = 'translate3d(-1440px,0,0)';
+    wingR.style.transform = 'translate3d(1120px,0,0)';
+    core.style.opacity = '0';
+    statePill.textContent = 'HIDDEN';
+  }
+
+  document.getElementById('btnPlay').addEventListener('click', play);
+  document.getElementById('btnSnap').addEventListener('click', () => snapToBeat('3'));
+  document.getElementById('btnCancel').addEventListener('click', cancelOverlay);
+
+  const qp = new URLSearchParams(window.location.search);
+  if (qp.get('beat')) snapToBeat(qp.get('beat'));
+
+  window.ArcaeaDemo = {
+    play, stop: cancelOverlay, replay: play, reset: cancelOverlay, snapToBeat,
+    pause: () => group.pause(), resume: () => group.resume(),
+    setSpeed: (s) => group.setSpeed(s), seekProgress: () => {},
+    getState: () => ({ state: statePill.textContent, beat: numEl.textContent }),
+    triggerRapidStress: () => { play(); setTimeout(cancelOverlay, 180); }
+  };
+}());
+</script>
+</body>
+</html>

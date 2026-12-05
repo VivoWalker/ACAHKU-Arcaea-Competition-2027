@@ -1,0 +1,931 @@
+{
+  "schema": "arcaea-asset-map-v1",
+  "texture_count": 95,
+  "font_count": 11,
+  "design_tokens_sha256": "4d299f420cb7cdd4555f10a0371cff362f2e3421a6359ee13803f30cc1c0ee8e",
+  "textures": [
+    {
+      "key": "top_bar_bg",
+      "ui_id": "UI-0001",
+      "public_path": "public/assets/arcaea/topbar/top_bar_bg.png",
+      "asset_pack_rel": "asset_pack/01_general_ui/UI-0001_top_bar_bg.png",
+      "width": 1561,
+      "height": 69,
+      "sha256": "dcb7ff73ee9b0085eafeeb451cf64673047877b0948f3502e77775a47a610ea1"
+    },
+    {
+      "key": "top_button",
+      "ui_id": "UI-0005",
+      "public_path": "public/assets/arcaea/topbar/top_button.png",
+      "asset_pack_rel": "asset_pack/01_general_ui/UI-0005_top_button.png",
+      "width": 147,
+      "height": 74,
+      "sha256": "4d6219e2496851c0a20ec4251964b74bf934c3bcc8c9984bf127ec72f6186e0d"
+    },
+    {
+      "key": "top_button_max",
+      "ui_id": "UI-0007",
+      "public_path": "public/assets/arcaea/topbar/top_button_max.png",
+      "asset_pack_rel": "asset_pack/01_general_ui/UI-0007_top_button_max.png",
+      "width": 147,
+      "height": 74,
+      "sha256": "a1654b79d6bf996201b5e0b068d26eb602479ed17d72abe4d6d9b6f37fe53ca2"
+    },
+    {
+      "key": "top_button_special",
+      "ui_id": "UI-0011",
+      "public_path": "public/assets/arcaea/topbar/top_button_special.png",
+      "asset_pack_rel": "asset_pack/01_general_ui/UI-0011_top_button_special.png",
+      "width": 147,
+      "height": 74,
+      "sha256": "3781ba863ee766cc04e33488116520890387729b01c8b94dc444a08148223a43"
+    },
+    {
+      "key": "song_cell_corner_0",
+      "ui_id": "UI-0014",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_0.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0014_song_cell_corner_0.png",
+      "width": 167,
+      "height": 105,
+      "sha256": "e74f88aa2b4ceea5f10b2bac8734ff314347f7dc833657d1ccfad589e5be764e"
+    },
+    {
+      "key": "song_cell_corner_1",
+      "ui_id": "UI-0015",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_1.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0015_song_cell_corner_1.png",
+      "width": 167,
+      "height": 105,
+      "sha256": "7ef8f3bb8fa280d346d826a39e0d4ba37d1e57b27c1e89c72d2e5aa4e7defb08"
+    },
+    {
+      "key": "song_cell_corner_2",
+      "ui_id": "UI-0016",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_2.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0016_song_cell_corner_2.png",
+      "width": 167,
+      "height": 105,
+      "sha256": "17ecbb12313ab4f60bcf6085ce2eb5c0970620701dbe35eea017267009a1881c"
+    },
+    {
+      "key": "song_cell_corner_3",
+      "ui_id": "UI-0017",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_3.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0017_song_cell_corner_3.png",
+      "width": 167,
+      "height": 105,
+      "sha256": "8b9692571552d5693b083cb863b79fae2fcfd73dd58800b6d925b3ccf1dd1b56"
+    },
+    {
+      "key": "song_cell_corner_4",
+      "ui_id": "UI-0018",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_4.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0018_song_cell_corner_4.png",
+      "width": 167,
+      "height": 105,
+      "sha256": "5e52e4e8493a2459b502fd60be06495c9224796fdec26f200b26d0f018334809"
+    },
+    {
+      "key": "song_cell_corner_colorless",
+      "ui_id": "UI-0019",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_colorless.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0019_song_cell_corner_colorless.png",
+      "width": 167,
+      "height": 44,
+      "sha256": "609a438e6732f867476b6b3d673d51543663ffdd219951890b925754a2c63dd0"
+    },
+    {
+      "key": "song_cell_corner_dark",
+      "ui_id": "UI-0020",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_dark.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0020_song_cell_corner_dark.png",
+      "width": 167,
+      "height": 44,
+      "sha256": "a42bcf2c798adb195e2ff708f64aa55829c2cd2951b7dff22ecc4009008e31f3"
+    },
+    {
+      "key": "song_cell_corner_light",
+      "ui_id": "UI-0021",
+      "public_path": "public/assets/arcaea/song-select/song_cell_corner_light.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0021_song_cell_corner_light.png",
+      "width": 167,
+      "height": 44,
+      "sha256": "0c9613bdf1bc753440d7651290fc6e86c8ae2dc7a911551582d7e9247d58f670"
+    },
+    {
+      "key": "song_cell_right",
+      "ui_id": "UI-0022",
+      "public_path": "public/assets/arcaea/song-select/song_cell_right.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0022_song_cell_right.png",
+      "width": 819,
+      "height": 184,
+      "sha256": "fa28091e63b936bec3a3adbce93ba406355ec111bcc47ce0a904729ddb31c126"
+    },
+    {
+      "key": "song_cell_right_beyond",
+      "ui_id": "UI-0023",
+      "public_path": "public/assets/arcaea/song-select/song_cell_right_beyond.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0023_song_cell_right_beyond.png",
+      "width": 819,
+      "height": 184,
+      "sha256": "7fba880d9f27348318521748a64406fcb4a465c6d94d006095e83fa4cee46671"
+    },
+    {
+      "key": "song_cell_right_beyond_selected",
+      "ui_id": "UI-0024",
+      "public_path": "public/assets/arcaea/song-select/song_cell_right_beyond_selected.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0024_song_cell_right_beyond_selected.png",
+      "width": 819,
+      "height": 184,
+      "sha256": "3a132cda263f0ea28839519a94798c2cb717b4bac8997f42ade06ef67c5041bd"
+    },
+    {
+      "key": "song_cell_right_selected",
+      "ui_id": "UI-0025",
+      "public_path": "public/assets/arcaea/song-select/song_cell_right_selected.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0025_song_cell_right_selected.png",
+      "width": 819,
+      "height": 184,
+      "sha256": "4c03356b6421443b3a7624479818a06da35d3a0b63639b8e82463e6b60329c62"
+    },
+    {
+      "key": "song_score_tab_byd",
+      "ui_id": "UI-0026",
+      "public_path": "public/assets/arcaea/song-select/song_score_tab-byd.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0026_song_score_tab-byd.png",
+      "width": 760,
+      "height": 226,
+      "sha256": "3e11f039adb12a9ca29eb37a932a5c7d6ca410c13db119574dba433427b553a5"
+    },
+    {
+      "key": "song_score_tab",
+      "ui_id": "UI-0027",
+      "public_path": "public/assets/arcaea/song-select/song_score_tab.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0027_song_score_tab.png",
+      "width": 596,
+      "height": 226,
+      "sha256": "4f9b984ba64966734034b66ff9618d7637101f68dd3758f3cb79ef9adda10916"
+    },
+    {
+      "key": "scorelist_header",
+      "ui_id": "UI-0031",
+      "public_path": "public/assets/arcaea/song-select/scorelist_header.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0031_scorelist_header.png",
+      "width": 346,
+      "height": 56,
+      "sha256": "100d91626e83a247a3f960513d7c319e3ba36b1c7dbceed14806aff4484139a4"
+    },
+    {
+      "key": "song_cell_selected_piece",
+      "ui_id": "UI-0045",
+      "public_path": "public/assets/arcaea/song-select/song_cell_selected_piece.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0045_song_cell_selected_piece.png",
+      "width": 127,
+      "height": 187,
+      "sha256": "aee6ad2f23c25b2373ef37e032fc3d005df4656441645a9154859db974243aeb"
+    },
+    {
+      "key": "song_cell_selected_piece_beyond",
+      "ui_id": "UI-0046",
+      "public_path": "public/assets/arcaea/song-select/song_cell_selected_piece_beyond.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0046_song_cell_selected_piece_beyond.png",
+      "width": 127,
+      "height": 187,
+      "sha256": "876fb63f22e25ad48dc8e6ed626755c0370018764942f760367f4c97d9c6318c"
+    },
+    {
+      "key": "song_cell_lock",
+      "ui_id": "UI-0060",
+      "public_path": "public/assets/arcaea/song-select/song_cell_lock.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0060_song_cell_lock.png",
+      "width": 57,
+      "height": 84,
+      "sha256": "df8c3826956e45fda77bc9ffc3a497f729850ee71a8a4782e51ea66bb966840f"
+    },
+    {
+      "key": "song_jacket_back_dark",
+      "ui_id": "UI-0065",
+      "public_path": "public/assets/arcaea/song-select/song_jacket_back_dark.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0065_song_jacket_back_dark.png",
+      "width": 522,
+      "height": 523,
+      "sha256": "deb6c96da2eac73adbc9826e938f0deb4e74dd7a24ade10f7307e88b58f4a2e4"
+    },
+    {
+      "key": "song_jacket_back_light",
+      "ui_id": "UI-0069",
+      "public_path": "public/assets/arcaea/song-select/song_jacket_back_light.png",
+      "asset_pack_rel": "asset_pack/02_song_selection/UI-0069_song_jacket_back_light.png",
+      "width": 522,
+      "height": 523,
+      "sha256": "6aba85750534a858d5a20f6fa322a48b81e51b385286a1cc24a79fa5d97c0417"
+    },
+    {
+      "key": "song_currentpack",
+      "ui_id": "UI-0083",
+      "public_path": "public/assets/arcaea/song-select/song_currentpack.png",
+      "asset_pack_rel": "asset_pack/03_song_pack/UI-0083_song_currentpack.png",
+      "width": 439,
+      "height": 173,
+      "sha256": "bfc657cdcf7cab49d33efc35cc322f42b9fbfa347523a1c7afcce5649da2ca84"
+    },
+    {
+      "key": "difficulty_selector_0",
+      "ui_id": "UI-0094",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_0.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0094_difficulty_selector_0.png",
+      "width": 293,
+      "height": 124,
+      "sha256": "2108026ae401531ce52c16310f7d0e858c5db2c5129bcdb13ba27331b541d281"
+    },
+    {
+      "key": "difficulty_selector_0_selected",
+      "ui_id": "UI-0095",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_0_selected.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0095_difficulty_selector_0_selected.png",
+      "width": 293,
+      "height": 124,
+      "sha256": "91555fa7f12c626f61520c153aca476070d7631039301a2b78c2b3c7fe758fd1"
+    },
+    {
+      "key": "difficulty_selector_1",
+      "ui_id": "UI-0096",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_1.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0096_difficulty_selector_1.png",
+      "width": 218,
+      "height": 124,
+      "sha256": "aa0b1f5a6c69a8e103aeab01dc835062bf69eeab4ada389616ce3d111e662677"
+    },
+    {
+      "key": "difficulty_selector_1_selected",
+      "ui_id": "UI-0097",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_1_selected.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0097_difficulty_selector_1_selected.png",
+      "width": 218,
+      "height": 124,
+      "sha256": "28c6ba5bbb06b3e5246c73b40e90416b4288ab0b38fa1db66e5462b86923919e"
+    },
+    {
+      "key": "difficulty_selector_2",
+      "ui_id": "UI-0098",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_2.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0098_difficulty_selector_2.png",
+      "width": 218,
+      "height": 124,
+      "sha256": "6e495addaadb8e45b4bc5b090c2cbf40894adf82fc0dc8411fc0a49726979cfe"
+    },
+    {
+      "key": "difficulty_selector_2_selected",
+      "ui_id": "UI-0099",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_2_selected.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0099_difficulty_selector_2_selected.png",
+      "width": 218,
+      "height": 124,
+      "sha256": "2b72d0b296e433e4c48a70c24449a0709336c87ab2b34d85468ebc957f2728cf"
+    },
+    {
+      "key": "difficulty_selector_3",
+      "ui_id": "UI-0100",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_3.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0100_difficulty_selector_3.png",
+      "width": 209,
+      "height": 124,
+      "sha256": "7809cca8c67cea8d972c087f6130f725ceb4a67d09e033097bcdeb6aa565b4e7"
+    },
+    {
+      "key": "difficulty_selector_3_selected",
+      "ui_id": "UI-0101",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_3_selected.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0101_difficulty_selector_3_selected.png",
+      "width": 209,
+      "height": 124,
+      "sha256": "78754ec04e9fe3e5b0c86a5d66f2a6d466d106c70cce3b266ed0bd27770fe1e8"
+    },
+    {
+      "key": "difficulty_selector_4",
+      "ui_id": "UI-0102",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_4.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0102_difficulty_selector_4.png",
+      "width": 209,
+      "height": 124,
+      "sha256": "8b88c9688e48f2588c1cd489006b4372d007400ae287bed51b62af6d5a4893eb"
+    },
+    {
+      "key": "difficulty_selector_4_selected",
+      "ui_id": "UI-0103",
+      "public_path": "public/assets/arcaea/difficulty/difficulty_selector_4_selected.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0103_difficulty_selector_4_selected.png",
+      "width": 209,
+      "height": 124,
+      "sha256": "2e52bbf00fffa7e2876a732e8adf6ea2be3739a2dad4820d477a27b9e8c4cbb5"
+    },
+    {
+      "key": "max_recall_byd",
+      "ui_id": "UI-0129",
+      "public_path": "public/assets/arcaea/difficulty/max-recall-byd.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0129_max-recall-byd.png",
+      "width": 391,
+      "height": 110,
+      "sha256": "f751ac4c2f08c2ccd3c358e1782e5702ffd1dccc81a75fc27176d4034b734a10"
+    },
+    {
+      "key": "max_recall_etr",
+      "ui_id": "UI-0130",
+      "public_path": "public/assets/arcaea/difficulty/max-recall-etr.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0130_max-recall-etr.png",
+      "width": 391,
+      "height": 110,
+      "sha256": "9a0c9f4786f61fa0b2607ae323aeb3b9932f1350486ba9f06abd07ed92587df5"
+    },
+    {
+      "key": "max_recall_ftr",
+      "ui_id": "UI-0131",
+      "public_path": "public/assets/arcaea/difficulty/max-recall-ftr.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0131_max-recall-ftr.png",
+      "width": 391,
+      "height": 110,
+      "sha256": "54b5ea2a386ec948f3010b8935bda68a30a471703bb60b26970faea2be9c9d73"
+    },
+    {
+      "key": "max_recall_prs",
+      "ui_id": "UI-0133",
+      "public_path": "public/assets/arcaea/difficulty/max-recall-prs.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0133_max-recall-prs.png",
+      "width": 391,
+      "height": 110,
+      "sha256": "00030eb560adb0d8ea8adefebcb80215a6768770bd5493e067ae44183dbd8346"
+    },
+    {
+      "key": "max_recall_pst",
+      "ui_id": "UI-0134",
+      "public_path": "public/assets/arcaea/difficulty/max-recall-pst.png",
+      "asset_pack_rel": "asset_pack/04_difficulty/UI-0134_max-recall-pst.png",
+      "width": 391,
+      "height": 110,
+      "sha256": "7c8047b1714c0575ae3219b4792ad680a368685d72ea274b4080b4d46eec8c7b"
+    },
+    {
+      "key": "char_diamond",
+      "ui_id": "UI-0149",
+      "public_path": "public/assets/arcaea/player/char_diamond.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0149_char_diamond.png",
+      "width": 129,
+      "height": 129,
+      "sha256": "6f56a92cd48abd903fc68d62aacd6105dd7e1189e2686529e15c6e849e1f95b9"
+    },
+    {
+      "key": "rating_0",
+      "ui_id": "UI-0151",
+      "public_path": "public/assets/arcaea/player/rating_0.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0151_rating_0.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "01e99b65051c9e17c027cbbcd1d97a7af72cddb03e9612893c863d009129c4c7"
+    },
+    {
+      "key": "rating_1",
+      "ui_id": "UI-0152",
+      "public_path": "public/assets/arcaea/player/rating_1.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0152_rating_1.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "f4df0a9529d691c3d04899c8fac33aa0e1f6167a6d8f82cf154e999dd047071f"
+    },
+    {
+      "key": "rating_2",
+      "ui_id": "UI-0153",
+      "public_path": "public/assets/arcaea/player/rating_2.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0153_rating_2.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "06ee8f58715139c1f1249a5baf4ed062eee0c9f0843a3589dc9c4bd32b5df50c"
+    },
+    {
+      "key": "rating_3",
+      "ui_id": "UI-0154",
+      "public_path": "public/assets/arcaea/player/rating_3.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0154_rating_3.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "52104edcf27a1f4d4db2635da0e33b11a6797a67660f553c3b72f7d7f025abe5"
+    },
+    {
+      "key": "rating_4",
+      "ui_id": "UI-0155",
+      "public_path": "public/assets/arcaea/player/rating_4.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0155_rating_4.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "5257e84d0a63ec0b8182775beac851f9e88ee40cff0792d4dc5dd946e2fa924e"
+    },
+    {
+      "key": "rating_5",
+      "ui_id": "UI-0156",
+      "public_path": "public/assets/arcaea/player/rating_5.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0156_rating_5.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "9b96fee07406291d02d398fc847aa7e25ca64c016b4c810adc185714e5fcb6c9"
+    },
+    {
+      "key": "rating_6",
+      "ui_id": "UI-0157",
+      "public_path": "public/assets/arcaea/player/rating_6.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0157_rating_6.png",
+      "width": 119,
+      "height": 119,
+      "sha256": "59173df837115cc872fcc5199b06444661e9092f6b3904df7d1d863e05a9fd3d"
+    },
+    {
+      "key": "roomplayer_basic",
+      "ui_id": "UI-0160",
+      "public_path": "public/assets/arcaea/player/roomplayer-basic.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0160_roomplayer-basic.png",
+      "width": 708,
+      "height": 111,
+      "sha256": "e95702b899c73cc7fb37a14fff8bc0b6dc52cc577b4f80a2c0d30c9962f78eba"
+    },
+    {
+      "key": "namecard_profile",
+      "ui_id": "UI-0169",
+      "public_path": "public/assets/arcaea/player/namecard-profile.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0169_namecard-profile.png",
+      "width": 748,
+      "height": 185,
+      "sha256": "3b6449f083ae990e5d8d9dcce201221da89576e40510b9a4be2bda9982f53b2b"
+    },
+    {
+      "key": "status_bg",
+      "ui_id": "UI-0170",
+      "public_path": "public/assets/arcaea/player/status_bg.png",
+      "asset_pack_rel": "asset_pack/05_player_information/UI-0170_status_bg.png",
+      "width": 232,
+      "height": 28,
+      "sha256": "e15b19709cb39c53bb552122fd03b215d1d078cf68702f900094190a51e63ac1"
+    },
+    {
+      "key": "tag_host_player1",
+      "ui_id": "UI-0299",
+      "public_path": "public/assets/arcaea/player/tag-host-player1.png",
+      "asset_pack_rel": "asset_pack/08_ranking/UI-0299_tag-host-player1.png",
+      "width": 67,
+      "height": 20,
+      "sha256": "09cf1cd3f9fc93e304d0f1732e7865ffce3227c5b17b1c34d1c582dc185ba95f"
+    },
+    {
+      "key": "grade_a",
+      "ui_id": "UI-0212",
+      "public_path": "public/assets/arcaea/results/grade_a.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0212_a.png",
+      "width": 229,
+      "height": 111,
+      "sha256": "7a3a9d10e5cd0f938cda5c2715df5ec191e4a633acf50dccd89fbd989951e651"
+    },
+    {
+      "key": "grade_aa",
+      "ui_id": "UI-0214",
+      "public_path": "public/assets/arcaea/results/grade_aa.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0214_aa.png",
+      "width": 229,
+      "height": 111,
+      "sha256": "cdcdf0721f2dd3c662c6e5b40fe5d399829fd1bc75cb752933ef65eec6c67dcb"
+    },
+    {
+      "key": "grade_b",
+      "ui_id": "UI-0216",
+      "public_path": "public/assets/arcaea/results/grade_b.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0216_b.png",
+      "width": 229,
+      "height": 111,
+      "sha256": "511df4b04a1cdf1a4479b0cb0f4f0fec539c71f2c093f2db187b7c0c16a07923"
+    },
+    {
+      "key": "grade_c",
+      "ui_id": "UI-0218",
+      "public_path": "public/assets/arcaea/results/grade_c.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0218_c.png",
+      "width": 229,
+      "height": 111,
+      "sha256": "e7a6046c3c931d99518663b5d74be64cae520637b206ae3d474a0afeb2b0fa14"
+    },
+    {
+      "key": "grade_d",
+      "ui_id": "UI-0224",
+      "public_path": "public/assets/arcaea/results/grade_d.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0224_d.png",
+      "width": 229,
+      "height": 111,
+      "sha256": "2578db7d9a35b53902f6bb2d9965a4349bac337ff7a64e214b10592b2a37babe"
+    },
+    {
+      "key": "grade_ex",
+      "ui_id": "UI-0226",
+      "public_path": "public/assets/arcaea/results/grade_ex.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0226_ex.png",
+      "width": 110,
+      "height": 110,
+      "sha256": "e94480d47754baa27e69c8e0b86801af212e29b7ba31f1fa1a934fc5cba235df"
+    },
+    {
+      "key": "grade_explus",
+      "ui_id": "UI-0227",
+      "public_path": "public/assets/arcaea/results/grade_explus.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0227_explus.png",
+      "width": 229,
+      "height": 111,
+      "sha256": "5efcda646c6f5e6bbdd50265a6737abc299cd6fd54beac1cbc49fa1548b219ed"
+    },
+    {
+      "key": "clear_fail",
+      "ui_id": "UI-0220",
+      "public_path": "public/assets/arcaea/results/clear_fail.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0220_clear_fail.png",
+      "width": 839,
+      "height": 77,
+      "sha256": "d35ebb2375040be322fe58eba7e6d6d189e62756cb3af5ee50e7b04614d6e9e7"
+    },
+    {
+      "key": "clear_full",
+      "ui_id": "UI-0221",
+      "public_path": "public/assets/arcaea/results/clear_full.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0221_clear_full.png",
+      "width": 837,
+      "height": 103,
+      "sha256": "953e1139aeb25be2eaa993eb6c5b688284eca69df8fdbd606d680275d18e3b18"
+    },
+    {
+      "key": "clear_normal",
+      "ui_id": "UI-0222",
+      "public_path": "public/assets/arcaea/results/clear_normal.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0222_clear_normal.png",
+      "width": 839,
+      "height": 77,
+      "sha256": "f54e7b04e0e46c0695bc392a4326698510cfd986e174922fc04fe82d6566b3f0"
+    },
+    {
+      "key": "clear_pure",
+      "ui_id": "UI-0223",
+      "public_path": "public/assets/arcaea/results/clear_pure.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0223_clear_pure.png",
+      "width": 837,
+      "height": 103,
+      "sha256": "df07d5b5c95875350b3c76d42145e43c6c8b585153298503560f7033382e3226"
+    },
+    {
+      "key": "res_banner",
+      "ui_id": "UI-0229",
+      "public_path": "public/assets/arcaea/results/res_banner.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0229_res_banner.png",
+      "width": 1920,
+      "height": 944,
+      "sha256": "ae622621bc1302d9172451a98d08c1f64f4ce94e500f961126b5f9cd2809b805"
+    },
+    {
+      "key": "res_scoresection",
+      "ui_id": "UI-0230",
+      "public_path": "public/assets/arcaea/results/res_scoresection.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0230_res_scoresection.png",
+      "width": 691,
+      "height": 394,
+      "sha256": "aeae67ea19c80d97023e08c1dfd48d9e34021ef20b96bbae2ae144d27dee4c6c"
+    },
+    {
+      "key": "res_scoresection_high",
+      "ui_id": "UI-0231",
+      "public_path": "public/assets/arcaea/results/res_scoresection_high.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0231_res_scoresection_high.png",
+      "width": 691,
+      "height": 394,
+      "sha256": "b74bd82413dda2eb6f402e913dc15481ca474f5d52d898e86ba1ac0087c44623"
+    },
+    {
+      "key": "results_bg",
+      "ui_id": "UI-0233",
+      "public_path": "public/assets/arcaea/results/results_bg.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0233_results_bg.png",
+      "width": 1920,
+      "height": 1440,
+      "sha256": "9b12c3eeffba106a92251798c51a26abc8514a8ba7840c5b44b290586a6b1bcd"
+    },
+    {
+      "key": "track_fail",
+      "ui_id": "UI-0240",
+      "public_path": "public/assets/arcaea/results/track_fail.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0240_fail.png",
+      "width": 110,
+      "height": 110,
+      "sha256": "9de84b72ebff88d9e6a0c49f05d124fda5814a909c1358f31629006c7d56f2e5"
+    },
+    {
+      "key": "far_count",
+      "ui_id": "UI-0241",
+      "public_path": "public/assets/arcaea/results/far-count.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0241_far-count.png",
+      "width": 248,
+      "height": 43,
+      "sha256": "3f6f48b6b2390eff672fe755ac0e8053268063bbb98f54af8768b2f140b8ef7a"
+    },
+    {
+      "key": "track_full",
+      "ui_id": "UI-0242",
+      "public_path": "public/assets/arcaea/results/track_full.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0242_full.png",
+      "width": 110,
+      "height": 110,
+      "sha256": "c898d9bc967d47e1bd2c928ce36f06dc96fbc77666d14040daed51906204d021"
+    },
+    {
+      "key": "indicator_s_conf",
+      "ui_id": "UI-0251",
+      "public_path": "public/assets/arcaea/results/indicator-s-conf.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0251_indicator-s-conf.png",
+      "width": 23,
+      "height": 79,
+      "sha256": "4ebead684a7954dda471b020d999e515299d4f00b5e7bd95293c0054dbfa735a"
+    },
+    {
+      "key": "indicator_s_light",
+      "ui_id": "UI-0252",
+      "public_path": "public/assets/arcaea/results/indicator-s-light.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0252_indicator-s-light.png",
+      "width": 23,
+      "height": 79,
+      "sha256": "014998e9289f8c0a3cb1640b63dff2cd55a53ca51174435c187751e26ff4c32f"
+    },
+    {
+      "key": "lost_count",
+      "ui_id": "UI-0254",
+      "public_path": "public/assets/arcaea/results/lost-count.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0254_lost-count.png",
+      "width": 248,
+      "height": 43,
+      "sha256": "f9ded68cd672100ee1feef9027a71f838dfd869768679320adbdc6433e4f5f2c"
+    },
+    {
+      "key": "track_normal",
+      "ui_id": "UI-0257",
+      "public_path": "public/assets/arcaea/results/track_normal.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0257_normal.png",
+      "width": 110,
+      "height": 110,
+      "sha256": "da2afcb8983c3617b512999265bd0b1df9f030a726b8f9bc1a446319a913bc59"
+    },
+    {
+      "key": "potentialtext",
+      "ui_id": "UI-0259",
+      "public_path": "public/assets/arcaea/results/potentialtext.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0259_potentialtext.png",
+      "width": 139,
+      "height": 30,
+      "sha256": "ce89a869397a5e392a606ff508f274b71e888657bc8affea55c7e7c5f25a39ff"
+    },
+    {
+      "key": "pure_count",
+      "ui_id": "UI-0260",
+      "public_path": "public/assets/arcaea/results/pure-count.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0260_pure-count.png",
+      "width": 249,
+      "height": 45,
+      "sha256": "d7e093461054b9d4a6ccfd155089bbed2f1ef4bbc88db4813d3a317585459560"
+    },
+    {
+      "key": "rating_down",
+      "ui_id": "UI-0261",
+      "public_path": "public/assets/arcaea/results/rating_down.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0261_rating_down.png",
+      "width": 236,
+      "height": 237,
+      "sha256": "abec1b7640caaf50f1efaf255a1de8cbfae169cccea432107fbcf6436da5182e"
+    },
+    {
+      "key": "rating_keep",
+      "ui_id": "UI-0262",
+      "public_path": "public/assets/arcaea/results/rating_keep.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0262_rating_keep.png",
+      "width": 236,
+      "height": 237,
+      "sha256": "989c4503f66eba2a3c618db4754062bbdfb46e6477fdb404a6fd584d2f26e1c5"
+    },
+    {
+      "key": "rating_up",
+      "ui_id": "UI-0264",
+      "public_path": "public/assets/arcaea/results/rating_up.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0264_rating_up.png",
+      "width": 236,
+      "height": 237,
+      "sha256": "3200586117c96433381ae092a5002ba42922d53351ae2bdce0b40e601922b47d"
+    },
+    {
+      "key": "end_mid_p",
+      "ui_id": "UI-0274",
+      "public_path": "public/assets/arcaea/results/end_mid_p.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0274_end_mid_p.png",
+      "width": 1049,
+      "height": 1049,
+      "sha256": "a3506049ea0d49daf8f6b730aec4d9589340a1a9d58e40758a6e4256e1ba4717"
+    },
+    {
+      "key": "end_stripe_bottom_p",
+      "ui_id": "UI-0276",
+      "public_path": "public/assets/arcaea/results/end_stripe_bottom_p.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0276_end_stripe_bottom_p.png",
+      "width": 1675,
+      "height": 31,
+      "sha256": "429f128b67641d94b7d207abeb9ed5ffc2817aa83a0bd2009f5e9017467fd6f4"
+    },
+    {
+      "key": "end_stripe_top_p",
+      "ui_id": "UI-0278",
+      "public_path": "public/assets/arcaea/results/end_stripe_top_p.png",
+      "asset_pack_rel": "asset_pack/07_score_and_results/UI-0278_end_stripe_top_p.png",
+      "width": 1673,
+      "height": 31,
+      "sha256": "3f06a1be8cdd226af9de65f1386d1570d7c0d33bdba640dc9f8103823287a0f7"
+    },
+    {
+      "key": "sidedialog_bottom",
+      "ui_id": "UI-0380",
+      "public_path": "public/assets/arcaea/frames/sidedialog_bottom.png",
+      "asset_pack_rel": "asset_pack/10_frames_and_panels/UI-0380_sidedialog_bottom.png",
+      "width": 219,
+      "height": 541,
+      "sha256": "11790df69b8885a005fbb1bb22df0bce0bc5124a24b72407dbd8440e58875a58"
+    },
+    {
+      "key": "sidedialog_top",
+      "ui_id": "UI-0381",
+      "public_path": "public/assets/arcaea/frames/sidedialog_top.png",
+      "asset_pack_rel": "asset_pack/10_frames_and_panels/UI-0381_sidedialog_top.png",
+      "width": 756,
+      "height": 964,
+      "sha256": "5ad1fde3cf4b26259c042bf503799dcfa00be32bdb5c8bdcb141a696078c5051"
+    },
+    {
+      "key": "bg_select_dark",
+      "ui_id": "UI-0410",
+      "public_path": "public/assets/arcaea/bg/bg_select_dark.jpg",
+      "asset_pack_rel": "asset_pack/12_background_textures/UI-0410_bg_select_dark.jpg",
+      "width": 1920,
+      "height": 1440,
+      "sha256": "787408917b3005b3051a6d2af8c0fe349bbdb74da061d20df04415e7f291435a"
+    },
+    {
+      "key": "bg_select_light",
+      "ui_id": "UI-0411",
+      "public_path": "public/assets/arcaea/bg/bg_select_light.jpg",
+      "asset_pack_rel": "asset_pack/12_background_textures/UI-0411_bg_select_light.jpg",
+      "width": 1920,
+      "height": 1440,
+      "sha256": "0ea627c02a23036f8ea9a4b913734fdbff09a845a2460302af8ca73396cac783"
+    },
+    {
+      "key": "main_glass",
+      "ui_id": "UI-0412",
+      "public_path": "public/assets/arcaea/bg/main_glass.png",
+      "asset_pack_rel": "asset_pack/12_background_textures/UI-0412_main_glass.png",
+      "width": 1458,
+      "height": 820,
+      "sha256": "f3f4ebe93fa9d50553a65b794f2e593fbc887cb373610550d6e6f07545183e00"
+    },
+    {
+      "key": "burst",
+      "ui_id": "UI-0430",
+      "public_path": "public/assets/arcaea/fx/burst.png",
+      "asset_pack_rel": "asset_pack/14_lighting_and_particles/UI-0430_burst.png",
+      "width": 1286,
+      "height": 1286,
+      "sha256": "fdfaba93a7e97d9c450bb673eff75e4f7fa39a9208b383fce89265b9ac96914c"
+    },
+    {
+      "key": "burst_blue",
+      "ui_id": "UI-0431",
+      "public_path": "public/assets/arcaea/fx/burst_blue.png",
+      "asset_pack_rel": "asset_pack/14_lighting_and_particles/UI-0431_burst_blue.png",
+      "width": 1286,
+      "height": 1286,
+      "sha256": "dd919f7d41894975e5114ad580ee54fbab96a4ea99a4b1c4213b226ecb3f53cd"
+    },
+    {
+      "key": "jacket_glow",
+      "ui_id": "UI-0433",
+      "public_path": "public/assets/arcaea/fx/jacket_glow.png",
+      "asset_pack_rel": "asset_pack/14_lighting_and_particles/UI-0433_jacket_glow.png",
+      "width": 523,
+      "height": 523,
+      "sha256": "0c35882fe0aad4eab0aa80a89fe5263286c554cb4765c321b015d75068e981f5"
+    },
+    {
+      "key": "shutter_l",
+      "ui_id": "UI-0438",
+      "public_path": "public/assets/arcaea/transitions/shutter_l.png",
+      "asset_pack_rel": "asset_pack/15_transitions/UI-0438_shutter_l.png",
+      "width": 1216,
+      "height": 965,
+      "sha256": "434340aad7d9e636b10e893a2e1ed6b55b73d240c128949ef5eeb0b24a141a2e"
+    },
+    {
+      "key": "shutter_r",
+      "ui_id": "UI-0440",
+      "public_path": "public/assets/arcaea/transitions/shutter_r.png",
+      "asset_pack_rel": "asset_pack/15_transitions/UI-0440_shutter_r.png",
+      "width": 425,
+      "height": 965,
+      "sha256": "31faa27e1e1c2195a4428576914d70cf15c0a0c04810551f7040efd92889b02f"
+    },
+    {
+      "key": "ingame_loadingstrip",
+      "ui_id": "UI-0442",
+      "public_path": "public/assets/arcaea/transitions/ingame-loadingstrip.png",
+      "asset_pack_rel": "asset_pack/15_transitions/UI-0442_ingame-loadingstrip.png",
+      "width": 2530,
+      "height": 33,
+      "sha256": "d4181756beb0b30f1678417cbb8033cc8b751bb004777755998d6140da46451e"
+    },
+    {
+      "key": "start_icon",
+      "ui_id": "UI-0462",
+      "public_path": "public/assets/arcaea/transitions/start_icon.png",
+      "asset_pack_rel": "asset_pack/16_loading/UI-0462_start_icon.png",
+      "width": 542,
+      "height": 541,
+      "sha256": "f474cc91e92b1dc1e215a1e0ca8552d72b638ec3b12295236b850714483f54dd"
+    },
+    {
+      "key": "start_wreath",
+      "ui_id": "UI-0463",
+      "public_path": "public/assets/arcaea/transitions/start_wreath.png",
+      "asset_pack_rel": "asset_pack/16_loading/UI-0463_start_wreath.png",
+      "width": 1123,
+      "height": 1071,
+      "sha256": "7939fefde20fb2b1271d0702899b845050f82b40440c508468d7046c5d33ccc9"
+    }
+  ],
+  "fonts": [
+    {
+      "filename": "Exo-Light.ttf",
+      "public_path": "public/assets/fonts/Exo-Light.ttf",
+      "sha256": "b1138df5062cba4e8a7cfccbee37273ee96bb590c12018c1a5f5171178044f80",
+      "bytes": 98124
+    },
+    {
+      "filename": "Exo-Medium.ttf",
+      "public_path": "public/assets/fonts/Exo-Medium.ttf",
+      "sha256": "b4c492f06c86346abc454994745598fa37a972254fdfe2de421f4710a76039c1",
+      "bytes": 98136
+    },
+    {
+      "filename": "Exo-Regular.ttf",
+      "public_path": "public/assets/fonts/Exo-Regular.ttf",
+      "sha256": "6a7a662364dea261a98511a3e974a12fbcd55c99105950425a2cd84b78b41075",
+      "bytes": 93848
+    },
+    {
+      "filename": "Exo-SemiBold.ttf",
+      "public_path": "public/assets/fonts/Exo-SemiBold.ttf",
+      "sha256": "d97a2e537fa675e7bf1f0d50d370378f52a9a2629dd2f065ce67bbc58c88b338",
+      "bytes": 96740
+    },
+    {
+      "filename": "GeosansLight-Oblique.ttf",
+      "public_path": "public/assets/fonts/GeosansLight-Oblique.ttf",
+      "sha256": "ceaf629bac08fbc520a61d657047b8afc7e651d8837d01895fe973cdcc4338b3",
+      "bytes": 62196
+    },
+    {
+      "filename": "GeosansLight.ttf",
+      "public_path": "public/assets/fonts/GeosansLight.ttf",
+      "sha256": "ea0832b1a549c82ab2a0945ff456c41d134478a8337e1cf0201806bf84a96f40",
+      "bytes": 60072
+    },
+    {
+      "filename": "L2-Light.ttf",
+      "public_path": "public/assets/fonts/L2-Light.ttf",
+      "sha256": "b233d7cab47b6b481aaf5448a1672be8f1cd68a97a9c28a8b6944998235e03c9",
+      "bytes": 718084
+    },
+    {
+      "filename": "L2-Regular.ttf",
+      "public_path": "public/assets/fonts/L2-Regular.ttf",
+      "sha256": "74028dc1c83dfacaa3f121c7e78cb55dd77a22caac2aac6744e406f5c8b97d85",
+      "bytes": 714204
+    },
+    {
+      "filename": "L2-Semibold.ttf",
+      "public_path": "public/assets/fonts/L2-Semibold.ttf",
+      "sha256": "7b5c3dd7ca20ee28242104058faad20412ead4fce7842a0c48e2a288d4021315",
+      "bytes": 710120
+    },
+    {
+      "filename": "NotoSansCJKsc-Bold.otf",
+      "public_path": "public/assets/fonts/NotoSansCJKsc-Bold.otf",
+      "sha256": "987bbf3c9e787884b48d9f473d2cef63c6a13e034f0e2bacb272d62a9da177b7",
+      "bytes": 940412
+    },
+    {
+      "filename": "NotoSansCJKsc-Regular.otf",
+      "public_path": "public/assets/fonts/NotoSansCJKsc-Regular.otf",
+      "sha256": "4225be09d992d39355dcd3da361b9f2c42e7674caed3f3fce7f922280fec11d6",
+      "bytes": 913652
+    }
+  ]
+}

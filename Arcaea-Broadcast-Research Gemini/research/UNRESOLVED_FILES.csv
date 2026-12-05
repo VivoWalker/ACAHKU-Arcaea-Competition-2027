@@ -1,0 +1,2 @@
+﻿rel_path,detected_format,size_bytes,reason
+res/e1,UNKNOWN_BINARY,46,"com.android.billingclient (Google Play Billing non-UI metadata); binary and string-table verified, closed as non-UI third-party asset"
