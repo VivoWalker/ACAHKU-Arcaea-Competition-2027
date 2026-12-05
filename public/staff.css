@@ -1,0 +1,101 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #fbf6ff;
+  background: #191623;
+  --muted: #d4c4df;
+  --line: #51445e;
+  --accent: #e8d4f7;
+  --focus: #ffe4a5;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; line-height: 1.5; }
+a { color: var(--accent); text-underline-offset: .22em; }
+header, main { padding-inline: max(1.15rem, calc((100% - 72rem) / 2)); }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .45rem 1.5rem;
+  padding-block: .9rem;
+  background: #231c30;
+  border-bottom: 1px solid var(--line);
+}
+header > a { font-weight: 650; text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; }
+nav [aria-current] { color: #fff; font-weight: 700; }
+main { padding-block: 1.5rem 4rem; }
+.page-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+h1, h2, h3, p { margin-top: 0; overflow-wrap: anywhere; }
+h1 { font: 500 clamp(2.35rem, 5vw, 3.6rem)/1.1 Georgia, serif; margin-bottom: .75rem; }
+h2 { font-size: 1.35rem; margin-bottom: .5rem; }
+h3 { font-size: 1.06rem; margin-bottom: .5rem; }
+section + section { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.3rem; }
+#sections { margin-bottom: 1.35rem; border-bottom: 1px solid var(--line); padding-bottom: .8rem; }
+#status { padding: .5rem .75rem; border-inline-start: 3px solid var(--accent); background: #2e243b; }
+#status[data-error] { border-color: #ffb4c1; color: #ffd8df; }
+.muted { color: var(--muted); }
+label { display: grid; gap: .25rem; min-width: 0; }
+button, input, select, textarea { font: inherit; }
+input, select, textarea {
+  width: 100%;
+  max-width: 100%;
+  padding: .47rem .58rem;
+  border: 1px solid #766784;
+  border-radius: .25rem;
+  background: #21192c;
+  color: inherit;
+}
+textarea { resize: vertical; }
+button {
+  align-self: end;
+  width: fit-content;
+  padding: .42rem .72rem;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  color: #201729;
+  background: var(--accent);
+  cursor: pointer;
+}
+button:hover { background: #fff0ff; }
+button:disabled { opacity: .55; cursor: default; }
+button.secondary, #sign-out { color: var(--accent); background: transparent; border-color: #766784; }
+button.secondary:hover, #sign-out:hover { background: #30253c; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+form { margin: .5rem 0; }
+#pair { max-width: 28rem; }
+#pair button { margin-block: .65rem; }
+.stack { display: grid; align-content: start; gap: .6rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .7rem; }
+.row { display: flex; flex-wrap: wrap; align-items: end; gap: .45rem .6rem; }
+.row > label { flex: 1 1 10rem; }
+.row form { margin: 0; }
+.table-wrap { overflow-x: auto; margin-block: .5rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: .46rem .55rem; overflow-wrap: anywhere; }
+th { white-space: nowrap; color: var(--muted); font-size: .875rem; }
+td:first-child, th:first-child { padding-inline-start: 0; }
+td:last-child, th:last-child { padding-inline-end: 0; }
+td form { margin: 0; }
+td p { margin: .32rem 0; }
+details { margin: .55rem 0; }
+summary { cursor: pointer; color: var(--accent); }
+fieldset { min-width: 0; margin: 0; padding: .6rem .65rem .75rem; border: 1px solid var(--line); }
+legend { padding: 0 .2rem; }
+.sheet { margin-top: .8rem; }
+.sheet input { min-width: 4.8rem; }
+.sheet td:nth-child(2) { min-width: 9rem; }
+.number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 550px) {
+  th, td { padding-inline: .3rem; }
+  .page-heading { align-items: center; }
+  .sheet table, .song-selection table { table-layout: fixed; }
+  .sheet th, .song-selection th { white-space: normal; }
+  .sheet th:first-child, .sheet th:last-child, .song-selection th:first-child { width: 24%; }
+  .sheet td:nth-child(2) { min-width: 0; }
+  .sheet .row > label { flex-basis: 100%; }
+  .sheet .number { font-size: .8rem; }
+}
