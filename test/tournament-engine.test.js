@@ -1,0 +1,309 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
+import {
+  applyAction,
+  buildOperatorState,
+  buildPublicState,
+  computeQualifierTop8,
+  computeScoreEntry,
+  getQualifierLinkPlayGroups,
+  rankQualifierRound,
+  resolveQualifierPlan,
+} from '../lib/tournament-engine.js';
+
+function seedPlayers(state, count) {
+  let s = state;
+  for (let i = 1; i <= count; i++) {
+    s = applyAction(s, {
+      type: 'upsert-player',
+      player: {
+        id: `pl-${i}`,
+        checkInNo: i,
+        name: `Player_${String(i).padStart(2, '0')}`,
+        ptt: 12.0 + i * 0.02,
+        group: i % 2 === 1 ? 'A' : 'B',
+      },
+    });
+  }
+  return s;
+}
+
+test('computeScoreEntry implements exact Proposal formula and detects note sum mismatch', () => {
+  const res = computeScoreEntry({ pure: 990, shinyPure: 980, far: 10, lost: 0 }, 1000);
+  // floor(10,000,000 * (990 + 0.5*10) / 1000) + 980 = 9,950,000 + 980 = 9,950,980
+  assert.equal(res.score, 9950980);
+  assert.equal(res.grade.code, 'EX+');
+  assert.equal(res.clearType.code, 'FR');
+  assert.equal(res.noteCountWarning, false);
+
+  const mismatch = computeScoreEntry({ pure: 900, shinyPure: 850, far: 10, lost: 0 }, 1000);
+  assert.equal(mismatch.noteCountWarning, true);
+});
+
+test('Qualifier Plan A (<=20): Stage 1 Top 4 advance, Revival has zero carryover and fills Seeds #5-#8', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 10);
+  assert.equal(resolveQualifierPlan(state.qualifier), 'plan-a');
+
+  // Verify 4-player LinkPlay groups (10 players -> 4, 4, 2)
+  const s1Groups = getQualifierLinkPlayGroups(state, 'stage1');
+  assert.deepEqual(s1Groups.map((g) => g.players.length), [4, 4, 2]);
+
+  // Enter Stage 1 scores across 3 songs (pl-1..pl-10 descending scores)
+  for (let i = 1; i <= 10; i++) {
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, {
+        type: 'record-qualifier-score',
+        playerId: `pl-${i}`,
+        round: 'stage1',
+        slot,
+        manualScore: true,
+        score: 9950000 - i * 10000,
+      });
+    }
+  }
+
+  const s1Rank = rankQualifierRound(state, 'stage1');
+  assert.equal(s1Rank.rows.slice(0, 4).map((r) => r.playerId).join(','), 'pl-1,pl-2,pl-3,pl-4');
+
+  // Revival LinkPlay groups must automatically exclude Stage 1 Top 4 (6 remaining -> 4, 2)
+  const revGroups = getQualifierLinkPlayGroups(state, 'revival');
+  assert.equal(revGroups.length, 2);
+  assert.deepEqual(revGroups.map((g) => g.players.length), [4, 2]);
+
+  // Give pl-10 the highest scores in Revival (proving zero carryover from Stage 1!)
+  for (let i = 5; i <= 10; i++) {
+    const base = i === 10 ? 9990000 : (9900000 - i * 5000);
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, {
+        type: 'record-qualifier-score',
+        playerId: `pl-${i}`,
+        round: 'revival',
+        slot,
+        manualScore: true,
+        score: base,
+      });
+    }
+  }
+
+  const top8 = computeQualifierTop8(state);
+  assert.equal(top8.seededTop8.length, 8);
+  assert.deepEqual(top8.seededTop8.map((e) => e.playerId), [
+    'pl-1', 'pl-2', 'pl-3', 'pl-4', 'pl-10', 'pl-5', 'pl-6', 'pl-7',
+  ]);
+  assert.equal(top8.seededTop8[4].seed, 5);
+});
+
+test('Qualifier cutoff tie detection and tiebreaker resolution', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 6);
+  // Make pl-4 and pl-5 tie at 4th place in Stage 1
+  const scores = [9990000, 9980000, 9970000, 9950000, 9950000, 9900000];
+  for (let i = 1; i <= 6; i++) {
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, {
+        type: 'record-qualifier-score',
+        playerId: `pl-${i}`,
+        round: 'stage1',
+        slot,
+        manualScore: true,
+        score: scores[i - 1],
+      });
+    }
+  }
+
+  const tiedRank = rankQualifierRound(state, 'stage1');
+  assert.equal(tiedRank.hasCutoffTie, true);
+  assert.deepEqual(tiedRank.tiedPlayerIds, ['pl-4', 'pl-5']);
+
+  state = applyAction(state, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: 'tb-1', playerIds: ['pl-4', 'pl-5'] });
+  const tbId = state.qualifier.tiebreaks[0].id;
+  state = applyAction(state, {
+    type: 'record-qualifier-tiebreak-score',
+    tiebreakId: tbId,
+    scores: { 'pl-4': 9910000, 'pl-5': 9960000 },
+    confirmed: true,
+  });
+
+  const resolvedRank = rankQualifierRound(state, 'stage1');
+  assert.equal(resolvedRank.hasCutoffTie, false);
+  assert.equal(resolvedRank.rows[3].playerId, 'pl-5');
+});
+
+test('Qualifier Plan B (>20 players): splits Group A and Group B and advances top 4 from each', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 22);
+  assert.equal(resolveQualifierPlan(state.qualifier), 'plan-b');
+
+  for (const p of state.qualifier.players) {
+    const round = p.group === 'A' ? 'groupA' : 'groupB';
+    const base = 9980000 - p.checkInNo * 1000;
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, {
+        type: 'record-qualifier-score',
+        playerId: p.id,
+        round,
+        slot,
+        manualScore: true,
+        score: base,
+      });
+    }
+  }
+
+  const top8 = computeQualifierTop8(state);
+  assert.equal(top8.plan, 'plan-b');
+  assert.equal(top8.seededTop8.length, 8);
+  assert.equal(top8.seededTop8.filter((x) => x.sourceRound === 'groupA').length, 4);
+  assert.equal(top8.seededTop8.filter((x) => x.sourceRound === 'groupB').length, 4);
+
+  // Auto-normalize activeRound in derived snapshot and on set-qualifier-plan
+  assert.equal(buildOperatorState(state).derived.activeRound, 'groupA');
+  state = applyAction(state, { type: 'set-qualifier-plan', plan: 'plan-a' });
+  assert.equal(state.qualifier.activeRound, 'stage1');
+  state = applyAction(state, { type: 'set-qualifier-plan', plan: 'plan-b' });
+  assert.equal(state.qualifier.activeRound, 'groupA');
+});
+
+test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks, and GF podium', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 8);
+  for (let i = 1; i <= 8; i++) {
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, {
+        type: 'record-qualifier-score',
+        playerId: `pl-${i}`,
+        round: 'stage1',
+        slot,
+        manualScore: true,
+        score: 9990000 - i * 5000,
+      });
+    }
+  }
+  for (let i = 5; i <= 8; i++) {
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, {
+        type: 'record-qualifier-score',
+        playerId: `pl-${i}`,
+        round: 'revival',
+        slot,
+        manualScore: true,
+        score: 9960000 - i * 5000,
+      });
+    }
+  }
+  state = applyAction(state, { type: 'lock-qualifier-top8' });
+
+  // Helper to record 3 songs for a match and complete it (p1Wins=true -> p1 gets higher score)
+  const playMatch = (matchId, winnerSide) => {
+    const s1 = winnerSide === 'p1' ? 9980000 : 9950000;
+    const s2 = winnerSide === 'p2' ? 9980000 : 9950000;
+    for (let slot = 0; slot < 3; slot++) {
+      state = applyAction(state, { type: 'record-match-score', matchId, slot, playerIndex: 0, manualScore: true, score: s1 });
+      state = applyAction(state, { type: 'record-match-score', matchId, slot, playerIndex: 1, manualScore: true, score: s2 });
+    }
+    state = applyAction(state, { type: 'complete-match', matchId });
+  };
+
+  // R1 upsets: Seed 8 beats Seed 1 in W-R1-M1! Seeds 2, 3, 4 win others.
+  // Winners: #2 (pl-2), #3 (pl-3), #4 (pl-4), #8 (pl-8)
+  // Losers:  #1 (pl-1), #5 (pl-5), #6 (pl-6), #7 (pl-7)
+  playMatch('W-R1-M1', 'p2'); // #8 beats #1
+  playMatch('W-R1-M2', 'p1'); // #2 beats #7
+  playMatch('W-R1-M3', 'p1'); // #3 beats #6
+  playMatch('W-R1-M4', 'p1'); // #4 beats #5
+
+  const byId = () => new Map(state.tournament.matches.map((m) => [m.id, m]));
+  // Dynamic re-seeding in W-R2: highest vs lowest -> #2 vs #8, #3 vs #4!
+  assert.deepEqual(byId().get('W-R2-M1').seeds, [2, 8]);
+  assert.deepEqual(byId().get('W-R2-M2').seeds, [3, 4]);
+  // Dynamic re-seeding in L-R1: #1 vs #7, #5 vs #6!
+  assert.deepEqual(byId().get('L-R1-M1').seeds, [1, 7]);
+  assert.deepEqual(byId().get('L-R1-M2').seeds, [5, 6]);
+
+  // Complete W-R2 & L-R1
+  playMatch('W-R2-M1', 'p1'); // #2 wins, #8 drops to losers
+  playMatch('W-R2-M2', 'p2'); // #4 wins, #3 drops to losers
+  playMatch('L-R1-M1', 'p1'); // #1 wins, #7 out (7th-8th)
+  playMatch('L-R1-M2', 'p1'); // #5 wins, #6 out (7th-8th)
+
+  // Dynamic re-seeding in L-R2 (pool: #1, #3, #5, #8 -> #1 vs #8, #3 vs #5)
+  assert.deepEqual(byId().get('L-R2-M1').seeds, [1, 8]);
+  assert.deepEqual(byId().get('L-R2-M2').seeds, [3, 5]);
+  assert.deepEqual(byId().get('W-F').seeds, [2, 4]);
+
+  // Complete W-F & L-R2
+  playMatch('W-F', 'p1'); // #2 to GF, #4 to L-F
+  playMatch('L-R2-M1', 'p1'); // #1 wins
+  playMatch('L-R2-M2', 'p1'); // #3 wins
+  assert.deepEqual(byId().get('L-R3').seeds, [1, 3]);
+
+  // L-R3 -> L-F -> GF
+  playMatch('L-R3', 'p1'); // #1 wins
+  assert.deepEqual(byId().get('L-F').seeds, [1, 4]);
+  playMatch('L-F', 'p1'); // #1 wins, #4 takes 3rd!
+  assert.deepEqual(byId().get('GF').seeds, [1, 2]);
+
+  // Test exact tie in GF -> must reject complete-match until tiebreak confirmed
+  for (let slot = 0; slot < 3; slot++) {
+    state = applyAction(state, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 0, manualScore: true, score: 9975000 });
+    state = applyAction(state, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 1, manualScore: true, score: 9975000 });
+  }
+  assert.throws(() => applyAction(state, { type: 'complete-match', matchId: 'GF' }), /tiebreak/i);
+
+  state = applyAction(state, { type: 'add-match-tiebreak', matchId: 'GF', songId: 'tb-2' });
+  state = applyAction(state, {
+    type: 'record-match-tiebreak-score',
+    matchId: 'GF',
+    entries: [{ score: 9980000, manualScore: true }, { score: 9990000, manualScore: true }],
+    confirmed: true,
+  });
+  state = applyAction(state, { type: 'complete-match', matchId: 'GF' });
+
+  const standings = buildPublicState(state).derived.finalStandings;
+  assert.equal(standings[0].place, '1st');
+  assert.equal(standings[0].playerId, 'pl-2');
+  assert.equal(standings[1].place, '2nd');
+  assert.equal(standings[1].playerId, 'pl-1');
+  assert.equal(standings[2].place, '3rd');
+  assert.equal(standings[2].playerId, 'pl-4');
+});
+
+test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redaction', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 8);
+  state = applyAction(state, { type: 'lock-qualifier-top8' });
+  state = applyAction(state, { type: 'draw-match-pool', matchId: 'W-R1-M1', seed: 'test-seed-1' });
+
+  const pool = state.tournament.matches.find((m) => m.id === 'W-R1-M1').songSelection.drawnPool;
+  assert.equal(pool.length, 8);
+
+  // Ban two songs, pick banned song must throw
+  state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', p1Ban: pool[0], p2Ban: pool[1] });
+  assert.throws(
+    () => applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', p1Pick: pool[0] }),
+    /banned/i
+  );
+
+  // Valid picks + secret host 3rd track
+  state = applyAction(state, {
+    type: 'ban-pick-action',
+    matchId: 'W-R1-M1',
+    p1Pick: pool[2],
+    p2Pick: pool[3],
+    hostPick: 'gf-8',
+    revealHostPick: false,
+  });
+
+  // Public state must hide unrevealed hostPick & songs[2]
+  const pub = buildPublicState(state);
+  const pubMatch = pub.tournament.matches.find((m) => m.id === 'W-R1-M1');
+  assert.equal(pubMatch.hostPickStatus, 'designated-hidden');
+  assert.equal(pubMatch.songSelection.hostPick, null);
+  assert.equal(pubMatch.songs[2], null);
+  assert.equal(pubMatch.songs[0], pool[2]);
+  assert.equal(pubMatch.songs[1], pool[3]);
+
+  // Once revealed, public state exposes songs[2] and hostPick
+  state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', revealHostPick: true });
+  const pubAfter = buildPublicState(state);
+  const pubMatchAfter = pubAfter.tournament.matches.find((m) => m.id === 'W-R1-M1');
+  assert.equal(pubMatchAfter.hostPickStatus, 'revealed');
+  assert.equal(pubMatchAfter.songSelection.hostPick, 'gf-8');
+  assert.equal(pubMatchAfter.songs[2], 'gf-8');
+});

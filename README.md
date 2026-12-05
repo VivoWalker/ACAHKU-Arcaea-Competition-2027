@@ -6,7 +6,7 @@ The production console and OBS graphics for the 2027 Arcaea competition organise
 
 ## Run locally
 
-With Node.js 24.2 or later in the 24.x series installed, run these commands from the repository root.
+Requires **Node.js 24.2 or later** in the 24.x series (see `.nvmrc`).
 
 ```sh
 npm ci
