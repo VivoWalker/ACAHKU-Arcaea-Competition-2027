@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="conflict">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Broadcast Overlay · ACAHKU Arcaea Competition 2027</title>
+  <link rel="stylesheet" href="/overlay/arcaea-overlay.css">
+  <link rel="stylesheet" href="/overlay/overlay-scenes.css">
+</head>
+<body class="bg-game">
+  <div id="stage-root">
+    <div id="canvas" class="arc-app" data-scene="start">
+      <div class="arc-scene-bg" id="sceneBg"></div>
+      <div id="sceneViewport" class="scene-viewport"></div>
+      <div id="countdownLayer" class="cd-overlay" aria-live="polite"></div>
+      <canvas id="crystalBeamCanvas" class="crystal-beam-canvas" width="1920" height="1080" aria-hidden="true"></canvas>
+      <div id="shutterMount"></div>
+      <div class="offline-notice" id="offlineNotice">STREAM SYNC RECONNECTING...</div>
+    </div>
+  </div>
+
+  <script src="/js/arcaea-score-rules.js"></script>
+  <script src="/js/arcaea-motion.js"></script>
+  <script src="/js/arcaea-components.js"></script>
+  <script src="/overlay/overlay-app.js"></script>
+</body>
+</html>

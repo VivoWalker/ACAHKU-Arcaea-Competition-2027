@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scorekeeper · ACAHKU Arcaea Competition 2027</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/scorekeeper/scorekeeper.css">
+</head>
+<body>
+  <div class="studio-wrap">
+    <header class="studio-topbar">
+      <div class="studio-brand">
+        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU">
+        <div>
+          <div class="studio-eyebrow">UG103 Arbiter Terminal</div>
+          <h1 class="studio-title">Arcaea Scorekeeper Desk</h1>
+        </div>
+      </div>
+      <nav class="studio-nav">
+        <a class="nav-pill" href="/">Hub</a>
+        <a class="nav-pill" href="/control/">Director Control</a>
+        <a class="nav-pill active" href="/scorekeeper/">Scorekeeper</a>
+        <a class="nav-pill" href="/host/">MC / Host</a>
+        <span class="status-dot" id="skConn">SSE CONNECTING...</span>
+      </nav>
+    </header>
+
+    <div id="skToast" class="sk-toast" hidden></div>
+
+    <div class="studio-card" style="margin-bottom:18px;">
+      <div class="sk-mode-row">
+        <div class="btn-group">
+          <button type="button" class="btn active" data-skmode="de">Double Elimination (1v1 Match)</button>
+          <button type="button" class="btn" data-skmode="qualifier">Qualifier (4-Player LinkPlay)</button>
+        </div>
+        <div id="skMetaSummary" style="font-size:14px;color:var(--studio-muted);"></div>
+      </div>
+    </div>
+
+    <div id="skContent"></div>
+  </div>
+
+  <script src="/js/arcaea-score-rules.js"></script>
+  <script src="/scorekeeper/scorekeeper.js"></script>
+</body>
+</html>

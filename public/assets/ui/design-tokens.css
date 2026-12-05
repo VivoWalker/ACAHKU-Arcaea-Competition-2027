@@ -1,0 +1,154 @@
+/* Authoritative Arcaea Broadcast Design Tokens — generated 1:1 from research/DESIGN_TOKENS.json */
+:root {
+  /* [Verified] assets/layouts/**/*.csb (37 occurrences) */
+  --arc-ink-primary-dark: #352D3D;
+  /* [Verified] assets/layouts/results/Results.csb (nextText/shareText/retryText) */
+  --arc-ink-button: #463C55;
+  /* [Verified] assets/layouts/**/*.csb (12 occurrences) */
+  --arc-ink-secondary: #51485C;
+  /* [Verified] assets/layouts/multiplayer/MultiplayerInGameLayer.csb (name) */
+  --arc-ink-on-dark: #EEE7EF;
+  /* [Verified] assets/layouts/results/Results.csb (scoreLabel, songNameLabel) */
+  --arc-ink-white: #FFFFFF;
+  /* [Verified] assets/img/multiplayer/shape-mask.svg */
+  --arc-surface-mask-plum: #4C4555;
+  /* [Observed] assets/layouts/1080/results/res_scoresection.png */
+  --arc-surface-result-plum: #473355;
+  /* [Proposed] assets/layouts/1080/songselect/song_score_tab.png & startup/main_glass.png */
+  --arc-surface-glass-light: rgba(244, 240, 248, 0.86);
+  /* [Proposed] assets/layouts/1080/results/res_scoresection.png & bg_select_dark.jpg */
+  --arc-surface-glass-dark: rgba(22, 17, 30, 0.84);
+  /* [Proposed] assets/layouts/1080/songselect/song_cell_selected_piece.png */
+  --arc-border-glass: rgba(232, 226, 244, 0.42);
+  /* [Observed] assets/img/1080/bg_select_light.jpg */
+  --arc-theme-light-bg: #E1D9E7;
+  /* [Observed] assets/img/1080/bg_select_dark.jpg */
+  --arc-theme-conflict-bg: #3E2E56;
+  /* [Observed] assets/img/bg_colorless.jpg */
+  --arc-theme-colorless-bg: #E0DADF;
+  /* [Observed] assets/img/bg_byd_dark.jpg */
+  --arc-theme-beyond-bg: #141017;
+  /* [Verified] assets/layouts/**/*.csb (6 occurrences) & top_button.png */
+  --arc-theme-light-accent: #50A0A0;
+  /* [Verified] assets/layouts/**/*.csb (8 occurrences) */
+  --arc-theme-conflict-accent: #7547A1;
+  /* [Observed] assets/layouts/1080/topbar/top_button.png */
+  --arc-accent-cyan: #006BAA;
+  /* [Observed] assets/layouts/1080/topbar/top_button_max.png */
+  --arc-accent-magenta: #872160;
+  /* [Observed] assets/layouts/1080/topbar/top_button_settings.png */
+  --arc-accent-plum-muted: #6B5072;
+  /* [Observed] assets/img/songselect/1080/song_cell_corner_0.png */
+  --arc-diff-pst: #30B5DF;
+  /* [Observed] assets/layouts/1080/songselect/difficulty_selector_0.png */
+  --arc-diff-pst-badge: #43A7C9;
+  /* [Observed] assets/img/songselect/1080/song_cell_corner_1.png */
+  --arc-diff-prs: #99C245;
+  /* [Observed] assets/img/songselect/1080/song_cell_corner_2.png */
+  --arc-diff-ftr: #A13680;
+  /* [Observed] assets/img/songselect/1080/song_cell_corner_3.png */
+  --arc-diff-byd: #C90513;
+  /* [Verified] assets/layouts/songselect/DifficultySelector.csb & results/Results.csb */
+  --arc-diff-byd-outline: #B5122E;
+  /* [Observed] assets/img/songselect/1080/song_cell_corner_4.png */
+  --arc-diff-etr: #5F3C88;
+  /* [Verified] assets/layouts/results/Results.csb (pureLabel-fullnolocalize) */
+  --arc-judge-pure: #7E74A2;
+  /* [Verified] assets/layouts/results/Results.csb (farLabel-fullnolocalize) */
+  --arc-judge-far: #A67259;
+  /* [Verified] assets/layouts/results/Results.csb (lostLabel-fullnolocalize) */
+  --arc-judge-lost: #957885;
+  /* [Observed] assets/img/clear_pure.png */
+  --arc-clear-pure: #2F737B;
+  /* [Observed] assets/img/clear_full.png */
+  --arc-clear-full: #93679B;
+  /* [Observed] assets/img/clear_normal.png */
+  --arc-clear-normal: #8E8BA8;
+  /* [Observed] assets/img/clear_fail.png */
+  --arc-clear-fail: #843850;
+  /* [Observed] assets/layouts/multiplayer/ingame/V1/1-position.png */
+  --arc-rank-1st: #C09B3B;
+  /* [Observed] assets/layouts/multiplayer/ingame/V1/2-position.png */
+  --arc-rank-2nd: #969BA3;
+  /* [Observed] assets/layouts/multiplayer/ingame/V1/3-position.png */
+  --arc-rank-3rd: #C16F42;
+  /* [Observed] assets/layouts/multiplayer/ingame/V1/4-position.png */
+  --arc-rank-4th: #8C5485;
+  /* [Verified] assets/layouts/multiplayer/MultiplayerInGameLayer.csb (score_diff) */
+  --arc-diff-lead-outline: #BD2D2D;
+  /* [Verified] assets/layouts/**/*.csb (9 occurrences) */
+  --arc-alert-crimson: #E95757;
+  /* [Verified] assets/Fonts/Exo-*.ttf & DifficultySelector.csb */
+  --arc-font-display: 'Exo 2', 'Exo', 'Segoe UI', sans-serif;
+  /* [Verified] assets/layouts/results/Results.csb (scoreLabel) & MultiplayerInGameLayer.csb (name) */
+  --arc-font-score: 'Jost', 'GeosansLight', 'Exo 2', sans-serif;
+  /* [Verified] assets/Fonts/ & Results.csb / TopBar.csb */
+  --arc-font-ui-cjk: 'Noto Sans SC', 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang SC', sans-serif;
+  /* [Proposed] assets/layouts/results/Results.csb (scoreLabel: 60) */
+  --arc-text-score-lg: 68px;
+  /* [Proposed] assets/layouts/results/Results.csb (songNameLabel: 48) */
+  --arc-text-title-xl: 56px;
+  /* [Proposed] assets/layouts/songselect/DifficultySelector.csb (32) & Results.csb (28) */
+  --arc-text-heading-md: 36px;
+  /* [Proposed] assets/layouts/results/Results.csb (pure/far/lost/next: 20-22) */
+  --arc-text-body-sm: 24px;
+  /* [Verified] assets/img/grade_diamond_back.png & layouts/multiplayer/char_diamond.png */
+  --arc-angle-diamond: 45deg;
+  /* [Verified] assets/img/multiplayer/shape-mask.svg */
+  --arc-angle-chamfer: 61.36deg;
+  /* [Proposed] assets/layouts/mainmenu/main_button.png & confirm-button.png */
+  --arc-clip-chamfer-panel: polygon(28px 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 28px 100%, 0 50%);
+  /* [Proposed] assets/img/songselect/1080/song_cell_corner_2.png & shape-mask.svg */
+  --arc-clip-slash-card: polygon(36px 0, 100% 0, calc(100% - 36px) 100%, 0 100%);
+  /* [Verified] assets/layouts/results/Results.csb (songNameLabel) */
+  --arc-shadow-text: 0 2px 4px rgba(20, 20, 20, 0.72);
+  /* [Proposed] assets/img/unlock_shadow.png & layouts/world/stamina_pip_shadow.png */
+  --arc-shadow-panel: 0 14px 36px rgba(14, 10, 24, 0.48);
+  /* [Proposed] assets/startup/main_glass.png & layouts/1080/songselect/song_score_tab.png */
+  --arc-backdrop-blur: blur(14px) saturate(1.15);
+  /* [Proposed] StartScreen.csb (1280x720) & OBS 1080p target */
+  --arc-canvas-width: 1920px;
+  /* [Proposed] StartScreen.csb (1280x720) & OBS 1080p target */
+  --arc-canvas-height: 1080px;
+  /* [Proposed] Reference repo common.css & 1080p overscan safe zone */
+  --arc-safe-margin-x: 64px;
+  /* [Proposed] SideDialog.csb / SongSelectionCell.csb */
+  --arc-motion-fast: 240ms;
+  /* [Verified] assets/layouts/ingame/PauseOverlay.csb (30f) & SongSelectionCell.csb (25f unlock) */
+  --arc-motion-medium: 500ms;
+  /* [Verified] assets/layouts/dialog/side/SideDialog.csb & GameEnd.csb */
+  --arc-motion-scene: 667ms;
+  /* [Verified] assets/layouts/**/*.csb (139 keyframes) */
+  --arc-ease-cubic-out: cubic-bezier(0.215, 0.610, 0.355, 1.000);
+  /* [Verified] assets/layouts/**/*.csb (251 keyframes) */
+  --arc-ease-quad-out: cubic-bezier(0.250, 0.460, 0.450, 0.940);
+  /* [Verified] assets/layouts/**/*.csb (402 keyframes) */
+  --arc-ease-sine-inout: cubic-bezier(0.445, 0.050, 0.550, 0.950);
+}
+
+[data-theme="light"] {
+  --arc-theme-bg: #E1D9E7;
+  --arc-theme-surface: rgba(244, 240, 248, 0.88);
+  --arc-theme-ink: #352D3D;
+  --arc-theme-ink-muted: #51485C;
+  --arc-theme-accent: #50A0A0;
+  --arc-theme-border: rgba(70, 60, 85, 0.28);
+}
+
+:root, [data-theme="conflict"] {
+  --arc-theme-bg: #3E2E56;
+  --arc-theme-surface: rgba(24, 18, 34, 0.86);
+  --arc-theme-ink: #EEE7EF;
+  --arc-theme-ink-muted: #C4B7D2;
+  --arc-theme-accent: #7547A1;
+  --arc-theme-border: rgba(232, 226, 244, 0.36);
+}
+
+[data-theme="beyond"] {
+  --arc-theme-bg: #141017;
+  --arc-theme-surface: rgba(28, 12, 18, 0.88);
+  --arc-theme-ink: #FFF2F4;
+  --arc-theme-ink-muted: #D8AEB5;
+  --arc-theme-accent: #B5122E;
+  --arc-theme-border: rgba(181, 18, 46, 0.52);
+}
