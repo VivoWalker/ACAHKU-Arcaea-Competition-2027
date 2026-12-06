@@ -30,10 +30,10 @@
       <div class="studio-card">
         <h2>OBS Studio Browser Source Setup (1920 × 1080)</h2>
         <p style="margin:0 0 12px;color:var(--studio-muted);font-size:14px;">
-          Add a single persistent OBS <strong>Browser Source</strong> at <code>1920 × 1080</code> pointing to the transparent Master Router below. All gameplay and webcam apertures cut clean <code>alpha = 0</code> windows automatically via SVG <code>#capture-mask</code>.
+          Point one persistent OBS <strong>Browser Source</strong> at <code>1920 × 1080</code> to the Master Router below; SVG <code>#capture-mask</code> cuts <code>alpha = 0</code> gameplay/webcam apertures automatically.
         </p>
         <code class="code-line" id="obsLiveUrl">http://127.0.0.1:3000/overlay/live.html?obs=1</code>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+        <div class="broadcast-actions" style="margin-top:14px;">
           <a class="btn primary" href="/overlay/live.html?obs=1&bg=checker" target="_blank">Preview Transparent Overlay</a>
           <a class="btn" href="/overlay/live.html" target="_blank">Preview Full-Canvas Overlay</a>
           <a class="btn" href="/overlay/">Open broadcast standby screen →</a>
@@ -50,26 +50,15 @@
 
     <section class="hub-grid">
       <article class="role-card">
-        <div>
-          <h3>Director Control Desk</h3>
-          <p>Switch all 19 live broadcast scenes, select Light/Conflict/Beyond themes, run the 3-2-1 countdown &amp; song roulette, draw 8-song pools, manage Ban/Pick, and advance the 14-match Double Elimination bracket.</p>
-        </div>
+        <div><h3>Director Control Desk</h3><p>Switch all 19 live broadcast scenes, Light/Conflict/Beyond themes, countdown &amp; roulette, 8-song Ban/Pick, and 14-match DE bracket.</p></div>
         <a class="role-cta" href="/control/">Open Director Control →</a>
       </article>
-
       <article class="role-card">
-        <div>
-          <h3>UG103 Arbiter Scorekeeper</h3>
-          <p>Touch-ready scoring terminal for Qualifier 4-player LinkPlay groups and 1v1 Double Elimination matches using the official <code>PURE / Shiny PURE / FAR / LOST</code> formula.</p>
-        </div>
+        <div><h3>UG103 Arbiter Scorekeeper</h3><p>Touch-ready scoring for 4-player LinkPlay groups, 1v1 DE matches, and tiebreakers using official PURE / Shiny PURE / FAR / LOST math.</p></div>
         <a class="role-cta" href="/scorekeeper/">Open Scorekeeper →</a>
       </article>
-
       <article class="role-card">
-        <div>
-          <h3>MC &amp; Host Desk</h3>
-          <p>Live match cue sheet, Qualifier Top-4 cutlines, chart constants &amp; BPM, prize list, and private preview of the pre-designated Host Secret 3rd Song before stream reveal.</p>
-        </div>
+        <div><h3>MC &amp; Host Desk</h3><p>Live match cue sheet, Top-4 cutlines, chart constants, prize list, and private Host Secret 3rd Song reveal controls.</p></div>
         <a class="role-cta" href="/host/">Open Host Desk →</a>
       </article>
     </section>
@@ -82,49 +71,34 @@
 
   <script>
     (function () {
-      const origin = window.location.origin;
-      document.getElementById('obsLiveUrl').textContent = `${origin}/overlay/live.html?obs=1`;
-
+      document.getElementById('obsLiveUrl').textContent = `${location.origin}/overlay/live.html?obs=1`;
       const scenes = [
         'start', 'intermission', 'arcaea-trailer', 'qualifier-waiting', 'qualifier-match',
         'qualifier-processing', 'qualifier-tiebreak-announcement', 'double-elimination-waiting',
         'song-selection', 'double-elimination-match', 'double-elimination-processing',
         'song-result', 'result', 'double-elimination-tiebreak-announcement', 'bracket',
-        'grand-final-announcement', 'grand-final-totals', 'grand-final-video', 'final-standings'
+        'grand-final-announcement', 'grand-final-totals', 'grand-final-video', 'final-standings',
       ];
       document.getElementById('sceneLinks').innerHTML = scenes.map((s) =>
         `<a class="scene-chip" href="/overlay/live.html?scene=${encodeURIComponent(s)}" target="_blank">${s}</a>`
       ).join('');
-
       const statusEl = document.getElementById('hubStatus');
       const summaryEl = document.getElementById('eventSummary');
-
-      function renderSummary(st) {
+      const render = (st) => {
         if (!st) return;
         const ev = st.event || {};
-        const qCount = st.qualifier?.players?.length || 0;
-        const plan = st.derived?.plan === 'plan-b' ? 'Plan B (>20 players)' : 'Plan A (≤20 players)';
-        const mid = st.tournament?.currentMatchId || '—';
-        summaryEl.innerHTML = `
-          <div><strong>Event:</strong> ${ev.title || 'ACAHKU Arcaea Competition 2027'}</div>
-          <div><strong>Schedule:</strong> ${ev.date || '2027-01-16'} · ${ev.time || '13:00 - 19:30'}</div>
-          <div><strong>Venue:</strong> ${ev.venue || 'UG103 / UG104'}</div>
-          <div><strong>Active Scene:</strong> <code>${st.scene}</code> · Theme: <code>${ev.theme || 'conflict'}</code></div>
-          <div><strong>Qualifier:</strong> ${qCount} players · ${plan} · Active Match: <code>${mid}</code></div>
-        `;
-      }
-
-      fetch('/api/public-state').then((r) => r.ok ? r.json() : null).then(renderSummary).catch(() => {});
-      const es = new EventSource('/api/events');
-      es.addEventListener('state', (evt) => {
-        statusEl.textContent = 'SSE LIVE';
-        statusEl.classList.remove('offline');
-        try { renderSummary(JSON.parse(evt.data)); } catch {}
-      });
-      es.onerror = () => {
-        statusEl.textContent = 'SSE RECONNECTING';
-        statusEl.classList.add('offline');
+        summaryEl.innerHTML = [
+          `<div><strong>Event:</strong> ${ev.title || 'ACAHKU Arcaea Competition 2027'}</div>`,
+          `<div><strong>Schedule:</strong> ${ev.date || '2027-01-16'} · ${ev.time || '13:00 - 19:30'}</div>`,
+          `<div><strong>Venue:</strong> ${ev.venue || 'UG103 / UG104'}</div>`,
+          `<div><strong>Active Scene:</strong> <code>${st.scene}</code> · Theme: <code>${ev.theme || 'conflict'}</code></div>`,
+          `<div><strong>Qualifier:</strong> ${st.qualifier?.players?.length || 0} players · ${st.derived?.plan === 'plan-b' ? 'Plan B (>20)' : 'Plan A (≤20)'} · Match: <code>${st.tournament?.currentMatchId || '—'}</code></div>`,
+        ].join('');
       };
+      fetch('/api/public-state').then((r) => (r.ok ? r.json() : null)).then(render).catch(() => {});
+      const es = new EventSource('/api/events');
+      es.addEventListener('state', (e) => { statusEl.textContent = 'SSE LIVE'; statusEl.classList.remove('offline'); try { render(JSON.parse(e.data)); } catch {} });
+      es.onerror = () => { statusEl.textContent = 'SSE RECONNECTING'; statusEl.classList.add('offline'); };
     })();
   </script>
 </body>
