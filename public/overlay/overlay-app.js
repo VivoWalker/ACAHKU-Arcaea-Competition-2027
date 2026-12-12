@@ -461,7 +461,7 @@
       }
     }
 
-    // The score, jacket, FAR and LOST counts are visible from the first frame.
+    // The score, jacket and judgement labels are visible from the first frame.
     reveal('.clear', 500, 620, [
       { opacity: 0, transform: 'scale(1.13)' },
       { opacity: 1, transform: 'scale(1)' },
@@ -475,7 +475,7 @@
       { opacity: 0, scale: 1.42 },
       { opacity: 1, scale: 1 },
     ]);
-    reveal('[data-judgement="pure"] > div', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('[data-judgement] > div', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
   }
 
   function paint() {
