@@ -1,0 +1,34 @@
+body::before {background:linear-gradient(100deg,#f7f4ffce,transparent 64%),url('/assets/ui/shards.svg') center/cover}
+.studio-title span {font-weight:300;margin-left:14px}
+.hub-intro {display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:6vw;padding:clamp(40px,7vh,120px) 3%;color:#372849;text-shadow:0 1px 6px white}
+.hub-intro h1 {max-width:14em;font:500 clamp(40px,4.7vw,75px)/1.14 var(--studio-display);letter-spacing:-.035em;text-wrap:balance}
+.hub-intro p {margin:3px 0;font-size:clamp(16px,1.45vw,22px)}
+#schedule {font-weight:600}
+.desk-links {display:grid;gap:12px;padding-right:48px}
+.desk-links a {display:flex;align-items:center;gap:20px;padding:18px 36px;clip-path:polygon(36px 0,100% 0,calc(100% - 36px) 100%,0 100%);background:#30243fed;color:white;font:500 clamp(18px,1.8vw,30px) var(--studio-display);border-block:2px solid #fff9;text-shadow:none;transition:transform .16s}
+.desk-links a::before {content:"";width:12px;height:12px;transform:rotate(45deg);border:2px solid currentColor}
+.desk-links a::after {content:"→";margin-left:auto}
+.desk-links a:first-child {background:#fcfafff5;color:#48395c;translate:48px}
+.desk-links a:nth-child(2) {translate:24px}
+.desk-links a:hover,.desk-links a:focus-visible {background:#37696e;color:white;text-decoration:none;transform:translateX(-8px)}
+.source,.actions,#sceneLinks>div {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.source {margin-bottom:18px;gap:20px}
+.source input {flex:1 1 280px;font-family:monospace}
+h2,h3 {margin:0}
+.source span,#summary {color:var(--studio-muted)}
+#summary {margin-left:auto}
+#sceneLinks {margin-top:12px}
+#sceneLinks>div {border-top:1px solid var(--studio-border);padding:10px 0;gap:4px}
+#sceneLinks h3 {width:185px;font-size:16px}
+#sceneLinks a {color:#e9e2f2;padding:6px 12px}
+#sceneLinks a.live {background:#316364;clip-path:var(--slash);padding-inline:20px;color:white}
+.live::before {content:"ON AIR  ·  ";font-size:12px;color:var(--studio-cyan)}
+@media(max-width:850px) {
+  .hub-intro {grid-template-columns:1fr;padding:18px 0 28px}
+  .desk-links {padding-right:24px}
+  .desk-links a {padding:14px 28px;gap:12px}
+  .desk-links a:first-child {translate:24px}
+  .desk-links a:nth-child(2) {translate:12px}
+  #sceneLinks h3 {width:100%}
+  .source {gap:10px}
+}

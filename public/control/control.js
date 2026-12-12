@@ -3,30 +3,11 @@
 
   const R = window.ArcaeaScoreRules;
   let state = null;
-  let activeTab = 'qualifier';
-
-  const SCENE_GROUPS = [
-    {
-      label: 'General & Breaks',
-      scenes: ['start', 'intermission', 'arcaea-trailer'],
-    },
-    {
-      label: 'Qualifier Stage (4-Player LinkPlay)',
-      scenes: ['qualifier-waiting', 'qualifier-match', 'qualifier-processing', 'qualifier-tiebreak-announcement'],
-    },
-    {
-      label: 'Double Elimination (14 Matches)',
-      scenes: [
-        'bracket', 'double-elimination-waiting', 'song-selection',
-        'double-elimination-match', 'double-elimination-processing',
-        'song-result', 'result', 'double-elimination-tiebreak-announcement',
-      ],
-    },
-    {
-      label: 'Grand Finals & Podium',
-      scenes: ['grand-final-announcement', 'grand-final-totals', 'grand-final-video', 'final-standings'],
-    },
-  ];
+  const $ = id => document.getElementById(id);
+  const labels = Object.assign({}, ...Object.values(StudioScenes));
+  let activeTab = 'broadcast';
+  let editingSongId;
+  let busy = false;
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,8 +25,7 @@
   async function postAction(type, payload = {}) {
     try {
       const next = await window.StudioStaff.post('control', type, payload);
-      if (!state || next.revision >= state.revision) state = next;
-      renderAll();
+      receive(next);
       return state;
     } catch (err) {
       showToast(err.message || 'Network error', true);
@@ -83,38 +63,9 @@
     }
   }
 
-  function renderBroadcastControls() {
-    if (!state) return;
-    const theme = state.event?.theme || 'conflict';
-    document.querySelectorAll('#themeGroup button').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.theme === theme);
-    });
-    const trans = state.broadcast?.transition || 'shutter';
-    document.querySelectorAll('#transitionGroup button').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.transition === trans);
-    });
-
-    const container = document.getElementById('sceneCueGroups');
-    container.innerHTML = SCENE_GROUPS.map((grp) => `
-      <div>
-        <div class="cue-group-title">${esc(grp.label)}</div>
-        <div class="cue-grid">
-          ${grp.scenes.map((sc) => `
-            <button type="button" class="btn${state.scene === sc ? ' active' : ''}" data-cue="${esc(sc)}">${esc(sc)}</button>
-          `).join('')}
-        </div>
-      </div>
-    `).join('');
-
-    container.querySelectorAll('[data-cue]').forEach((btn) => {
-      btn.addEventListener('click', () => postAction('set-scene', { scene: btn.dataset.cue }));
-    });
-  }
-
   function renderQualifierTab() {
     const pane = document.getElementById('tabQualifier');
-    if (!state) return;
-    const q = state.qualifier || {};
+    const q = state.qualifier;
     const d = state.derived || {};
     const round = d.activeRound || 'stage1';
     const rank = d.qualifierRankings?.[round] || { rows: [], hasCutoffTie: false };
@@ -132,15 +83,16 @@
       : [['stage1', 'Stage 1 (All Players)'], ['revival', 'Revival (Remaining)']];
 
     pane.innerHTML = `
+      <div class="monitor-head"><h2 class="ornament">Qualifiers</h2><button class="btn" data-jump="broadcast">Live production →</button></div>
       <div class="sub-grid">
         <div class="field">
           <label>Qualifier Plan (${players.length} Players Registered)</label>
-          <select id="qPlanSelect"${q.drawnAt != null ? ' disabled' : ''}>
+          <select id="qPlanSelect"${rosterLocked ? ' disabled' : ''}>
             <option value="auto"${q.plan === 'auto' ? ' selected' : ''}>Auto (${players.length <= 20 ? 'Plan A ≤20' : 'Plan B >20'})</option>
             <option value="plan-a"${q.plan === 'plan-a' ? ' selected' : ''}>Force Plan A (Stage 1 + Revival)</option>
             <option value="plan-b"${q.plan === 'plan-b' ? ' selected' : ''}>Force Plan B (Group A &amp; Group B)</option>
           </select>
-          ${!rosterLocked && players.length ? '<button type="button" class="btn primary" id="btnDrawQualifier">Draw competitor numbers</button>' : ''}
+          ${!rosterLocked && players.length ? '<button type="button" class="btn primary" id="btnDrawQualifier">Draw competitor numbers</button><button type="button" class="btn" id="keepNumbers">Use saved numbers</button>' : ''}
         </div>
         <div class="field">
           <label>Active Round</label>
@@ -166,6 +118,15 @@
         </div>
       </div>
 
+      ${!rosterLocked ? `<div class="setup-grid">
+        <form id="roster"><label class="field">完整參賽名單 · 每行一人
+          <textarea rows="6" name="names" required>${esc(players.map(p => p.name).join('\n'))}</textarea></label>
+          <button class="btn primary">保存完整名單</button></form>
+        <form id="qualifierSongs">
+          <h3>Qualifier sets</h3>
+          <div class="chart-sets">${setSelects(q.stage1Songs, 'A')}${setSelects(q.stage2Songs, 'B')}</div>
+          <button class="btn primary">Save qualifier sets</button>
+        </form></div>` : ''}
       ${rank.tiedPlayerIds?.length ? `
         <div class="badge-warn">
           <strong>Tied competitors</strong> · ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
@@ -173,20 +134,17 @@
         </div>
       ` : ''}
 
-      ${!rosterLocked ? `<details><summary>Designated qualifier sets</summary><form id="qualifierSongs" class="inline-form">
-        ${setSelects(q.stage1Songs, 'A')}${setSelects(q.stage2Songs, 'B')}<button class="btn primary">Save qualifier sets</button>
-      </form></details>
+      ${!rosterLocked ? `<details id="individual"><summary>Individual registration</summary>
       <form id="addPlayerForm" class="inline-form">
-        <div class="field"><label>Check-In #</label><input name="checkInNo" type="number" min="1" value="${players.length + 1}" required></div>
+        <div class="field"><label>Check-In #</label><input name="checkInNo" type="number" min="1" value="${Math.max(0,...players.map(p => p.checkInNo)) + 1}" required></div>
         <div class="field"><label>Player Name</label><input name="name" placeholder="Arcaea_Player" required></div>
         <div class="field"><label>UID</label><input name="uid" placeholder="123 456 789"></div>
         <div class="field"><label>PTT</label><input name="ptt" type="number" step="0.01" min="0" max="13.5" value="12.20"></div>
-        <div class="field"><label>Group (Plan B)</label><select name="group"><option value="A">Group A</option><option value="B">Group B</option></select></div>
         <button type="submit" class="btn primary">Add Player</button>
-      </form>
+      </form></details>
       ` : ''}
 
-      ${!q.seededTop8.length && !(round === 'stage1' && q.stage1Qualified) && (rank.tiedPlayerIds?.length || rank.rows.filter((r) => !r.dq).length < 4) ? `
+      ${players.length && !q.seededTop8.length && !(round === 'stage1' && q.stage1Qualified) && (rank.tiedPlayerIds?.length || rank.rows.filter((r) => !r.dq).length < 4) ? `
         <form id="qualifierRuling" class="inline-form">
           ${rank.tiedPlayerIds?.length ? '<label class="field">Tied competitor numbers in ACA-approved order<input name="order" required placeholder="4, 7"></label>' : ''}
           <label class="field">ACA ruling<input name="reason" maxlength="500" required></label>
@@ -194,10 +152,10 @@
         </form>` : ''}
       ${q.adjudications?.[round]?.reason ? `<p>ACA ruling · ${esc(q.adjudications[round].reason)}</p>` : ''}
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="monitor-head">
         <h3 style="margin:0;">${esc(round.toUpperCase())} Standings (Top 4 Advance · Zero Carryover)</h3>
-        ${d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 advancement</button>' : ''}
-        ${!q.seededTop8.length ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Double Elimination</button>' : ''}
+        ${players.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 advancement</button>' : ''}
+        ${players.length && !q.seededTop8.length && (q.stage1Qualified || d.plan === 'plan-b') ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Double Elimination</button>' : ''}
       </div>
 
       <div class="table-wrap">
@@ -207,7 +165,7 @@
             ${rank.rows.map((r) => `
               <tr>
                 <td>#${r.rank}</td>
-                <td>${r.checkInNo}</td>
+                <td>${rosterLocked ? r.checkInNo : `<input type="number" class="number-field" min="1" value="${r.checkInNo}" aria-label="Number for ${esc(r.name)}" data-number="${esc(r.playerId)}">`}</td>
                 <td><strong>${esc(r.name)}</strong> <span style="color:var(--studio-muted);font-size:12px;">PTT ${Number(r.ptt).toFixed(2)}</span></td>
                 <td>${esc(r.group)}</td>
                 <td>${r.songsPlayed}/3</td>
@@ -227,13 +185,29 @@
 
     pane.querySelector('#qPlanSelect').addEventListener('change', (e) => postAction('set-qualifier-plan', { plan: e.target.value }));
     pane.querySelectorAll('[data-qround]').forEach((b) => b.addEventListener('click', () => postAction('set-qualifier-round', { round: b.dataset.qround })));
-    pane.querySelector('#qGroupSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value) }));
+    pane.querySelector('#qGroupSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value), songSlot: 0 }));
     pane.querySelector('#qSlotSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { songSlot: Number(e.target.value) }));
     const tbBtn = pane.querySelector('#btnAddQTiebreak');
     if (tbBtn) tbBtn.addEventListener('click', () => postAction('add-qualifier-tiebreak', { round, playerIds: rank.tiedPlayerIds }));
 
-    pane.querySelector('#btnDrawQualifier')?.addEventListener('click', () => postAction('draw-qualifier-order'));
-    pane.querySelector('#btnConfirmStage1')?.addEventListener('click', () => postAction('confirm-qualifier-stage1'));
+    $('roster')?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const names = event.target.elements.names.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      if (players.some(p => !names.includes(p.name)) && !confirm('Replace the roster and remove players omitted from the list?')) return;
+      if (await postAction('replace-roster', { names, expectedRevision: state.revision })) showToast('Roster saved.');
+    });
+    $('btnDrawQualifier')?.addEventListener('click', () => lockRoster(false));
+    $('keepNumbers')?.addEventListener('click', () => lockRoster(true));
+    function lockRoster(useNumbers) {
+      if ($('roster').elements.names.value !== players.map(p => p.name).join('\n') ||
+          [...$('qualifierSongs').querySelectorAll('select')].some((el, i) => el.value !== [...q.stage1Songs, ...q.stage2Songs][i])) {
+        return showToast('Save the roster and chart sets before drawing numbers.', true);
+      }
+      if (confirm(useNumbers ? 'Lock the roster with its current numbers?' : 'Draw numbers and lock the roster and sets?')) {
+        postAction('draw-qualifier-order', { expectedRevision: state.revision, useNumbers });
+      }
+    }
+    pane.querySelector('#btnConfirmStage1')?.addEventListener('click', () => confirm('Confirm Stage 1 and lock its results?') && postAction('confirm-qualifier-stage1'));
     pane.querySelector('#qualifierSongs')?.addEventListener('submit', (event) => {
       event.preventDefault();
       const input = new FormData(event.currentTarget);
@@ -256,12 +230,12 @@
         name: fd.get('name'),
         uid: fd.get('uid'),
         ptt: Number(fd.get('ptt')),
-        group: fd.get('group'),
       });
       if (result) showToast('Player added to Qualifier roster.');
     });
 
     pane.querySelector('#btnLockTop8')?.addEventListener('click', async () => {
+      if (!confirm('Lock qualifying results and seed the bracket?')) return;
       const res = await postAction('lock-qualifier-top8');
       if (res) showToast('Locked Qualifier Top 8 and seeded R1 Winners Bracket (1v8, 2v7, 3v6, 4v5).');
     });
@@ -275,6 +249,11 @@
     });
     pane.querySelectorAll('[data-del-player]').forEach((b) => {
       b.addEventListener('click', () => postAction('delete-player', { id: b.dataset.delPlayer }));
+    });
+    pane.querySelectorAll('[data-number]').forEach(el => el.onchange = async () => {
+      const original = playerById(el.dataset.number);
+      const player = { ...original, checkInNo: Number(el.value) };
+      if (!await postAction('upsert-player', { player })) el.value = original.checkInNo;
     });
     bindAttendance(pane);
   }
@@ -291,6 +270,9 @@
     const vacancies = state.derived?.vacancies || [];
 
     pane.innerHTML = `
+      <div class="monitor-head"><h2 class="ornament">Bracket</h2>
+        <div class="actions"><button class="btn" data-jump="songs">Song selection</button>
+        <button class="btn primary" data-live-match>Call match &amp; show selection →</button></div></div>
       <div class="match-grid-14">
         ${matches.map((item) => {
           const a = playerById(item.players?.[0]);
@@ -326,7 +308,8 @@
         </div>
       </div>
 
-      ${window.StudioSongSelection.render(state, m)}
+      <div class="table-wrap"><table class="studio-table"><thead><tr><th>Track</th><th>${esc(p1?.name)}</th><th>${esc(p2?.name)}</th></tr></thead>
+        <tbody>${m.songs.map((id,i) => `<tr><td>${i+1} · ${esc(songById(id)?.title || 'Pending')}</td>${m.scores.map(row => `<td>${row[i] == null ? '—' : R.formatScore(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
 
       ${ev.tiebreakRequired && m.status !== 'completed' ? `<form class="inline-form" id="matchRuling">
         <label class="field">Advancing competitor<select name="winnerId" required><option value="">Choose a competitor</option>
@@ -343,13 +326,12 @@
       </div>
     `;
 
-    pane.querySelectorAll('[data-mid]').forEach((b) => b.addEventListener('click', () => postAction('select-match', { matchId: b.dataset.mid })));
+    pane.querySelectorAll('[data-mid]').forEach((b) => b.addEventListener('click', () => postAction('select-match', { matchId: b.dataset.mid, songSlot: 0 })));
     pane.querySelector('#btnCallMatch')?.addEventListener('click', () => postAction('select-match', { matchId: m.id }));
     pane.querySelector('#mSlotSelect').addEventListener('change', (e) => postAction('select-match', { matchId: m.id, songSlot: Number(e.target.value) }));
     bindAttendance(pane);
-    window.StudioSongSelection.bind(pane, m, async (type, payload) => {
-      if (await postAction(type, payload)) showToast('Song selection saved.');
-    });
+    pane.querySelector('[data-live-match]').onclick = () => callMatch(m.id);
+    pane.querySelector('[data-live-match]').disabled = !p1 || !p2 || m.status === 'completed';
     pane.querySelectorAll('[data-vacancy-draw]').forEach((button) => button.addEventListener('click', () =>
       postAction('draw-vacancy-byes', { fieldId: button.dataset.vacancyDraw })));
     pane.querySelector('#matchRuling')?.addEventListener('submit', async (event) => {
@@ -359,7 +341,8 @@
     });
 
     pane.querySelector('#btnCompleteMatch').addEventListener('click', async () => {
-      const res = await postAction('complete-match', { matchId: m.id });
+      if (!confirm('Confirm this result and advance the bracket?')) return;
+      const res = await postAction('complete-match', { matchId: m.id, expectedRevision: state.revision });
       if (res) showToast(`${m.id} completed and Double Elimination bracket advanced.`);
     });
 
@@ -368,162 +351,315 @@
       if (res) showToast(`Added tiebreaker track to ${m.id}.`);
     });
 
-    pane.querySelector('#btnForfeitP1').addEventListener('click', () => postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p1', reason: 'bye-or-forfeit' }));
-    pane.querySelector('#btnForfeitP2').addEventListener('click', () => postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p2', reason: 'bye-or-forfeit' }));
+    pane.querySelector('#btnForfeitP1').addEventListener('click', () => confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p1', reason: 'bye-or-forfeit' }));
+    pane.querySelector('#btnForfeitP2').addEventListener('click', () => confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p2', reason: 'bye-or-forfeit' }));
+  }
+
+  function field(label, name, value, attrs = '') {
+    return `<label class="field">${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+  }
+
+  function options(values, selected) {
+    return values.map(value => `<option${value === selected ? ' selected' : ''}>${esc(value)}</option>`).join('');
   }
 
   function renderLibraryTab() {
-    const pane = document.getElementById('tabLibrary');
-    if (!state) return;
-    const ev = state.event || {};
-    const songs = state.library || [];
-
+    const pane = $('tabLibrary');
+    const ev = state.event;
+    const song = songById(editingSongId);
+    const level = song ? song.level + (song.plus ? '+' : '') : '10+';
     pane.innerHTML = `
-      <form id="eventForm" class="inline-form">
-        <div class="field"><label>Event Title</label><input name="title" value="${esc(ev.title || '')}" required></div>
-        <div class="field"><label>Date</label><input name="date" value="${esc(ev.date || '')}"></div>
-        <div class="field"><label>Time</label><input name="time" value="${esc(ev.time || '')}"></div>
-        <div class="field"><label>Venue</label><input name="venue" value="${esc(ev.venue || '')}"></div>
-        <button type="submit" class="btn primary">Save Event Info</button>
-      </form>
-
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-        <button type="button" class="btn" id="btnLoadDemo">Load 8-Player Rehearsal Demo</button>
-        <button type="button" class="btn danger" id="btnResetClean">Reset Clean Tournament</button>
-        <a class="btn" href="/api/state" download="arcaea-2027-state.json">Export State JSON</a>
+      <div class="monitor-head"><h2 class="ornament">Event &amp; library</h2>
+        <a class="btn" href="/api/recovery?download=current" download>Export state backup</a>
       </div>
-
-      <form id="addSongForm" class="inline-form">
-        <div class="field"><label>Title</label><input name="title" required placeholder="Song Title"></div>
-        <div class="field"><label>Artist</label><input name="artist" placeholder="Artist"></div>
-        <div class="field"><label>BPM</label><input name="bpm" value="180"></div>
-        <div class="field"><label>Difficulty</label><select name="difficulty"><option>PST</option><option>PRS</option><option selected>FTR</option><option>BYD</option><option>ETR</option></select></div>
-        <div class="field"><label>Level</label><input name="level" value="10+"></div>
-        <div class="field"><label>Total Notes</label><input name="totalNotes" type="number" min="1" value="1200" required></div>
-        <div class="field"><label>Pool</label><select name="pool"><option value="qualifier-s1">qualifier-s1</option><option value="qualifier-s2">qualifier-s2</option><option value="de-pool" selected>de-pool</option><option value="gf-pool">gf-pool</option><option value="tiebreak">tiebreak</option></select></div>
-        <button type="submit" class="btn primary">Add Song</button>
-      </form>
-
-      <div class="table-wrap">
-        <table class="studio-table">
-          <thead><tr><th>ID</th><th>Title</th><th>Diff</th><th>Notes</th><th>Pool</th><th>Action</th></tr></thead>
-          <tbody>
-            ${songs.map((s) => `
-              <tr>
-                <td><code>${esc(s.id)}</code></td>
-                <td><strong>${esc(s.title)}</strong> <span style="color:var(--studio-muted);font-size:12px;">${esc(s.artist)}</span></td>
-                <td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} (${Number(s.constant || 0).toFixed(1)})</td>
-                <td>${s.totalNotes}</td>
-                <td><code>${esc(s.pool)}</code></td>
-                <td><button type="button" class="btn danger" data-del-song="${esc(s.id)}">Delete</button></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+      <div class="setup-grid">
+        <form id="eventForm">
+          <h3>Event information</h3>
+          ${field('Event name','title',ev.title,'required maxlength="120"')}
+          ${field('Organiser','subtitle',ev.subtitle,'maxlength="180"')}
+          ${field('Organiser / 繁體中文','organiserZH',ev.organiserZH,'maxlength="180"')}
+          <div class="inline-form">
+            ${field('Date','date',ev.date,'type="date" required')}
+            ${field('Time','time',ev.time)}
+            ${field('Venue','venue',ev.venue)}
+            ${field('Broadcast tagline','message',ev.message,'maxlength="100"')}
+          </div>
+          <label class="field">Current stage<select name="stage">${options(['qualifier','double-elimination'],state.stage)}</select></label>
+          <button class="btn primary">Save event information</button>
+        </form>
+        <form id="addSongForm" data-id="${esc(song?.id)}">
+          <h3>${song ? 'Edit' : 'Add'} chart</h3>
+          ${field('Title','title',song?.title,'required')}
+          ${field('Artist','artist',song?.artist)}
+          <div class="inline-form">
+            <label class="field">Difficulty<select name="difficulty">${options(R.DIFFICULTIES, song?.difficulty || 'FTR')}</select></label>
+            ${field('Level','level',level,'required')}
+            ${field('Constant','constant',song?.constant ?? 10,'type="number" min="0" step="0.1"')}
+            ${field('BPM','bpm',song?.bpm ?? 180)}
+            ${field('Total notes','totalNotes',song?.totalNotes,'type="number" min="1" required')}
+            <label class="field">Pool<select name="pool">${options(['qualifier-s1','qualifier-s2','de-pool','gf-pool','tiebreak'],song?.pool || 'de-pool')}</select></label>
+          </div>
+          ${field('Jacket path','art',song?.art,'placeholder="/assets/…"')}
+          <button class="btn primary">${song ? 'Save chart' : 'Add chart'}</button>
+          ${song ? '<button class="btn" type="button" data-edit="">Cancel</button>' : ''}
+        </form>
       </div>
-    `;
-
-    pane.querySelector('#eventForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      await postAction('update-event', Object.fromEntries(fd.entries()));
-      showToast('Event metadata saved.');
+      <div class="monitor-head"><h3>Song library · ${state.library.length}</h3>
+        <button class="btn" id="preset">Apply event preset</button></div>
+      <div class="table-wrap"><table class="studio-table">
+        <thead><tr><th>Chart</th><th>Difficulty</th><th>Notes</th><th>Pool</th><th>Actions</th></tr></thead>
+        <tbody>${state.library.map(s => `<tr><td>${esc(s.title)} <small>${esc(s.artist)}</small></td>
+          <td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} (${Number(s.constant).toFixed(1)})</td>
+          <td>${esc(s.totalNotes)}</td><td>${esc(s.pool)}</td>
+          <td><div class="actions"><button class="btn" data-edit="${esc(s.id)}">Edit</button>
+          <button class="btn danger" data-delete="${esc(s.id)}">Delete</button></div></td></tr>`).join('')}</tbody>
+      </table></div>
+      ${StudioRecovery.render(state, 'backups')}
+      <details id="reset"><summary>Rehearsal &amp; reset</summary>
+        <div class="actions"><button class="btn" id="btnLoadDemo">Load 8-player rehearsal</button>
+        <button class="btn danger" id="btnResetClean">Reset tournament</button></div>
+      </details>`;
+    StudioRecovery.bind(pane, showToast, state);
+    $('eventForm').onsubmit = saveForm('update-event');
+    $('addSongForm').onsubmit = saveForm('upsert-song', { id: song?.id, eligible: song?.eligible });
+    pane.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+      editingSongId = b.dataset.edit;
+      renderLibraryTab();
+      $('addSongForm').elements.title.focus();
     });
-
-    pane.querySelector('#addSongForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      await postAction('upsert-song', {
-        title: fd.get('title'),
-        artist: fd.get('artist'),
-        bpm: fd.get('bpm'),
-        difficulty: fd.get('difficulty'),
-        level: fd.get('level'),
-        totalNotes: Number(fd.get('totalNotes')),
-        pool: fd.get('pool'),
-      });
-      showToast('Song added to library.');
+    pane.querySelectorAll('[data-delete]').forEach(b => b.onclick = () => {
+      const id = b.dataset.delete;
+      if (confirm('Delete ' + songById(id).title + '?')) postAction('delete-song', { id });
     });
-
-    pane.querySelectorAll('[data-del-song]').forEach((b) => {
-      b.addEventListener('click', () => postAction('delete-song', { id: b.dataset.delSong }));
-    });
-    pane.querySelector('#btnLoadDemo').addEventListener('click', () => postAction('load-demo-data'));
-    pane.querySelector('#btnResetClean').addEventListener('click', () => postAction('reset-tournament'));
+    $('preset').onclick = () => replaceEvent('apply-library-preset','Replace the song library and both qualifier sets with the bundled charts?');
+    $('btnLoadDemo').onclick = () => replaceEvent('load-demo-data','Replace the current tournament with rehearsal data?');
+    $('btnResetClean').onclick = () => replaceEvent('reset-tournament','Clear the roster, scores and bracket? Export a backup first.');
   }
 
-  const pendingPaneRenders = new Map();
-
-  function isEditingTextInPane(pane) {
-    const active = document.activeElement;
-    return Boolean(
-      active &&
-      pane &&
-      pane.contains(active) &&
-      ['INPUT', 'TEXTAREA'].includes(active.tagName)
-    );
+  function saveForm(type, extra = {}) {
+    return async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = Object.fromEntries(new FormData(form));
+      if (await postAction(type, { ...values, ...extra })) showToast('Saved.');
+    };
   }
 
-  function renderPaneSafe(id, renderFn, force) {
-    const pane = document.getElementById(id);
-    if (!force && isEditingTextInPane(pane)) {
-      pendingPaneRenders.set(id, renderFn);
+  async function replaceEvent(type, warning) {
+    if (!confirm(warning)) return;
+    editingSongId = null;
+    if (await postAction(type, { expectedRevision:state.revision })) showToast('Saved.');
+  }
+
+  function currentMatch() {
+    return state.tournament.matches.find(m => m.id === state.tournament.currentMatchId);
+  }
+
+  function matchSelect(m) {
+    return `<label class="field">Current match<select data-live-match-select>${state.tournament.matches.map(item =>
+      `<option value="${esc(item.id)}"${item.id === m.id ? ' selected' : ''}>${esc(item.id)} · ${esc(item.players.map(id => playerById(id)?.name || 'TBD').join(' vs '))}</option>`).join('')}</select></label>`;
+  }
+
+  function renderSongs() {
+    const pane = $('tabSongs');
+    const m = currentMatch();
+    pane.innerHTML = `<div class="monitor-head"><h2 class="ornament">Song selection</h2>
+      <button class="btn primary" id="showSelection">Show selection →</button></div>
+      ${matchSelect(m)}${StudioSongSelection.render(state, m)}
+      <div class="actions"><button class="btn" id="spin">Spin song roulette</button>
+        <button class="btn" id="stopSpin">Stop roulette</button></div>
+      ${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
+    pane.querySelector('[data-live-match-select]').onchange = e => postAction('select-match', { matchId:e.target.value, songSlot:0 });
+    $('showSelection').disabled = !m.players.every(Boolean) || m.status === 'completed';
+    $('showSelection').onclick = () => callMatch(m.id);
+    $('spin').disabled = !m.songSelection.drawnPool.length || state.scene !== 'song-selection';
+    $('spin').onclick = () => postAction('trigger-roulette');
+    $('stopSpin').onclick = () => postAction('clear-roulette');
+    StudioSongSelection.bind(pane, m, postAction);
+    StudioMedia.bind(pane, postAction, showToast);
+  }
+
+  function callMatch(id) {
+    const m = state.tournament.matches.find(item => item.id === id);
+    if (!m.players.every(Boolean)) return showToast('Choose a match with both players.', true);
+    return take({ scene:m.isGrandFinal ? 'grand-final-announcement' : 'song-selection', matchId:id, songSlot:0 });
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    renderAll();
+    window.scrollTo(0,0);
+  }
+
+  async function take(step) {
+    if (busy) return;
+    if (activeTab === 'broadcast' && !$('scores').hidden && !step.scores && document.querySelector('[data-scores] [data-draft]:not([hidden])')) {
+      return showToast('Save your score entries before changing the cue.', true);
+    }
+    if (step.tab) return switchTab(step.tab);
+    if (step.scores) return $('scores').scrollIntoView();
+    if (step.reveal && !confirm('Reveal the secret third track on air?')) return;
+    const stage = step.scene.startsWith('qualifier-') ? 'qualifier' :
+      ['start','intermission','arcaea-trailer'].includes(step.scene) ? state.stage : 'double-elimination';
+    busy = true;
+    try {
+      const next = await postAction('take-cue', { ...step, stage, expectedRevision: state.revision });
+      if (next && activeTab !== 'broadcast') switchTab('broadcast');
+    } finally {
+      busy = false;
+    }
+  }
+
+  function renderProgram() {
+    const isLive = activeTab === 'broadcast';
+    const q = state.qualifier, d = state.derived, m = currentMatch();
+    const qualifier = state.stage === 'qualifier';
+    const group = d.linkPlayGroups[q.currentGroupIndex];
+    const step = productionStep(state);
+    const ctx = $('context');
+    $('workflow').innerHTML = `<div><small>ON AIR</small><strong>${esc(labels[state.scene])}</strong></div>
+      ${isLive ? `<button class="btn primary" id="nextCue">${step.label} →</button>` :
+        '<button class="btn" data-jump="broadcast">Live production →</button>'}`;
+    $('advanced').hidden = $('countdown').hidden = !isLive;
+    $('scores').hidden = !isLive || (qualifier ? !group : !m.players.every(Boolean));
+    if (!isLive) {
+      ctx.innerHTML = `<h2>播出控制</h2><div class="actions">
+        <button class="btn" data-cue="intermission">顯示休息畫面</button>
+        <button class="btn" data-cue="bracket">繼續雙淘汰賽 →</button>
+        ${activeTab === 'intermission' ? '<button class="btn" data-jump="trailer">Arcaea 預告 →</button>' : ''}
+        </div>${activeTab === 'intermission' ? `<form id="restNote">${field('Intermission message','intermissionNote',state.broadcast.intermissionNote)}<button class="btn">Save message</button></form>` : ''}
+        ${StudioMedia.render(state,activeTab)}`;
+      if ($('restNote')) $('restNote').onsubmit = saveForm('set-broadcast-options');
+      StudioMedia.bind(ctx, postAction, showToast);
       return;
     }
-    pendingPaneRenders.delete(id);
-    renderFn();
+    $('nextCue').onclick = () => take(step);
+    const slot = qualifier ? q.currentSongSlot : state.tournament.currentSongSlot;
+    const songs = qualifier ? (['stage1','groupA'].includes(d.activeRound) ? q.stage1Songs : q.stage2Songs) : m.songs;
+    const players = qualifier ? group?.players || [] : m.players.map(playerById).filter(Boolean);
+    const round = {stage1:'Stage 1',revival:'Revival',groupA:'Group A',groupB:'Group B'}[d.activeRound];
+    ctx.innerHTML = `<div class="monitor-head"><h2 class="ornament">${qualifier ? 'Qualifiers · '+round : 'Double elimination'}</h2>
+      <select id="stage" aria-label="Current stage"><option value="qualifier">Qualifiers</option>
+        <option value="double-elimination"${qualifier ? '' : ' selected'}>Bracket</option></select></div>
+      ${qualifier ? `<label class="field">Link Play<select id="liveGroup"${group ? '' : ' disabled'}>
+        ${d.linkPlayGroups.map(g => `<option value="${g.groupIndex}"${g === group ? ' selected' : ''}>${esc(g.label)} · ${esc(g.players.map(p => p.name).join(', '))}</option>`).join('') || '<option>No groups</option>'}
+        </select></label>` : matchSelect(m)}
+      <div class="players">${players.map(p => {
+        const score = qualifier ? p.scores[d.activeRound][slot] : m.scores[m.players.indexOf(p.id)][slot];
+        return `<div><span>#${p.checkInNo}</span><b>${esc(p.name)}</b><strong>${p.dq ? 'DQ' : score == null ? '—' : R.formatScore(score)}</strong></div>`;
+      }).join('')}</div>
+      <label class="field">Current track<select id="liveTrack">${songs.map((id,i) =>
+        `<option value="${i}"${i === slot ? ' selected' : ''}>${i+1} · ${esc(songById(id)?.title || 'Pending')}</option>`).join('')}</select></label>
+      <div class="actions"><button class="btn" data-jump="${qualifier ? 'qualifiers' : 'bracket'}">${qualifier ? 'Qualifiers' : 'Bracket'}</button>
+      ${qualifier ? '' : '<button class="btn" data-jump="songs">Song selection</button>'}
+      <button class="btn" data-cue="${qualifier ? 'qualifier-waiting' : 'double-elimination-waiting'}">準備畫面</button></div>`;
+    $('stage').onchange = e => postAction('update-event',{stage:e.target.value});
+    if (qualifier) $('liveGroup').onchange = e => postAction('set-qualifier-group',{groupIndex:Number(e.target.value),songSlot:0});
+    else ctx.querySelector('[data-live-match-select]').onchange = e => postAction('select-match',{matchId:e.target.value,songSlot:0});
+    $('liveTrack').onchange = e => postAction(qualifier ? 'set-qualifier-group' : 'select-match',{matchId:m.id,songSlot:Number(e.target.value)});
+    $('sourceStatus').textContent = state.captureStatus.confirmedAt ? 'OBS 已核對' : 'OBS 尚未核對';
+    if (!$('scores').hidden) StudioScores.mount(document.querySelector('[data-scores]'), state, postAction, showToast);
+    if ($('advanced').open) renderAdvanced();
   }
 
-  function renderAll(force = false) {
-    renderBroadcastControls();
-    renderPaneSafe('tabQualifier', renderQualifierTab, force);
-    renderPaneSafe('tabBracket', renderBracketTab, force);
-    renderPaneSafe('tabLibrary', renderLibraryTab, force);
+  function renderAdvanced() {
+    const b = state.broadcast;
+    $('displayOptions').innerHTML = `<div class="sub-grid">
+      <label class="field">Theme<select id="theme">${options(['light','conflict','beyond'],state.event.theme)}</select></label>
+      <label class="field">Transition<select id="transition">${options(['shutter','crystal-beam','cut'],b.transition)}</select></label>
+      <button class="btn" id="testTransition">Run transition</button>
+      <button class="btn" id="frames">${b.showCaptureFrames ? 'Hide' : 'Show'} capture frames</button></div>
+      <form id="processing" class="actions">${field('Processing message','processingMessage',b.processingMessage)}
+        <button class="btn">Save message</button></form>`;
+    $('theme').onchange = e => postAction('set-theme',{theme:e.target.value});
+    $('transition').onchange = e => postAction('set-broadcast-options',{transition:e.target.value});
+    $('testTransition').onclick = () => postAction('trigger-transition',{transition:b.transition});
+    $('frames').onclick = () => postAction('set-broadcast-options',{showCaptureFrames:!b.showCaptureFrames});
+    $('processing').onsubmit = saveForm('set-broadcast-options');
+    $('sceneCueGroups').innerHTML = Object.entries(StudioScenes).map(([group, scenes]) =>
+      `<div><h3>${group}</h3><div class="actions">${Object.entries(scenes).map(([id,label]) =>
+        `<button class="btn${id === state.scene ? ' active' : ''}" data-cue="${id}">${label}</button>`).join('')}</div></div>`).join('');
+    $('sources').innerHTML = StudioCapture.render(state);
+    StudioCapture.bind($('sources'), postAction, showToast);
+    $('referee').innerHTML = StudioRecovery.render(state,'referee');
+    StudioRecovery.bind($('referee'),showToast,state);
   }
 
-  ['tabQualifier', 'tabBracket', 'tabLibrary'].forEach((id) => {
-    const pane = document.getElementById(id);
-    pane.addEventListener('focusout', () => {
-      setTimeout(() => {
-        if (pendingPaneRenders.has(id) && !isEditingTextInPane(pane)) {
-          const fn = pendingPaneRenders.get(id);
-          pendingPaneRenders.delete(id);
-          if (state && fn) fn();
+  const panes = {
+    qualifiers: ['tabQualifier',renderQualifierTab],
+    bracket: ['tabBracket',renderBracketTab],
+    songs: ['tabSongs',renderSongs],
+    event: ['tabLibrary',renderLibraryTab],
+  };
+
+  // Keep unsaved form values when another desk sends an unrelated state update.
+  const drafts = new Map();
+  function draftKey(form) {
+    if (!form?.id || form.id === 'source-form') return;
+    const context = form.id === 'matchRuling' ? currentMatch().id :
+      form.id === 'qualifierRuling' ? state.derived.activeRound : form.dataset.id || '';
+    return [form.id,context].join(':');
+  }
+  $('workspace').addEventListener('input', e => {
+    const form = e.target.form;
+    const key = draftKey(form);
+    if (key) drafts.set(key,Object.fromEntries(new FormData(form)));
+  });
+  $('workspace').addEventListener('submit', e => drafts.delete(draftKey(e.target)),true);
+
+  function renderAll() {
+    const focus = document.activeElement;
+    const formKey = draftKey(focus.form);
+    const position = focus.selectionStart;
+    const open = [...document.querySelectorAll('details[open][id]')].map(el => el.id);
+    $('workspace').hidden = false;
+    StudioMedia.volume($('globalVolume'),state,postAction);
+    document.querySelectorAll('[data-tab]').forEach(button => {
+      button.setAttribute('aria-selected',String(button.dataset.tab === activeTab));
+    });
+    for (const [tab,[id]] of Object.entries(panes)) $(id).hidden = activeTab !== tab;
+    $('program').hidden = Boolean(panes[activeTab]);
+    if (panes[activeTab]) panes[activeTab][1]();
+    else renderProgram();
+    for (const id of open) if ($(id)) $(id).open = true;
+    for (const form of document.forms) {
+      const key = draftKey(form);
+      const draft = drafts.get(key);
+      if (!draft) continue;
+      for (const [name,value] of Object.entries(draft)) {
+        const input = form.elements.namedItem(name);
+        if (!input) continue;
+        input.value = value;
+        if (formKey === key && focus.name === name && !form.closest('[hidden]')) {
+          input.focus({preventScroll:true});
+          if (position != null) input.setSelectionRange(position,position);
         }
-      }, 0);
-    });
-  });
+      }
+    }
+  }
 
-  document.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeTab = btn.dataset.tab;
-      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === activeTab));
-      document.getElementById('tabQualifier').hidden = activeTab !== 'qualifier';
-      document.getElementById('tabBracket').hidden = activeTab !== 'bracket';
-      document.getElementById('tabLibrary').hidden = activeTab !== 'library';
-    });
-  });
-
-  document.querySelectorAll('#themeGroup button').forEach((btn) => {
-    btn.addEventListener('click', () => postAction('set-theme', { theme: btn.dataset.theme }));
-  });
-  document.querySelectorAll('#transitionGroup button').forEach((btn) => {
-    btn.addEventListener('click', () => postAction('trigger-transition', { transition: btn.dataset.transition }));
-  });
-  document.getElementById('btnTriggerCountdown').addEventListener('click', () => postAction('trigger-countdown'));
-  document.getElementById('btnClearCountdown').addEventListener('click', () => postAction('clear-countdown'));
-  document.getElementById('btnTriggerRoulette').addEventListener('click', () => postAction('trigger-roulette'));
-  document.getElementById('btnClearRoulette').addEventListener('click', () => postAction('clear-roulette'));
-  document.getElementById('btnToggleFrames').addEventListener('click', () => {
-    const nextVal = !(state?.broadcast?.showCaptureFrames !== false);
-    postAction('set-broadcast-options', { showCaptureFrames: nextVal });
-  });
-
-  window.StudioStaff.connect('control', document.getElementById('connStatus'), 'SSE OPERATOR LIVE', (next) => {
+  function receive(next) {
     if (state && next.revision <= state.revision) return;
+    if (state && (state.eventId !== next.eventId || state.qualifier.drawnAt !== next.qualifier.drawnAt ||
+        state.qualifier.seededTop8.length !== next.qualifier.seededTop8.length)) drafts.clear();
     state = next;
-    renderAll(false);
+    renderAll();
+    $('livePreviewFrame').contentWindow.postMessage('refresh-program', location.origin);
+  }
+
+  $('workspace').addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    const { tab, jump, cue } = button.dataset;
+    if (tab || jump) switchTab(tab || jump);
+    if (cue) take({scene:cue});
   });
+  $('advanced').ontoggle = () => { if ($('advanced').open && state) renderAdvanced(); };
+  $('btnTriggerCountdown').onclick = () => postAction('trigger-countdown');
+  $('btnClearCountdown').onclick = () => postAction('clear-countdown');
+  window.addEventListener('message', event => {
+    if (event.origin === location.origin && event.data?.type === 'media-error') showToast('Unable to play media. Check the file and codec.', true);
+  });
+  window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);
   setInterval(updateWaitLabels, 1000);
 })();
-

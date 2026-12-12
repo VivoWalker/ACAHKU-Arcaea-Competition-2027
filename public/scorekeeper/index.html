@@ -13,32 +13,27 @@
       <div class="studio-brand">
         <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU">
         <div>
-          <div class="studio-eyebrow">UG103 Arbiter Terminal</div>
-          <h1 class="studio-title">Arcaea Scorekeeper Desk</h1>
+          <div class="studio-eyebrow">ACAHKU · UG103</div>
+          <h1 class="studio-title">Scorekeeper</h1>
         </div>
       </div>
       <nav class="studio-nav">
         <a class="nav-pill" href="/">Hub</a>
-        <a class="nav-pill" href="/control/">Director Control</a>
+        <a class="nav-pill" href="/control/">Live production</a>
         <a class="nav-pill active" href="/scorekeeper/">Scorekeeper</a>
         <a class="nav-pill" href="/host/">MC / Host</a>
-        <span class="status-dot" id="skConn">SSE CONNECTING...</span>
+        <span class="status-dot" id="skConn">Connecting…</span>
       </nav>
     </header>
 
-    <div id="skToast" class="sk-toast" hidden></div>
-
-    <div class="studio-card" style="margin-bottom:18px;">
-      <div class="sk-mode-row">
-        <div class="btn-group">
-          <button type="button" class="btn active" data-skmode="de">Double Elimination (1v1 Match)</button>
-          <button type="button" class="btn" data-skmode="qualifier">Qualifier (4-Player LinkPlay)</button>
-        </div>
-        <div id="skMetaSummary" style="font-size:14px;color:var(--studio-muted);"></div>
+    <main>
+      <div class="sk-mode-row" role="group" aria-label="Competition stage">
+        <button type="button" class="btn" data-skmode="qualifier">Qualifiers</button>
+        <button type="button" class="btn" data-skmode="de">Double elimination</button>
       </div>
-    </div>
-
-    <div id="skContent"></div>
+      <div id="skContent"></div>
+      <div id="skToast" class="sk-toast" role="status" hidden></div>
+    </main>
   </div>
 
   <script src="/js/arcaea-score-rules.js"></script>

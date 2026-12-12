@@ -17,12 +17,12 @@
       if (!dialog) {
         dialog = document.createElement('dialog');
         dialog.className = 'studio-card';
-        dialog.style.width = 'min(90vw, 27rem)';
-        dialog.innerHTML = `<form><h2>Connect staff desk</h2>
+        dialog.innerHTML = `<form><h2>${({control:'Broadcast control',scorekeeper:'Scorekeeper',host:'Host desk'})[role]}</h2>
           <p>Use this desk’s pairing code from the server terminal.</p>
-          <label>Pairing code <input type="password" name="code" required autocomplete="off" autofocus></label>
+          <label>Pairing code <input type="password" name="code" inputmode="numeric" required autocomplete="off" autofocus></label>
           <button class="btn primary">Connect</button><p role="status"></p></form>`;
         dialog.setAttribute('aria-label', 'Staff pairing');
+        dialog.addEventListener('cancel', event => event.preventDefault());
         document.body.append(dialog);
         dialog.querySelector('form').addEventListener('submit', async (event) => {
           event.preventDefault();
@@ -63,12 +63,12 @@
           accept(JSON.parse(event.data));
         });
         stream.onerror = () => {
-          status.textContent = 'SSE RECONNECTING';
+          status.textContent = 'Reconnecting';
           status.classList.add('offline');
           if (stream.readyState === EventSource.CLOSED) setTimeout(start, 1500);
         };
       } catch {
-        status.textContent = 'SSE RECONNECTING';
+        status.textContent = 'Reconnecting';
         status.classList.add('offline');
         setTimeout(start, 1500);
       }

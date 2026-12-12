@@ -3,95 +3,84 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Director Control · ACAHKU Arcaea Competition 2027</title>
+  <title>ACAHKU · Broadcast control</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/assets/ui/media.css">
+  <link rel="stylesheet" href="/assets/ui/capture.css">
+  <link rel="stylesheet" href="/scorekeeper/scorekeeper.css">
+  <link rel="stylesheet" href="/host/selection.css">
   <link rel="stylesheet" href="/control/control.css">
 </head>
 <body>
   <div class="studio-wrap control-wrap">
     <header class="studio-topbar">
-      <div class="studio-brand">
-        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU">
-        <div>
-          <div class="studio-eyebrow">Broadcast Operations · Room UG103 / UG104</div>
-          <h1 class="studio-title">Director Control Desk</h1>
-        </div>
+      <a class="studio-brand" href="/" aria-label="Broadcast hub">
+        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="">
+        <h1 class="studio-title">Broadcast control</h1>
+      </a>
+      <div class="actions">
+        <div id="globalVolume"></div>
+        <span class="status-dot" id="connStatus" role="status">Connecting</span>
       </div>
-      <nav class="studio-nav">
-        <a class="nav-pill" href="/">Hub</a>
-        <a class="nav-pill active" href="/control/">Director Control</a>
-        <a class="nav-pill" href="/scorekeeper/">Scorekeeper</a>
-        <a class="nav-pill" href="/host/">MC / Host</a>
-        <span class="status-dot" id="connStatus">SSE CONNECTING...</span>
-      </nav>
     </header>
-
-    <div id="toastBanner" class="toast-banner" hidden></div>
-
-    <div class="control-grid">
-      <!-- Left: Program Monitor + Scene Cues -->
-      <section class="control-left">
-        <div class="studio-card">
-          <div class="monitor-head">
-            <h2>Program Monitor (Live OBS Router)</h2>
-            <a class="btn" href="/overlay/live.html?obs=1" target="_blank">Pop Out ?obs=1 ↗</a>
-          </div>
-          <div class="monitor-frame">
-            <iframe id="livePreviewFrame" src="/overlay/live.html?preview=1" title="Live Broadcast Preview"></iframe>
-          </div>
-          <div class="broadcast-bar">
-            <div class="field">
-              <label>Theme</label>
-              <div class="btn-group" id="themeGroup">
-                <button type="button" class="btn" data-theme="light">Light</button>
-                <button type="button" class="btn" data-theme="conflict">Conflict</button>
-                <button type="button" class="btn" data-theme="beyond">Beyond</button>
-              </div>
+    <div id="toastBanner" class="toast-banner" role="status" hidden></div>
+    <main id="workspace" hidden>
+      <nav class="tab-bar" aria-label="Control sections">
+        <button data-tab="broadcast">Live production</button>
+        <button data-tab="qualifiers">Qualifiers</button>
+        <button data-tab="intermission">休息時間</button>
+        <button data-tab="trailer">Arcaea 預告</button>
+        <button data-tab="bracket">Bracket</button>
+        <button data-tab="songs">Song selection</button>
+        <button data-tab="event">Event &amp; library</button>
+      </nav>
+      <section id="program">
+        <div class="studio-card workflow" id="workflow"></div>
+        <div class="production-grid">
+          <div class="studio-card">
+            <div class="monitor-head">
+              <h2>OBS 預覽</h2>
+              <a href="/overlay/live.html?audio=0" target="_blank">Open preview ↗</a>
             </div>
-            <div class="field">
-              <label>Transition</label>
-              <div class="btn-group" id="transitionGroup">
-                <button type="button" class="btn" data-transition="shutter">Shutter</button>
-                <button type="button" class="btn" data-transition="crystal-beam">Crystal Beam</button>
-                <button type="button" class="btn" data-transition="cut">Cut</button>
-              </div>
+            <div class="monitor-frame">
+              <iframe id="livePreviewFrame" title="Live broadcast preview" src="/overlay/live.html?preview=1&amp;audio=0"></iframe>
+            </div>
+            <div class="actions" id="countdown">
+              <button class="btn primary" id="btnTriggerCountdown">3 · 2 · 1 倒數</button>
+              <button class="btn" id="btnClearCountdown">取消倒數</button>
+              <span id="sourceStatus"></span>
             </div>
           </div>
-          <div class="broadcast-actions">
-            <button type="button" class="btn primary" id="btnTriggerCountdown">Start 3-2-1 Countdown</button>
-            <button type="button" class="btn" id="btnClearCountdown">Clear Countdown</button>
-            <button type="button" class="btn warn" id="btnTriggerRoulette">Spin Song Roulette</button>
-            <button type="button" class="btn" id="btnClearRoulette">Stop Roulette</button>
-            <button type="button" class="btn" id="btnToggleFrames">Toggle Capture Frames</button>
-          </div>
+          <div class="studio-card" id="context"></div>
         </div>
-
-        <div class="studio-card">
-          <h2>Scene Cue Matrix (19 Scenes)</h2>
-          <div id="sceneCueGroups" class="cue-groups"></div>
-        </div>
+        <section id="scores" class="studio-card">
+          <h2>Score entry</h2>
+          <div data-scores></div>
+        </section>
+        <details class="studio-card" id="advanced">
+          <summary>其他播出設定</summary>
+          <div id="displayOptions"></div>
+          <div id="sources"></div>
+          <h2>手動畫面切換</h2>
+          <div id="sceneCueGroups"></div>
+          <div id="referee"></div>
+        </details>
       </section>
-
-      <!-- Right: Tournament Tabs -->
-      <section class="control-right">
-        <div class="studio-card">
-          <div class="tab-bar">
-            <button type="button" class="btn active" data-tab="qualifier">Qualifier (Plan A / B)</button>
-            <button type="button" class="btn" data-tab="bracket">Double Elimination (14 Matches)</button>
-            <button type="button" class="btn" data-tab="library">Library &amp; Event</button>
-          </div>
-
-          <div id="tabQualifier" class="tab-pane"></div>
-          <div id="tabBracket" class="tab-pane" hidden></div>
-          <div id="tabLibrary" class="tab-pane" hidden></div>
-        </div>
-      </section>
-    </div>
+      <section id="tabQualifier" class="studio-card" hidden></section>
+      <section id="tabBracket" class="studio-card" hidden></section>
+      <section id="tabSongs" class="studio-card" hidden></section>
+      <section id="tabLibrary" class="studio-card" hidden></section>
+    </main>
   </div>
-
   <script src="/js/arcaea-score-rules.js"></script>
   <script src="/js/staff-session.js"></script>
+  <script src="/js/scenes.js"></script>
   <script src="/js/song-selection.js"></script>
+  <script src="/js/broadcast-media.js"></script>
+  <script src="/js/recovery.js"></script>
+  <script src="/js/capture.js"></script>
+  <script src="/scorekeeper/scorekeeper.js"></script>
+  <script src="/control/workflow.js"></script>
   <script src="/control/control.js"></script>
 </body>
 </html>

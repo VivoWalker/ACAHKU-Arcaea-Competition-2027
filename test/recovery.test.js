@@ -1,0 +1,156 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { createApp } from '../server.js';
+import { createTournamentStore } from '../lib/store.js';
+import { createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
+import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
+import { validateImport } from '../lib/recovery.js';
+
+function temporaryDirectory(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arc-recovery-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function start(t, initialState = createRehearsalDemoState()) {
+  const dataDir = temporaryDirectory(t);
+  const codes = { control: 'private-control', host: 'private-host', scorekeeper: 'private-scorekeeper' };
+  const app = createApp({ dataDir, codes, initialState });
+  app.listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  t.after(() => new Promise((resolve) => app.close(resolve)));
+  const base = 'http://127.0.0.1:' + app.address().port;
+  async function request(method, body, path = '', role = 'control', expected = 200) {
+    const headers = { Cookie: `arcaea_${role}=${codes[role]}`, 'Content-Type': 'application/json' };
+    const response = await fetch(base + '/api/recovery' + path, { method, headers, body: JSON.stringify(body) });
+    const result = await response.json();
+    assert.equal(response.status, expected, result.error);
+    return result;
+  }
+  const get = (...args) => request('GET', undefined, ...args);
+  const post = (input, expected = 200) => request('POST', { revision: app.store.getState().revision, ...input }, '', 'control', expected);
+  return { store: app.store, get, post, dataDir };
+}
+
+test('backup preview is private, read-only and tied to the exact file and live revision', async (t) => {
+  const { get, post, store, dataDir } = await start(t);
+  await get('', 'scorekeeper', 401);
+  await get('?download=current', 'host', 401);
+  await get('?download=..%2Ftournament-state.json', 'control', 400);
+  const original = await get('?download=current');
+  assert.equal(original.tournament.matches[0].songSelection.hostPick, 'de-12');
+  store.mutate((s) => { s.event.title = 'New show'; });
+  const { backups } = await get();
+  const id = backups.find((b) => b.revision === 0).id;
+  const request = { action: 'restore', id };
+  const review = await post(request);
+  assert.equal(review.after.bracket.recorded, 4);
+  assert.equal(store.getState().revision, 1);
+  const confirmation = { ...request, revision: 1, digest: review.digest, confirm: true, reason: 'Wrong show' };
+  await post({ ...confirmation, reason: ' ' }, 400);
+  const file = path.join(dataDir, 'backups', id);
+  fs.writeFileSync(file, JSON.stringify({ ...original, scene: 'intermission' }));
+  await post(confirmation, 400);
+  store.mutate((s) => { s.event.title = 'Newer show'; });
+  await post(confirmation, 409);
+  const latest = await post(request);
+  await post({ ...confirmation, digest: latest.digest, revision: 2 });
+  const restored = store.getState();
+  assert.equal(restored.revision, 3);
+  assert.equal(restored.scene, 'intermission');
+  assert.equal(restored.refereeLog.at(-1).reason, 'Wrong show');
+  assert.equal(buildPublicState(restored).refereeLog, undefined);
+  assert.equal(createTournamentStore({ dataDir }).getState().revision, 3);
+  assert.ok(store.listBackups().some((b) => b.revision === 2));
+});
+
+test('JSON import validates event structure, private data and settings before writing', async (t) => {
+  const { store, post } = await start(t);
+  const state = buildOperatorState(store.getState());
+  for (const invalid of [
+    { ...state, broadcast: { ...state.broadcast, media: { final: { path: 'https://example.org/video.mp4', duration: 30 } } } },
+    { ...state, captureSources: { qualifier: { slots: [] } } },
+    { ...state, tournament: { matches: [] } },
+    { ...state, qualifier: { ...state.qualifier, players: [] } },
+    { ...state, refereeLog: [{ invalid: true }] },
+  ]) {
+    await post({ action: 'restore', state: invalid }, 400);
+  }
+  assert.equal(store.getState().revision, 0);
+  state.captureSources = { bracket: { slots: [{ capture: 'A' }, { capture: 'B' }], check: { signature: 'old' } } };
+  state.broadcast.audioVolume = 0.4;
+  state.broadcast.countdown.active = true;
+  const request = { action: 'restore', state };
+  const { digest } = await post(request);
+  await post({ ...request, digest, confirm: true, reason: 'Use exported fixture' });
+  const saved = store.getState();
+  assert.equal(saved.derived, undefined);
+  assert.equal(saved.captureStatus, undefined);
+  assert.equal(saved.captureSources.bracket.check, undefined);
+  assert.equal(saved.captureSources.bracket.slots[0].capture, 'A');
+  assert.equal(saved.broadcast.audioVolume, 0.4);
+  assert.equal(saved.broadcast.countdown.active, false);
+});
+
+test('reviewed reopening clears only dependent reseeded fields and keeps base scores', async (t) => {
+  let state = createRehearsalDemoState();
+  for (const match of state.tournament.matches) {
+    state = applyAction(state, { type: 'set-match-forfeit', matchId: match.id, forfeitWinner: 'p1' });
+  }
+  const { store, post } = await start(t, state);
+  const request = { action: 'reopen', id: 'W-R1-M1' };
+  const { digest, impact } = await post(request);
+  assert.ok(impact.some((row) => row.id === 'GF'));
+  assert.equal(impact.filter((row) => row.id.startsWith('W-R2')).length, 2);
+  assert.equal(impact.filter((row) => row.id.startsWith('L-R1')).length, 2);
+  assert.equal(impact.filter((row) => row.id.startsWith('W-R1')).length, 1);
+  await post({ ...request, digest, reason: 'Wrong forfeit', confirm: true });
+  const current = store.getState();
+  assert.equal(current.tournament.currentMatchId, 'W-R1-M1');
+  assert.deepEqual(current.tournament.matches[0].scores, state.tournament.matches[0].scores);
+  assert.deepEqual(current.tournament.matches[1], state.tournament.matches[1]);
+  assert.equal(current.tournament.matches[0].status, 'in-progress');
+  assert.equal(current.tournament.matches[0].forfeitWinner, null);
+  assert.ok(current.tournament.matches.slice(4).every((m) => m.status === 'pending' && !m.players.some(Boolean)));
+  assert.equal(current.scene, 'bracket');
+  validateImport(current);
+});
+
+test('referee readiness, evidence and per-chart replay limits survive refresh', async (t) => {
+  const { store, post, dataDir } = await start(t);
+  await post({ action: 'readiness', playerId: 'p1', device: true, streamConsent: true });
+  assert.deepEqual(store.getState().refereeLog[0].checks, ['device', 'streamConsent']);
+  await post({ action: 'chart-wait', playerId: 'p1', reason: 'Unlock chart' });
+  const wait = store.getState().refereeLog.at(-1);
+  assert.equal(wait.deadline - wait.at, 600_000);
+  await post({ action: 'chart-ready', playerId: 'p1', reason: 'Unlocked' });
+  const request = { action: 'replay', issue: 'lost-screen', slot: 0, reason: 'Score unavailable' };
+  await post(request, 400);
+  await post({ ...request, videoChecked: true, unintentional: true, agreed: true });
+  const state = store.getState();
+  for (const row of state.tournament.matches[0].scores) {
+    assert.equal(row[0], null);
+    assert.ok(row[1] > 0);
+  }
+  await post({ ...request, issue: 'game-error' }, 400);
+  assert.equal(createTournamentStore({ dataDir }).getState().refereeLog.at(-1).issue, 'lost-screen');
+});
+
+test('a damaged primary file preserves its bytes and recovers the last verified snapshot', (t) => {
+  const dataDir = temporaryDirectory(t);
+  const file = path.join(dataDir, 'tournament-state.json');
+  const store = createTournamentStore({ dataDir });
+  store.mutate((state) => { state.event.title = 'Verified'; });
+  fs.writeFileSync(file, 'invalid');
+  const recovered = createTournamentStore({ dataDir });
+  assert.equal(recovered.getState().event.title, 'Verified');
+  assert.equal(recovered.getState().refereeLog.at(-1).action, 'Automatic recovery');
+  assert.ok(fs.readdirSync(dataDir).some((name) => name.startsWith('corrupt-')));
+  const dir = temporaryDirectory(t);
+  fs.writeFileSync(path.join(dir, 'tournament-state.json'), 'damaged');
+  assert.throws(() => createTournamentStore({ dataDir: dir }), /No valid tournament backup/);
+});

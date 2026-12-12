@@ -1,9 +1,11 @@
+import { createMediaServer } from './lib/media.js';
+import { handleRecovery } from './lib/recovery.js';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTournamentStore } from './lib/store.js';
-import { codeMatches, createPairingCodes, isPaired, mayAct, staffCookie } from './lib/staff-access.js';
+import { codeMatches, createPairingCodes, isPaired, loadStaffAccess, mayAct, staffCookie } from './lib/staff-access.js';
 import {
   applyAction,
   buildOperatorState,
@@ -120,8 +122,11 @@ export function createApp(options = {}) {
     initialState: options.initialState,
   });
   const codes = options.codes ?? createPairingCodes();
+  const pins = options.pins ?? codes;
+  const attempts = new Map();
   const now = options.now ?? Date.now;
 
+  const media = createMediaServer({ store, codes, now, publicDir: PUBLIC_DIR });
   const sseClients = new Set();
   let absenceTimer;
 
@@ -185,6 +190,10 @@ export function createApp(options = {}) {
     const pathname = urlObj.pathname;
     const role = urlObj.searchParams.get('role') ?? 'control';
 
+    if (media.handles(pathname)) return media.serve(request, response, urlObj);
+    if (pathname === '/api/recovery') {
+      return handleRecovery({ request, response, urlObj, store, codes, readJsonBody, sendJson, now });
+    }
     if (pathname === '/favicon.ico') {
       response.writeHead(204).end();
       return;
@@ -208,7 +217,14 @@ export function createApp(options = {}) {
       if (request.method !== 'POST') return response.writeHead(405, { Allow: 'POST' }).end();
       try {
         const body = await readJsonBody(request);
-        if (!codeMatches(codes, role, body?.code)) return sendJson(response, 401, { error: 'Enter the pairing code for this role.' });
+        const address = request.socket.remoteAddress;
+        const failures = (attempts.get(address) || []).filter(at => now() - at < 60_000);
+        if (failures.length >= 10) return sendJson(response, 429, { error: 'Too many attempts. Try again in one minute.' });
+        if (!codeMatches(pins, role, body?.code)) {
+          attempts.set(address, [...failures, now()]);
+          return sendJson(response, 401, { error: 'Enter the pairing code for this role.' });
+        }
+        attempts.delete(address);
         response.writeHead(204, { 'Set-Cookie': staffCookie(role, codes[role]), 'Cache-Control': 'no-store' }).end();
       } catch (error) {
         sendJson(response, 400, { error: error.message });
@@ -276,6 +292,7 @@ export function createApp(options = {}) {
         const at = now();
         refreshAbsences(at);
         if (!mayAct(store.getState(), role, body)) return sendJson(response, 403, { error: 'That action is unavailable for this role.' });
+        if (body.type.trim() === 'import-state') return sendJson(response, 400, { error: 'Preview the backup in Event & library before restoring.' });
         const nextState = store.mutate((draft) => applyAction(draft, body, { now: at }));
         sendJson(response, 200, { ok: true, state: snapshot(nextState, role) });
       } catch (err) {
@@ -327,6 +344,7 @@ export function createApp(options = {}) {
 
   const origClose = server.close.bind(server);
   server.close = (cb) => {
+    media.close();
     clearInterval(heartbeatTimer);
     clearTimeout(absenceTimer);
     unsubscribe();
@@ -348,10 +366,11 @@ export function createApp(options = {}) {
 if (import.meta.main) {
   const host = process.env.HOST || '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);
-  const codes = createPairingCodes();
-  const server = createApp({ codes });
+  const dataDir = process.env.DATA_DIR || path.resolve(__dirname, 'data');
+  const access = loadStaffAccess(dataDir);
+  const server = createApp({ dataDir, ...access });
   server.listen(port, host, () => {
     console.log('Broadcast server listening at http://' + host + ':' + server.address().port);
-    for (const [role, code] of Object.entries(codes)) console.log(`/${role}/ pairing code: ${code}`);
+    for (const [role, code] of Object.entries(access.pins)) console.log(`/${role}/ pairing code: ${code}`);
   });
 }

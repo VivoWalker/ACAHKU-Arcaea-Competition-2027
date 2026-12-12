@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 960" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2=".3" y2="1">
+      <stop stop-color="#615897"/><stop offset=".32" stop-color="#a798cd"/>
+      <stop offset=".59" stop-color="#ffebf3"/><stop offset=".72" stop-color="#c4c1e3"/><stop offset="1" stop-color="#675887"/>
+    </linearGradient>
+    <radialGradient id="sun">
+      <stop stop-color="#fff"/><stop offset=".35" stop-color="#fff9f9" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#e3fcff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face" x2=".45" y2="1">
+      <stop stop-color="#fff"/><stop offset=".49" stop-color="#bde6f5"/><stop offset="1" stop-color="#8474ac"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="1" y2=".5">
+      <stop stop-color="#463b78"/><stop offset="1" stop-color="#c1b6e2"/>
+    </linearGradient>
+    <g id="shard" stroke="#fff" stroke-width=".8" stroke-opacity=".69">
+      <path d="M0 0 48 -188 60 -60Z" fill="url(#face)"/>
+      <path d="M0 0 48 -188 21 -41Z" fill="#fff" opacity=".78"/>
+      <path d="M48 -188 72 -84 60 -60Z" fill="#e8d6f9"/>
+      <path d="M21 -41 60 -60 48 -188Z" fill="url(#shade)" opacity=".76"/>
+      <path d="M21 -41 11 -44 48 -188Z" fill="#eafaff"/>
+    </g>
+    <g id="spire">
+      <path fill="url(#face)" d="M0 0 0 -163 10 -178 13 -249 16 -179 27 -163 27 0Z"/>
+      <path fill="url(#shade)" d="M0 0 0 -163 13 -173 13 0Z"/>
+      <path fill="none" stroke="#fff" d="M-4 -148H32M-3 -157H31M-3 -151H31M13 -248V0"/>
+      <path fill="none" stroke="#988fbb" stroke-width="4" d="M4 -10V-113Q13 -162 22 -113V-10"/>
+    </g>
+    <g id="bridge" stroke-linejoin="round">
+      <path fill="url(#shade)" fill-rule="evenodd" d="M0 0H400V250H0ZM16 250V104Q22 41 100 12Q178 41 184 104V250ZM216 250V104Q222 41 300 12Q378 41 384 104V250Z"/>
+      <path stroke="#fffbfe" stroke-width="6" d="M0 -3H400M0 -14H400"/>
+      <path stroke="#ded9f6" stroke-width="2" d="M0 -22H400M0 -27H400"/>
+      <use href="#spire" x="-12"/><use href="#spire" x="187"/><use href="#spire" x="387"/>
+    </g>
+    <g id="city">
+      <use href="#bridge"/><use href="#bridge" x="400"/>
+      <use href="#spire" transform="translate(540 -4) scale(2.1)"/>
+      <use href="#spire" transform="translate(520 -4) scale(1.1)"/>
+      <use href="#spire" transform="translate(620 -4) scale(1.4)"/>
+    </g>
+    <path id="star" d="M0 -14 1.7 -2 9 0 1.7 2 0 14 -1.7 2 -9 0 -1.7 -2Z" fill="#fff"/>
+    <pattern id="stars" width="371" height="257" patternUnits="userSpaceOnUse">
+      <use href="#star" x="201" y="65"/><use href="#star" transform="translate(52 177) scale(.5)"/>
+      <path stroke="white" stroke-width="2" d="M7 40h2M290 121h2M96 64h2M334 219h1M181 180h1M252 109h1"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1600V960H0Z"/>
+  <circle fill="url(#sun)" cx="1070" cy="398" r="660"/>
+  <g fill="none" stroke="#fff" opacity=".58" transform="translate(1080 410) rotate(-23)">
+    <circle r="300"/><circle r="306"/><circle r="383" stroke-dasharray="4 10"/>
+    <circle r="474"/><ellipse rx="915" ry="207"/><ellipse rx="940" ry="214"/>
+    <path d="M-300 0 0 -300 300 0 0 300Z"/>
+  </g>
+  <path fill="url(#stars)" d="M0 0H1600V960H0Z"/>
+  <g opacity=".35">
+    <use href="#city" transform="translate(665 582) scale(.76)"/>
+    <use href="#city" transform="translate(655 575) scale(-.9 .9)"/>
+    <use href="#city" transform="translate(1520 615) scale(-.42 .42)"/>
+  </g>
+  <g opacity=".77">
+    <use href="#city" transform="translate(852 756) skewY(-12)"/>
+    <use href="#city" transform="translate(872 760) scale(-1.12 1) skewY(-12)"/>
+  </g>
+  <path fill="#fff" opacity=".25" d="M0 821 1600 498 1600 628 0 925ZM0 67 617 0 0 499ZM922 960 1600 71 1600 960Z"/>
+  <use href="#shard" transform="translate(118 543) rotate(-42) scale(3.5)"/>
+  <use href="#shard" transform="translate(307 419) rotate(17) scale(1.8)"/>
+  <use href="#shard" transform="translate(445 194) rotate(69) scale(.64)"/>
+  <use href="#shard" transform="translate(811 480) rotate(-44) scale(.48)"/>
+  <use href="#shard" transform="translate(1020 440) rotate(13) scale(1.35)"/>
+  <use href="#shard" transform="translate(1128 354) rotate(27) scale(.58)"/>
+  <use href="#shard" transform="translate(1240 221) rotate(-47) scale(.47)"/>
+  <use href="#shard" transform="translate(1356 490) rotate(10) scale(3)"/>
+  <use href="#shard" transform="translate(1423 645) rotate(47) scale(2.5)"/>
+  <use href="#shard" transform="translate(740 976) rotate(54) scale(3)"/>
+  <use href="#shard" transform="translate(28 1059) rotate(22) scale(2.9)"/>
+  <use href="#star" transform="translate(1060 294) scale(4)"/>
+  <use href="#star" transform="translate(1494 242) scale(3)"/>
+  <use href="#star" transform="translate(295 380) scale(2)"/>
+</svg>

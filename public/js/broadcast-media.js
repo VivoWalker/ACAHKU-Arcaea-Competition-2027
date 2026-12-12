@@ -1,0 +1,292 @@
+(function () {
+  'use strict';
+
+  const slots = {
+    trailer: ['Arcaea trailer', 'arcaea-trailer', 'assets/intermission/trailer.mp4'],
+    intermission: ['Intermission loop', 'intermission', 'assets/intermission/loop.webm'],
+    final: ['Grand Final reveal', 'grand-final-video', 'assets/finale/reveal.mp4'],
+    songs: ['Song preview', null, 'assets/song-preview/clip.ogg'],
+    bgm: ['Background music', null, 'assets/bgm/theme.ogg'],
+  };
+  const formats = { mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4' };
+  const localPath = /^\/(?:media\/[a-f0-9-]{36}|assets\/(?:intermission|finale|song-preview|bgm)\/(?:[\w-]+\/)*[\w-][\w.-]*)\.(mp4|webm|mp3|wav|ogg|m4a)$/;
+  const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const drafts = new Map();
+  let selectedSong;
+
+  function render(state, key) {
+    const [title, scene, placeholder] = slots[key];
+    const { media = {}, mediaCue } = state.broadcast;
+    const songs = key === 'songs' ? state.library : [];
+    const song = songs.find((s) => s.id === selectedSong) || songs[0];
+    const clip = song ? media.songs?.find((c) => c.songId === song.id) : media[key];
+    const onAir = scene && mediaCue?.scene === scene && state.scene === scene;
+    const draft = drafts.get(song ? key + ':' + song.id : key);
+    const options = songs.map((s) => {
+      const saved = media.songs?.find((c) => c.songId === s.id);
+      return `<option value="${escape(s.id)}" data-path="${escape(saved?.path)}"${song === s ? ' selected' : ''}>${escape(s.title)} · ${escape(s.difficulty)}${saved ? ' ✓' : ''}</option>`;
+    }).join('');
+    return `<form class="media-editor" data-media="${key}">
+      <h3>${title}${clip && !song ? ' · ' + Number(clip.duration).toFixed(1) + ' s' : ''}</h3>
+      ${song ? `<label class="field">Chart<select name="songId">${options}</select></label>` : ''}
+      <label class="field">Local path<input name="path" maxlength="240" spellcheck="false" placeholder="${placeholder}" value="${escape(draft ?? clip?.path)}"></label>
+      <div class="media-actions">
+        <button class="btn" type="submit">Save path</button>
+        <button type="button" class="btn" data-upload>Upload &amp; save</button>
+        <input hidden type="file" name="file" accept="${scene ? '.mp4,.webm' : '.mp3,.wav,.ogg,.m4a'}">
+        ${scene ? `<button type="button" class="btn primary" data-media-play="${scene}"${clip ? '' : ' disabled'}>${onAir ? 'Replay' : 'Play on air'}</button>` : ''}
+        ${onAir ? `<button type="button" class="btn" data-media-stop>${key === 'trailer' ? 'Back to intermission' : 'Stop video'}</button>` : ''}
+      </div>
+      <output role="status"></output>
+    </form>` + (key === 'songs' ? render(state, 'bgm') : '');
+  }
+
+  // Probe in the operator's actual browser before putting an unsupported codec on air.
+  function inspect(src, video) {
+    return new Promise((resolve, reject) => {
+      const element = document.createElement(video ? 'video' : 'audio');
+      const timeout = setTimeout(() => finish(false), 15000);
+      function finish(ok) {
+        const duration = element.duration;
+        clearTimeout(timeout);
+        element.onloadedmetadata = element.onerror = null;
+        element.removeAttribute('src');
+        element.load();
+        if (!ok || !Number.isFinite(duration) || duration <= 0 || duration > 3600) {
+          reject(new Error('Check the local path, codec and duration (up to 1 hour).'));
+        } else resolve(duration);
+      }
+      element.preload = 'metadata';
+      element.onloadedmetadata = () => finish(!video || element.videoWidth > 0);
+      element.onerror = () => finish(false);
+      element.src = src;
+    });
+  }
+
+  async function upload(file, video) {
+    if (file.size > 512 * 1024 * 1024) throw new Error('Choose a file up to 512 MiB.');
+    const ext = file.name.split('.').pop().toLowerCase();
+    const mime = Object.hasOwn(formats, ext) && formats[ext];
+    if (!mime || !mime.startsWith(video ? 'video/' : 'audio/')) throw new Error('Unsupported media type.');
+    const src = URL.createObjectURL(file);
+    let duration;
+    try { duration = await inspect(src, video); } finally { URL.revokeObjectURL(src); }
+    const response = await fetch('/api/media?ext=' + ext, { method: 'POST', headers: { 'Content-Type': mime }, body: file });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Upload failed.');
+    return { path: result.path, duration };
+  }
+
+  function bind(root, post, toast) {
+    for (const form of root.querySelectorAll('form[data-media]')) {
+      const key = form.dataset.media;
+      const video = Boolean(slots[key][1]);
+      const { path, file, songId } = form.elements;
+
+      if (songId) songId.onchange = () => {
+        selectedSong = songId.value;
+        const option = songId.selectedOptions[0];
+        const current = option.dataset.path || '';
+        // The form can be recreated on any server push. Keep an unsaved path per chart.
+        path.value = drafts.get(key + ':' + selectedSong) ?? current;
+      };
+      path.oninput = () => drafts.set(songId ? key + ':' + songId.value : key, path.value);
+      async function save(uploaded) {
+        const selected = songId?.value;
+        const draft = selected ? key + ':' + selected : key;
+        const output = form.querySelector('output');
+        output.textContent = uploaded ? 'Uploading…' : 'Checking media…';
+        const enabled = [...form.elements].filter((field) => !field.disabled);
+        for (const field of enabled) field.disabled = true;
+        try {
+          const src = path.value.trim().replace(/^\/?/, '/');
+          if (!uploaded && src !== '/' && !localPath.test(src)) throw new Error('Use a local assets path or upload a file.');
+          const clip = uploaded ? await upload(uploaded, video)
+            : src === '/' ? { path: '' } : { path: src, duration: await inspect(src, video) };
+          drafts.delete(draft);
+          if (await post('set-media', { key, songId: selected, ...clip })) {
+            toast(clip.path ? 'Media saved.' : 'Media removed.');
+          }
+        } catch (error) {
+          toast(error.message, true);
+        } finally {
+          output.textContent = '';
+          file.value = '';
+          for (const field of enabled) field.disabled = false;
+        }
+      }
+      form.querySelector('[data-upload]').onclick = () => file.click();
+      file.onchange = () => { if (file.files[0]) save(file.files[0]); };
+      form.onsubmit = (event) => { event.preventDefault(); save(); };
+      const play = form.querySelector('[data-media-play]');
+      if (play) play.onclick = () => post('set-scene', { scene: play.dataset.mediaPlay });
+      const stop = form.querySelector('[data-media-stop]');
+      if (stop) stop.onclick = () => post('set-scene', { scene: key === 'trailer' ? 'intermission' : slots[key][1], noMedia: key !== 'trailer' });
+    }
+  }
+
+  function volume(root, state, post) {
+    if (!root.hasChildNodes()) {
+      root.innerHTML = '<label class="media-volume">Volume <input type="range" min="0" max="100" step="1"><output></output></label>';
+      const slider = root.querySelector('input');
+      slider.oninput = () => { root.querySelector('output').value = slider.value + '%'; };
+      slider.onchange = async () => {
+        const previous = slider.defaultValue;
+        if (!await post('set-volume', { volume: Number(slider.value) / 100 })) {
+          slider.value = previous;
+          slider.oninput();
+        }
+      };
+    }
+    const slider = root.querySelector('input');
+    slider.defaultValue = String(Math.round((state.broadcast.audioVolume ?? 0.25) * 100));
+    if (!slider.matches(':active')) {
+      slider.value = slider.defaultValue;
+      slider.oninput();
+    }
+  }
+
+  const query = new URLSearchParams(location.search);
+  const silent = query.get('audio') === '0' || query.get('preview') === '1' || window.parent !== window;
+  const canvas = document.getElementById('canvas');
+  let player, signature, currentSongId = null, nextClip, playbackTimer, obsActive = true;
+  let state, scene, clockOffset;
+
+  function previews() {
+    const media = state.broadcast.media;
+    if (!media?.songs?.length) return [];
+    const q = state.qualifier;
+    const match = state.tournament.matches.find((m) => m.id === state.tournament.currentMatchId);
+    const selection = match?.songSelection;
+    let ids = [];
+    if (scene === 'qualifier-waiting') {
+      const second = ['revival', 'groupB'].includes(state.derived.activeRound);
+      ids.push((second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot]);
+    } else if (scene === 'double-elimination-waiting' && match) {
+      const slot = state.tournament.currentSongSlot;
+      if (slot !== 2 || selection.hostRevealed) ids.push(match.songs[slot]);
+    } else if ((scene === 'song-selection' || scene === 'grand-final-announcement') && selection) {
+      ids = match.songs.slice(0, 2);
+      if (!ids.some(Boolean)) ids = [selection.p2Ban || selection.p1Ban];
+    }
+    return ids.filter(Boolean).map((id) => media.songs.find((s) => s.songId === id)).filter(Boolean);
+  }
+
+  function currentClip(now) {
+    if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline')) return;
+    const { mediaCue, media, previewStartedAt } = state.broadcast;
+    if (mediaCue?.scene === scene) {
+      const time = Math.max(0, (now - mediaCue.startedAt) / 1000);
+      const loop = scene === 'intermission';
+      if (loop || time < mediaCue.duration) {
+        return { ...mediaCue, video: true, loop, offset: time % mediaCue.duration };
+      }
+      return;
+    }
+    if (scene.endsWith('-match')) return;
+    const clips = previews();
+    if (clips.length) {
+      const duration = clips.reduce((sum, clip) => sum + clip.duration, 0);
+      let offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % duration;
+      for (const clip of clips) {
+        if (offset < clip.duration) {
+          if (clips.length > 1) nextClip = setTimeout(refresh, Math.ceil((clip.duration - offset) * 1000) + 1);
+          return { ...clip, offset, loop: clips.length === 1, startedAt: previewStartedAt };
+        }
+        offset -= clip.duration;
+      }
+    }
+    if (media?.bgm && query.get('bgm') !== '0') return { ...media.bgm, loop: true, offset: 0 };
+  }
+
+  function release() {
+    clearTimeout(playbackTimer);
+    if (!player) return;
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    player.remove();
+    player = null;
+  }
+
+  function refresh() {
+    clearTimeout(nextClip);
+    const clip = currentClip(Date.now() + clockOffset);
+    const song = clip?.songId ?? null;
+    if (song !== currentSongId) {
+      currentSongId = song;
+      window.dispatchEvent(new CustomEvent('songpreview', { detail: { songId: song } }));
+    }
+    const key = clip && localPath.test(clip.path) && (!silent || clip.video)
+      ? JSON.stringify([clip.path, clip.startedAt, clip.songId, clip.loop]) : null;
+    const level = silent ? 0 : state?.broadcast.audioVolume ?? 0.25;
+    if (signature === key) {
+      if (player) player.volume = level;
+      return;
+    }
+    release();
+    signature = key;
+    if (!key) return;
+    const el = document.createElement(clip.video ? 'video' : 'audio');
+    player = el;
+    el.className = 'broadcast-media';
+    el.playsInline = true;
+    el.loop = clip.loop;
+    el.muted = silent;
+    el.volume = level;
+    const loadAt = Date.now();
+    const fail = () => {
+      if (player !== el) return;
+      release();
+      if (silent && window.parent !== window) {
+        window.parent.postMessage({ type: 'media-error', scene }, location.origin);
+      }
+    };
+    el.onerror = fail;
+    function play() {
+      if (player !== el) return;
+      const elapsed = clip.video ? (Date.now() + clockOffset - clip.startedAt) / 1000
+        : clip.offset + (Date.now() - loadAt) / 1000;
+      if (elapsed > 0.08) el.currentTime = el.loop ? elapsed % el.duration : Math.min(el.duration, elapsed);
+      el.play().catch((error) => {
+        if (error.name === 'NotAllowedError' && player === el && !el.muted) {
+          // A regular browser may block autoplay. Keep video visible and retry on user input.
+          el.muted = true;
+          el.play().catch(fail);
+        } else fail();
+      });
+    }
+    el.onloadedmetadata = () => {
+      if (player !== el) return;
+      const delay = clip.video ? clip.startedAt - Date.now() - clockOffset : 0;
+      if (delay > 0) playbackTimer = setTimeout(play, delay);
+      else play();
+    };
+    // Recover synchronization after a buffering stall without seeking on every state change.
+    if (clip.video) el.ontimeupdate = () => {
+      if (player !== el || el.seeking || el.paused || el.readyState < 3) return;
+      const elapsed = Math.max(0, (Date.now() + clockOffset - clip.startedAt) / 1000);
+      const desired = el.loop ? elapsed % el.duration : Math.min(el.duration, elapsed);
+      if (Math.abs(el.currentTime - desired) > 0.4) el.currentTime = desired;
+    };
+    canvas.append(el);
+    el.src = clip.path;
+  }
+
+  function sync(snapshot, sceneId) {
+    state = snapshot;
+    scene = sceneId;
+    clockOffset = (state.serverNow || Date.now()) - Date.now();
+    refresh();
+  }
+
+  if (canvas) {
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('obsSourceActiveChanged', (event) => { obsActive = event.detail.active; refresh(); });
+    window.addEventListener('pagehide', () => { clearTimeout(nextClip); release(); signature = null; });
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pointerdown', () => { if (player && !silent) player.muted = false; });
+    new MutationObserver(refresh).observe(canvas, { attributes: true, attributeFilter: ['class'] });
+  }
+  window.StudioMedia = { render, bind, volume, sync, previewSongId: () => currentSongId };
+})();

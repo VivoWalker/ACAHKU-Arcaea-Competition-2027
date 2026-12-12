@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**ACAHKU 2027 年 Arcaea 賽事（2026–2027 年度）** 專用轉播、計分與賽程控制系統。專案零第三方 npm 相依套件，採用 Node.js 24 ESM、SSE 即時狀態推送與 `Arcaea` 官方視覺套件（`public/assets/arcaea/`、`public/assets/ui/`、`public/overlay/arcaea-overlay.css`）。
+**ACAHKU 2027 年 Arcaea 賽事（2026–2027 年度）** 專用轉播、計分與賽程控制系統。專案零第三方 npm 相依套件，採用 Node.js 24 ESM、SSE 即時狀態推送與參考 Arcaea 風格設計的共用介面。
 
 ---
 
@@ -15,7 +15,15 @@ npm ci
 npm start
 ```
 
-各工作台使用伺服器終端所顯示的對應配對碼。OBS 透過公開的 SSE 狀態接收畫面。導播可從 Library & Event 載入綵排資料。
+各工作台使用伺服器終端所顯示的對應配對碼。OBS 透過公開的 SSE 狀態接收畫面。導播可從 Event & library → Rehearsal & reset 載入綵排資料。三組六位數配對碼及工作階段金鑰保存在資料目錄，請妥善保管。可透過 `CONTROL_PIN`、`HOST_PIN`、`SCOREKEEPER_PIN` 指定不同的六位數配對碼。
+
+### 導播流程
+
+1. 在 **Event & library** 核對賽事資料和曲庫。在 **Qualifiers** 貼上名單，每行一人，儲存兩組各三首曲目，再抽籤或鎖定現有編號。
+2. **Live production** 跟隨播出畫面提示下一步。主控及計分員均可錄分，由導播決定何時顯示賽果。展開 **其他播出設定** 可手動切換場景、設定轉場、使用裁判工具及儲存來源名稱。請按座標在 OBS 手動對齊，每次換人或更改版面後核對畫面。
+3. **休息時間** 可設定循環影片。**Arcaea 預告** 播放一次後回到休息畫面。從 **Bracket** 呼叫場次及確認賽果，在 **Song selection** 進行抽曲、禁選曲、設定試聽、背景音樂和決賽影片。
+4. 支援上傳 MP4、WebM 影片和 MP3、Ogg、M4A、WAV 音訊，每檔上限 512 MiB、最長一小時。主控預覽靜音。額外的 OBS 來源可加 `?audio=0`，低效能裝置可加 `?reduced=1`。
+5. 在 **Event & library** 匯出或預覽備份。還原及重開已確認賽果前須核對影響範圍並填寫理由。備份包含未公開選曲，媒體檔須另行保留。
 
 常用環境變數：
 - `HOST`（預設 `127.0.0.1`）：當 OBS Studio 或平板端（`/scorekeeper/`、`/host/`）從同區網另一部裝置連線時，設為本機區網 IP。

@@ -1,10 +1,10 @@
 /* Authoritative Arcaea Broadcast Design Tokens — generated 1:1 from research/DESIGN_TOKENS.json */
 :root {
-  /* [Verified] assets/layouts/**/*.csb (37 occurrences) */
+  /* [Verified] CSB files under assets/layouts (37 occurrences) */
   --arc-ink-primary-dark: #352D3D;
   /* [Verified] assets/layouts/results/Results.csb (nextText/shareText/retryText) */
   --arc-ink-button: #463C55;
-  /* [Verified] assets/layouts/**/*.csb (12 occurrences) */
+  /* [Verified] CSB files under assets/layouts (12 occurrences) */
   --arc-ink-secondary: #51485C;
   /* [Verified] assets/layouts/multiplayer/MultiplayerInGameLayer.csb (name) */
   --arc-ink-on-dark: #EEE7EF;
@@ -28,9 +28,9 @@
   --arc-theme-colorless-bg: #E0DADF;
   /* [Observed] assets/img/bg_byd_dark.jpg */
   --arc-theme-beyond-bg: #141017;
-  /* [Verified] assets/layouts/**/*.csb (6 occurrences) & top_button.png */
+  /* [Verified] CSB files under assets/layouts (6 occurrences) & top_button.png */
   --arc-theme-light-accent: #50A0A0;
-  /* [Verified] assets/layouts/**/*.csb (8 occurrences) */
+  /* [Verified] CSB files under assets/layouts (8 occurrences) */
   --arc-theme-conflict-accent: #7547A1;
   /* [Observed] assets/layouts/1080/topbar/top_button.png */
   --arc-accent-cyan: #006BAA;
@@ -76,7 +76,7 @@
   --arc-rank-4th: #8C5485;
   /* [Verified] assets/layouts/multiplayer/MultiplayerInGameLayer.csb (score_diff) */
   --arc-diff-lead-outline: #BD2D2D;
-  /* [Verified] assets/layouts/**/*.csb (9 occurrences) */
+  /* [Verified] CSB files under assets/layouts (9 occurrences) */
   --arc-alert-crimson: #E95757;
   /* [Verified] assets/Fonts/Exo-*.ttf & DifficultySelector.csb */
   --arc-font-display: 'Exo 2', 'Exo', 'Segoe UI', sans-serif;
@@ -118,11 +118,11 @@
   --arc-motion-medium: 500ms;
   /* [Verified] assets/layouts/dialog/side/SideDialog.csb & GameEnd.csb */
   --arc-motion-scene: 667ms;
-  /* [Verified] assets/layouts/**/*.csb (139 keyframes) */
+  /* [Verified] CSB files under assets/layouts (139 keyframes) */
   --arc-ease-cubic-out: cubic-bezier(0.215, 0.610, 0.355, 1.000);
-  /* [Verified] assets/layouts/**/*.csb (251 keyframes) */
+  /* [Verified] CSB files under assets/layouts (251 keyframes) */
   --arc-ease-quad-out: cubic-bezier(0.250, 0.460, 0.450, 0.940);
-  /* [Verified] assets/layouts/**/*.csb (402 keyframes) */
+  /* [Verified] CSB files under assets/layouts (402 keyframes) */
   --arc-ease-sine-inout: cubic-bezier(0.445, 0.050, 0.550, 0.950);
 }
 
