@@ -201,7 +201,6 @@
   function gameplay(st) {
     const m = match(st);
     const slot = st.tournament.currentSongSlot;
-    const single = st.broadcast.captureMode?.bracket === 'single';
     const players = m.players.map(id => player(st, id));
     const numbers = players.map((p, i) => p?.checkInNo == null ? 'P' + (i + 1) : '#' + p.checkInNo);
     const totals = m.scores.map((row, i) =>
@@ -210,7 +209,7 @@
     const diff = totals[0] - totals[1];
     const leader = diff > 0 ? '‹ ' + numbers[0] : numbers[1] + ' ›';
     const gap = Math.abs(diff).toLocaleString('en-US').replaceAll(',', "'");
-    return `<div class="link-match ${single ? 'webcam' : 'dual'} ${slot ? 'scored' : ''} ${st.broadcast.showCaptureFrames === false ? 'frameless' : ''}">
+    return `<div class="link-match webcam ${slot ? 'scored' : ''} ${st.broadcast.showCaptureFrames === false ? 'frameless' : ''}">
       ${window.StudioCapture.apertures(st, 'bracket')}
       <header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(m.title)}</strong>
         <span>Track <b>${slot + 1} / 3</b></span></header>
