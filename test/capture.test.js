@@ -73,5 +73,10 @@ test('OBS alpha windows fit the canvas without overlap and remain when frame dec
       }
       seen.push({ x, y, w, h });
     }
+    if (scope === 'bracket') {
+      assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), mode === 'single'
+        ? [[48, 223, 848, 636], [1024, 223, 848, 636]]
+        : [[64, 210, 872, 491], [64, 738, 256, 144], [984, 210, 872, 491], [1600, 738, 256, 144]]);
+    }
   }
 });

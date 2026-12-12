@@ -20,7 +20,9 @@
         items.push({ i, x: (single ? 304 : 220) + 808 * right, y, w: single ? 504 : 672, h: 378 });
         if (mode === 'dual') items.push({ i, cam: true, x: right ? 1716 : 12, y: y + 135, w: 192, h: 108 });
       } else {
-        items.push({ i, x: (single ? 148 : 64) + 920 * right, y: 210, w: single ? 704 : 872, h: single ? 528 : 491 });
+        items.push(single
+          ? { i, x: 48 + 976 * right, y: 223, w: 848, h: 636 }
+          : { i, x: 64 + 920 * right, y: 210, w: 872, h: 491 });
         if (mode === 'dual') items.push({ i, cam: true, x: right ? 1600 : 64, y: 738, w: 256, h: 144 });
       }
     }
@@ -35,9 +37,21 @@
     const frames = state.broadcast?.showCaptureFrames === false ? '' : areas.map(({ i, x, y, w, h }) =>
       `<rect class="feed-rim feed-${i}" x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}"/>
        <path class="feed-corners feed-${i}" d="M${x - 2} ${y + 24}v-26h48 M${x + w + 2} ${y + h - 24}v26h-48"/>`).join('');
+    // Mask both background images as one layer to keep the OBS windows transparent.
+    const backdrop = scope !== 'bracket' ? '' : `
+      <defs>
+        <linearGradient id="side-blend" gradientUnits="userSpaceOnUse" x1="841" y1="489" x2="1079" y2="591">
+          <stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/>
+        </linearGradient>
+        <mask id="dark-side"><rect width="1920" height="1080" fill="url(#side-blend)"/></mask>
+      </defs>
+      <image width="1920" height="1440" y="-252" href="/assets/arcaea/bg/bg_select_light.jpg"/>
+      <image width="1920" height="1440" y="-252" href="/assets/arcaea/bg/bg_select_dark.jpg" mask="url(#dark-side)"/>`;
     return `<svg class="aperture-svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs><mask id="capture-mask"><rect width="1920" height="1080" fill="white"/>${mask}</mask></defs>
-      <rect width="1920" height="1080" fill="var(--game-bg, #271d3d)" mask="url(#capture-mask)"/>${frames}
+      <g mask="url(#capture-mask)">
+        <rect width="1920" height="1080" fill="var(--game-bg, #271d3d)"/>${backdrop}
+      </g>${frames}
     </svg>`;
   }
 

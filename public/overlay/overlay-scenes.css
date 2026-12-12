@@ -162,24 +162,115 @@ img { display: block; object-fit: cover; }
 .qmatch-bottom-strip { left: 220px; bottom: 16px; height: 72px; width: 1480px; justify-content: center; gap: 30px; }
 .qmatch-bottom-strip span { flex: none; font-size: 26px; }
 .qmatch-bottom-strip .level { flex: none; }
-.scoreboard { position: absolute; top: 80px; left: 64px; right: 64px; height: 112px; display: grid; grid-template-columns: 1fr 286px 1fr; }
-.scorebar { display: flex; align-items: center; gap: 20px; padding: 0 34px; clip-path: var(--slant); background: linear-gradient(105deg,#25626f,#302545); }
-.scorebar.conflict { grid-column: 3; background: linear-gradient(105deg,#302545,#7547a1); flex-direction: row-reverse; text-align: right; }
-.scorebar .portrait { width: 94px; }
-.scorebar .number { flex: none; font-size: 54px; }
-.scorebar > div { flex: 1; }
-.scorebar span { font-size: 24px; }
-.gap { grid-column: 2; grid-row: 1; display: grid; justify-items: center; align-content: center; background: var(--paper); color: var(--ink); clip-path: var(--slant); }
-.gap span { color: inherit; }
-.gap .number { font-size: 38px; }
-.now-playing {
-  position: absolute; left: 354px; right: 354px; top: 770px; height: 246px;
-  background: var(--panel); padding: 24px 56px; border-block: 2px solid #d6c1f2; clip-path: var(--arc-clip-slash-card);
-  display: flex; align-items: center; gap: 36px; justify-content: center;
+
+/* Link Play uses one fixed set of openings throughout all three tracks. */
+.link-match {
+  position:absolute; inset:0; font:400 32px var(--arc-font-ui);
+  --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
+  --hex:polygon(50% 0,100% 32%,100% 68%,50% 100%,0 68%,0 32%);
 }
-.now-playing .jacket { width: 188px; }
-.now-playing .title { font-size: 50px; margin: 4px 0; }
-.now-playing .level { vertical-align: middle; }
+.link-match .arc-topbar {
+  height:68px;grid-template-columns:1fr 660px 1fr;box-shadow:0 4px 18px #29193566;
+  border:0;font:400 32px var(--arc-font-ui)
+}
+.link-match .arc-topbar div {background:none;padding:0 26px 0 62px;font-weight:500}
+.link-match .arc-topbar strong {
+  background:linear-gradient(90deg,#372840,#665072,#372840);
+  font:400 32px/68px var(--arc-font-ui);padding:0 46px;
+  clip-path:polygon(0 0,100% 0,calc(100% - 38px) 100%,38px 100%);
+}
+.link-match .arc-topbar b {
+  display:inline-block;background:#493459;color:white;padding:6px 28px;margin-left:12px;
+  clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%);
+  font:500 28px var(--arc-font-display);
+}
+.link-match .feed-rim {stroke:white;opacity:1}
+.link-player {
+  position:absolute;top:104px;left:48px;width:848px;height:94px;display:flex;align-items:center;
+  padding:0 59px 14px 0;isolation:isolate;text-shadow:0 2px 4px #1f152d;
+  --accent:#73f4ff;--tone:#197e94;
+}
+.link-player.player-1 {
+  left:auto;right:48px;flex-direction:row-reverse;padding:0 0 14px 59px;
+  --accent:#f4a6ef;--tone:#864380;
+}
+.link-player::before {
+  content:"";position:absolute;inset:-9px -6px -10px 54px;z-index:-1;
+  background:url('/assets/arcaea/player/roomplayer-basic.png') center/100% 100% no-repeat;
+  transform:scaleX(-1);filter:hue-rotate(-70deg) drop-shadow(0 2px 4px #130c2166);
+}
+.link-player.player-1::before {inset:-9px 54px -10px -6px;transform:none;filter:drop-shadow(0 2px 4px #130c2166)}
+.webcam:not(.frameless) .link-player::after {
+  content:"";position:absolute;top:119px;left:-18px;width:14px;height:636px;border:1px solid white;
+  background:repeating-linear-gradient(135deg,#fff3 0 2px,transparent 2px 6px),linear-gradient(var(--accent),var(--tone));
+}
+.webcam:not(.frameless) .player-1::after {left:auto;right:-18px}
+.link-player b {
+  display:grid;place-items:center;flex:none;width:160px;height:160px;margin:12px 2px 0 -16px;
+  background:url('/assets/arcaea/player/rating_0.png') center/142px no-repeat;
+  font:500 40px var(--arc-font-display);text-shadow:0 2px 4px black;
+}
+.link-player.player-1 b {background-image:url('/assets/arcaea/player/rating_2.png');margin:12px -16px 0 2px}
+.dual .link-player {top:99px;clip-path:inset(-30px -16px -15px)}
+.dual .link-player b {background-size:126px}
+.link-player span {flex:1;min-width:0;color:white;font-size:51px;line-height:1.24}
+.scored .link-player span {font-size:45px}
+.link-player output {
+  margin-left:auto;flex:none;display:flex;align-items:center;font:400 55px/1 var(--arc-font-score);
+}
+.link-player output::before {content:"";width:10px;height:10px;background:var(--accent);transform:rotate(45deg);margin:0 20px}
+.link-player.player-1 output {margin:0 auto 0 0;flex-direction:row-reverse}
+.link-vs,.link-gap {position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;isolation:isolate}
+.link-vs {top:541px;width:100px;font:italic 48px/86px ArcaeaGeosans;filter:drop-shadow(0 2px 3px #30173499)}
+.link-vs::before {
+  content:"";position:absolute;inset:10px 17px;transform:rotate(45deg);border:2px solid white;
+  background:var(--badge);z-index:-1;outline:1px solid #fff9;outline-offset:5px;
+}
+.scored .link-vs,.dual .link-vs {top:147px}
+.link-gap {
+  top:541px;width:116px;height:144px;padding:16px 5px 0;display:grid;place-content:center;
+  background:white;clip-path:var(--hex);font:400 29px/1 var(--arc-font-score);--lead:#89edff;
+}
+.link-gap.right-lead {--lead:#f4a6ef}
+.link-gap::before {content:"";position:absolute;inset:3px 2px;clip-path:inherit;z-index:-1;background:var(--badge)}
+.link-gap b {position:absolute;top:27px;left:25px;right:25px;color:var(--lead);font:500 23px/28px var(--arc-font-display)}
+.link-gap::after {content:"";position:absolute;bottom:26px;left:54px;width:8px;height:8px;transform:rotate(45deg);background:var(--lead)}
+.dual .link-gap {top:799px}
+.webcam::after {
+  content:"";position:absolute;left:959px;top:223px;height:636px;width:2px;
+  background:linear-gradient(transparent,white 36%,transparent 37% 63%,white 64%,transparent);
+}
+.match-track {
+  position:absolute;bottom:20px;width:100%;display:grid;grid-template-columns:1fr 160px 1fr;
+  gap:27px;align-items:center;height:160px;isolation:isolate;text-shadow:0 2px 4px #130c1e;
+}
+.match-track::before {
+  content:"";position:absolute;inset:18px 0;z-index:-1;border-block:2px solid white;
+  background:url('/assets/arcaea/results/res_banner.png') center -18px/100% 762px;
+  mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent);
+}
+.match-track.pending {display:flex;justify-content:center;font-size:46px}
+.match-track>div {min-width:0;text-align:right;padding-left:195px}
+.match-track .title {font:400 55px/1.2 var(--arc-font-ui)}
+.match-track p {font-size:29px;color:#eee6f4}
+.match-track .jacket {width:160px;height:160px;box-shadow:0 2px 15px #251832b0;border:2px solid white}
+.match-track aside {display:flex;align-items:center;gap:14px;font:400 25px var(--arc-font-display);color:#e7e0ed;letter-spacing:2px}
+.match-track aside strong {display:block;font:400 49px/1.12 var(--arc-font-score);letter-spacing:0;color:white}
+.match-track aside>div:last-child {margin-left:25px}
+.match-level {overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
+.match-level img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
+/* The 293px Past sprite has a 75px extension on the left. Align its right edge. */
+.match-level img[alt="PST"] {width:134.4%;left:auto}
+.match-level b {display:block;width:100px;margin-left:55px;letter-spacing:0;font:500 43px/101px var(--arc-font-display)}
+.link-player small,.link-gap > *,.match-track aside :is(strong,b) {
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.link-player small {width:94px;text-align:center;font:inherit}
+.link-player.player-1 span {text-align:right}
+.link-gap output {width:104px;line-height:34px}
+.match-track aside {min-width:0;padding-right:120px}
+.match-track aside>div:not(.match-level) {min-width:0}
+
 
 /* Mirrored match cards share a centre line with the score breakdown. */
 .duel {position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28px}
