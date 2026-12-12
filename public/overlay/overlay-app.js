@@ -262,7 +262,7 @@
           ${s ? art(s) : '<div class="secret">?</div>'}
           <div class="judgements">
             ${['pure', 'far', 'lost'].map(key => `
-              <div><div>${count(0, key)}</div><span>${key.toUpperCase()}</span><div>${count(1, key)}</div></div>
+              <div data-judgement="${key}"><div>${count(0, key)}</div><span>${key.toUpperCase()}</span><div>${count(1, key)}</div></div>
             `).join('')}
           </div>
         </div>
@@ -461,7 +461,7 @@
       }
     }
 
-    // The score, jacket and judgement counts are visible from the first frame.
+    // The score, jacket, FAR and LOST counts are visible from the first frame.
     reveal('.clear', 500, 620, [
       { opacity: 0, transform: 'scale(1.13)' },
       { opacity: 1, transform: 'scale(1)' },
@@ -475,6 +475,7 @@
       { opacity: 0, scale: 1.42 },
       { opacity: 1, scale: 1 },
     ]);
+    reveal('[data-judgement="pure"] > div', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
   }
 
   function paint() {
