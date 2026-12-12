@@ -243,6 +243,14 @@
     const slot = st.tournament.currentSongSlot;
     const s = songAt(st, m, slot);
     const scores = m.scores.map(row => row[slot]);
+    const judgements = m.players.map((_, i) => m.judgements?.[i]?.[slot]);
+    const count = (i, key) => {
+      const j = judgements[i];
+      if (!j || j.judgementsRecorded === false || j[key] == null) return '—';
+      const shiny = key === 'pure' && j.shinyPure != null
+        ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : '';
+      return `<b>${esc(j[key])}</b>${shiny}`;
+    };
     const difficulty = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal' };
     const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
     const rating = s ? `${difficulty[s.difficulty] || s.difficulty} ${s.level}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}` : '';
@@ -252,11 +260,16 @@
         <div class="result-art">
           <p>${esc(rating)}</p>
           ${s ? art(s) : '<div class="secret">?</div>'}
+          <div class="judgements">
+            ${['pure', 'far', 'lost'].map(key => `
+              <div><div>${count(0, key)}</div><span>${key.toUpperCase()}</span><div>${count(1, key)}</div></div>
+            `).join('')}
+          </div>
         </div>
         <div class="result-grid">
           ${m.players.map((id, i) => {
             const p = player(st, id);
-            const j = m.judgements?.[i]?.[slot];
+            const j = judgements[i];
             const details = j && j.judgementsRecorded !== false;
             const value = scores[i];
             const ready = scores.every(v => v != null);
@@ -274,14 +287,7 @@
               <div class="result-line">
                 <div class="number">${score(value)}</div>
                 <div class="result-gap"><b>${status}</b>${ready ? R.formatScoreDiff(diff) : '—'}</div>
-                <div class="grade">${grade ? `<img src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}">` : '—'}</div>
-              </div>
-              <div class="judgements">
-                ${['pure', 'far', 'lost'].map(key => `
-                  <div><span>${key.toUpperCase()}</span>
-                    <b>${details ? esc(j[key]) : '—'}</b>
-                    ${details && key === 'pure' ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : ''}
-                  </div>`).join('')}
+                <div class="grade">${grade ? `<img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}">` : '—'}</div>
               </div>
             </article>`;
           }).join('')}

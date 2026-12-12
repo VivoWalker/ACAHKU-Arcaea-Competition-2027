@@ -264,7 +264,9 @@ img { display: block; object-fit: cover; }
 [data-scene="song-result"] .arc-topbar strong {font-weight:400}
 #sceneViewport .results {
   inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
-  background:url('/assets/arcaea/results/res_banner.png') center top/100% 100% no-repeat;
+  background:
+    radial-gradient(ellipse 350px 135px at 50% 780px,#fffffff2 10%,#ffffffbd 60%,transparent),
+    url('/assets/arcaea/results/res_banner.png') center top/100% 100% no-repeat;
 }
 .result-song {
   height:178px; padding:12px 80px 0; display:flex; flex-direction:column; justify-content:center;
@@ -272,11 +274,11 @@ img { display: block; object-fit: cover; }
 }
 .result-song .title {font:400 62px/1.15 var(--arc-font-ui)}
 .result-song p {font-size:36px;color:inherit}
-.result-art {position:absolute;left:64px;top:280px;width:460px}
+.result-art {position:absolute;left:50%;transform:translateX(-50%);top:198px;width:560px;text-align:center}
 .result-art p {height:58px;color:#53274c;font-size:37px}
-.result-art .jacket,.result-art .secret {width:100%;height:460px;box-shadow:0 3px 16px #281b3966}
+.result-art .jacket,.result-art .secret {width:398px;height:398px;margin:auto;box-shadow:0 3px 16px #281b3966}
 .result-art .secret {display:grid;place-items:center;background:#3c314d;color:white;font:400 132px var(--arc-font-score)}
-.result-grid {position:absolute;top:195px;left:572px;display:grid;grid-template-columns:repeat(2,630px);gap:38px}
+.result-grid {position:absolute;top:274px;inset-inline:48px;display:grid;grid-template-columns:repeat(2,630px);justify-content:space-between}
 .result {text-align:center}
 .identity {display:flex;align-items:center;justify-content:center;gap:18px;height:85px;padding:0 20px}
 .identity .portrait {width:78px}
@@ -284,12 +286,21 @@ img { display: block; object-fit: cover; }
 .clear {height:78px;display:grid;place-items:center}
 .clear img {width:100%;height:76px;object-fit:contain}
 .result-line {
-  position:relative;height:330px;color:white;
-  background:url('/assets/arcaea/results/res_scoresection.png') center/100% 100% no-repeat;
+  position:relative;height:330px;color:white;isolation:isolate;
   font:400 40px/1 var(--arc-font-score);text-shadow:0 2px 3px #17121e;
 }
+/* Mirror the ribbon alone so the right player's score and grade stay legible. */
+.result-line::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:url('/assets/arcaea/results/res_scoresection.png') center/100% 100% no-repeat;
+}
+.result:last-child .result-line::before {transform:scaleX(-1)}
+.result:last-child .identity {flex-direction:row-reverse}
 .result-line .number {font-weight:400;font-size:86px;letter-spacing:0;line-height:108px;padding:24px 62px 0 0;height:129px}
-.result-gap {height:47px;line-height:47px;text-align:left;padding-left:254px}
+.result:last-child .number {padding:24px 0 0 62px}
+.result-gap {height:47px;line-height:47px;padding-left:120px}
+.result:last-child .result-gap {padding:0 120px 0 0}
+.result:last-child .result-gap b {left:auto;right:0;clip-path:polygon(10% 0,100% 0,100% 100%,10% 100%,0 50%)}
 /* Replace the baked-in HIGH SCORE label with the actual match standing. */
 .result-gap b {
   position:absolute;left:0;top:129px;width:212px;text-align:center;
@@ -298,13 +309,19 @@ img { display: block; object-fit: cover; }
 }
 .leading .result-gap b {background:#863e71}
 .grade {display:grid;place-items:center;height:135px;padding-right:78px;color:#493052}
+.result:last-child .grade {padding:0 0 0 78px}
 .grade img {width:210px;height:103px;object-fit:contain}
-.judgements {padding-top:6px;text-shadow:0 1px 3px white}
-.judgements>div {display:grid;align-items:center;grid-template-columns:43% 22% 35%;height:60px}
-.judgements span {color:#50475a;text-align:right;padding-right:20px;font-size:32px}
+/* The EX sprite has double the vertical padding, EX+ has a trailing plus. */
+.grade .grade-ex {object-fit:cover}
+.grade .grade-explus {transform:translateX(-22px)}
+.judgements {margin-top:18px;text-shadow:0 1px 3px white}
+.judgements>div {display:grid;align-items:center;grid-template-columns:1fr 138px 1fr;height:65px}
+.judgements span {color:#50475a;font-size:34px}
 .judgements>div:first-child span {color:#007d93}
-.judgements b,.judgements small {font:400 54px/1 var(--arc-font-score);text-align:left}
-.judgements small {font-size:37px}
+.judgements>div>div {display:flex;align-items:baseline;gap:8px;font:400 51px/1 var(--arc-font-score)}
+.judgements>div>div:first-child {flex-direction:row-reverse}
+.judgements b {font-weight:400}
+.judgements small {font-size:32px}
 
 /* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
 .bracket,.finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
