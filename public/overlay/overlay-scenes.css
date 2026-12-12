@@ -182,8 +182,8 @@ img { display: block; object-fit: cover; }
 .now-playing .level { vertical-align: middle; }
 
 /* Mirrored match cards share a centre line with the score breakdown. */
-.duel,.result-grid {position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28px}
-.duelist,.result {text-align:center;background:linear-gradient(120deg,#276070,var(--night) 78%);border-top:5px solid var(--accent);clip-path:var(--edge)}
+.duel {position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.duelist {text-align:center;background:linear-gradient(120deg,#276070,var(--night) 78%);border-top:5px solid var(--accent);clip-path:var(--edge)}
 .conflict {background:linear-gradient(240deg,#724a93,var(--night) 78%);border-color:#daaafa}
 .duelist {height:550px;padding:40px 84px}
 .duelist img {width:190px;margin:0 auto 16px}
@@ -256,24 +256,55 @@ img { display: block; object-fit: cover; }
 .spinning {grid-template-columns:1fr;grid-template-rows:68px 1fr}
 .spinning .title {font-size:38px}
 
-/* Single-track results and clear judgements. */
-.result-grid {margin-top:30px}
-.result {padding:32px 38px;height:720px}
-.identity,.result-line,.judgements>div {display:flex;gap:24px;align-items:center;justify-content:space-between}
-.identity .portrait {width:110px}
-.identity .title {font-size:42px}
-.identity span {flex:none}
-.clear {display:grid;place-items:center;height:84px;margin:18px auto 0;background:var(--paper);color:var(--ink);padding:10px;font-size:36px}
-.clear img {width:100%;height:64px;object-fit:contain}
-.result-line {padding-left:24px;background:#241a36b3;border-block:2px solid #ffffff80}
-.result-line .number {font-size:86px}
-.grade {display:grid;place-items:center;flex:none;width:254px;height:134px;padding-left:26px;background:var(--paper);color:var(--ink);clip-path:polygon(0 50%,36px 0,100% 0,100% 100%,36px 100%)}
-.grade img {width:202px;height:96px;object-fit:contain}
-.judgements {display:grid;gap:8px;margin-top:14px}
-.judgements>div {padding:0 30px;height:60px;background:#7e74a25c;border-left:6px solid #d7b8ff}
-.judgements>div:nth-child(3) {background:#a672595c;border-color:#ffc68b}
-.judgements>div:nth-child(4) {background:#9578855c;border-color:#f7a4b6}
-.judgements .number {font-size:42px;color:white}
+/* Single-track results share one jacket and two native score ribbons. */
+[data-scene="song-result"] #sceneBg {
+  background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;
+}
+[data-scene="song-result"] .arc-topbar {font:400 28px var(--arc-font-ui)}
+[data-scene="song-result"] .arc-topbar strong {font-weight:400}
+#sceneViewport .results {
+  inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
+  background:url('/assets/arcaea/results/res_banner.png') center top/100% 100% no-repeat;
+}
+.result-song {
+  height:178px; padding:12px 80px 0; display:flex; flex-direction:column; justify-content:center;
+  text-align:center; color:white; text-shadow:0 3px 4px #17121e;
+}
+.result-song .title {font:400 62px/1.15 var(--arc-font-ui)}
+.result-song p {font-size:36px;color:inherit}
+.result-art {position:absolute;left:64px;top:280px;width:460px}
+.result-art p {height:58px;color:#53274c;font-size:37px}
+.result-art .jacket,.result-art .secret {width:100%;height:460px;box-shadow:0 3px 16px #281b3966}
+.result-art .secret {display:grid;place-items:center;background:#3c314d;color:white;font:400 132px var(--arc-font-score)}
+.result-grid {position:absolute;top:195px;left:572px;display:grid;grid-template-columns:repeat(2,630px);gap:38px}
+.result {text-align:center}
+.identity {display:flex;align-items:center;justify-content:center;gap:18px;height:85px;padding:0 20px}
+.identity .portrait {width:78px}
+.identity .title {font:400 44px/1.2 var(--arc-font-ui)}
+.clear {height:78px;display:grid;place-items:center}
+.clear img {width:100%;height:76px;object-fit:contain}
+.result-line {
+  position:relative;height:330px;color:white;
+  background:url('/assets/arcaea/results/res_scoresection.png') center/100% 100% no-repeat;
+  font:400 40px/1 var(--arc-font-score);text-shadow:0 2px 3px #17121e;
+}
+.result-line .number {font-weight:400;font-size:86px;letter-spacing:0;line-height:108px;padding:24px 62px 0 0;height:129px}
+.result-gap {height:47px;line-height:47px;text-align:left;padding-left:254px}
+/* Replace the baked-in HIGH SCORE label with the actual match standing. */
+.result-gap b {
+  position:absolute;left:0;top:129px;width:212px;text-align:center;
+  background:#463650;clip-path:polygon(0 0,90% 0,100% 50%,90% 100%,0 100%);
+  font:400 29px/47px var(--arc-font-ui);
+}
+.leading .result-gap b {background:#863e71}
+.grade {display:grid;place-items:center;height:135px;padding-right:78px;color:#493052}
+.grade img {width:210px;height:103px;object-fit:contain}
+.judgements {padding-top:6px;text-shadow:0 1px 3px white}
+.judgements>div {display:grid;align-items:center;grid-template-columns:43% 22% 35%;height:60px}
+.judgements span {color:#50475a;text-align:right;padding-right:20px;font-size:32px}
+.judgements>div:first-child span {color:#007d93}
+.judgements b,.judgements small {font:400 54px/1 var(--arc-font-score);text-align:left}
+.judgements small {font-size:37px}
 
 /* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
 .bracket,.finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
@@ -313,7 +344,7 @@ img { display: block; object-fit: cover; }
 #shutterMount i {
   position:absolute; top:-6px; height:1092px; width:1816px; left:-6px; z-index:1;
   background:url('/assets/arcaea/transitions/shutter_l.png') center -78px/100% 1436px no-repeat;
-  animation:close-left 280ms ease-out both; will-change:transform;
+  animation:close-left var(--close-time) ease-in-out both; will-change:transform;
 }
 #shutterMount i+i {
   left:auto; right:-6px; width:639px; z-index:0;
@@ -321,11 +352,11 @@ img { display: block; object-fit: cover; }
 }
 #shutterMount.beam i {
   left:-34%; width:168%; background:linear-gradient(90deg,#abeafa,white 40% 60%,#ebd7ff);
-  transform:skewX(-45deg); animation:beam-in 265ms ease-out both; will-change:transform;
+  transform:skewX(-45deg); animation:beam-in var(--close-time) ease-in-out both; will-change:transform;
 }
 #shutterMount.beam i+i {display:none}
-#shutterMount.beam.open i {animation:beam-out 320ms ease-in both}
-#shutterMount.doors.open i {animation:open-left 320ms ease-in both}
+#shutterMount.beam.open i {animation:beam-out var(--open-time) ease-in-out both}
+#shutterMount.doors.open i {animation:open-left var(--open-time) ease-in-out both}
 #shutterMount.doors.open i+i {animation-name:open-right}
 @keyframes close-left {from{transform:translateX(-100%)}}
 @keyframes close-right {from{transform:translateX(100%)}}

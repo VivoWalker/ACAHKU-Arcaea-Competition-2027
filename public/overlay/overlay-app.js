@@ -243,9 +243,16 @@
     const slot = st.tournament.currentSongSlot;
     const s = songAt(st, m, slot);
     const scores = m.scores.map(row => row[slot]);
+    const difficulty = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal' };
+    const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
+    const rating = s ? `${difficulty[s.difficulty] || s.difficulty} ${s.level}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}` : '';
     return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
       <section class="results">
-        ${songRow(s, s?.artist || 'Track ' + (slot + 1), slot === 2 ? 'Secret track' : 'Pending')}
+        <div class="result-song">${title(track)}<p>${esc(s?.artist || '')}</p></div>
+        <div class="result-art">
+          <p>${esc(rating)}</p>
+          ${s ? art(s) : '<div class="secret">?</div>'}
+        </div>
         <div class="result-grid">
           ${m.players.map((id, i) => {
             const p = player(st, id);
@@ -254,24 +261,27 @@
             const value = scores[i];
             const ready = scores.every(v => v != null);
             const diff = value - scores[1 - i];
-            const status = ready ? (diff === 0 ? 'Tie' : diff > 0 ? 'Track winner' : R.formatScoreDiff(diff)) : 'Pending';
+            const status = ready ? (diff === 0 ? 'Tie' : diff > 0 ? 'Winner' : 'Behind') : 'Pending';
             const clear = details || j?.gaugeFailed ? R.computeClearType(j, j) : null;
             const grade = value == null ? null : R.computeGrade(value);
             // Easy and Hard share the normal banner, which omits the gauge type.
             const banner = clear && !['HC', 'EC'].includes(clear.code)
               ? `<img src="/assets/arcaea/results/${clear.bannerAsset}" alt="${clear.label}">`
-              : clear?.label || 'Score';
-            return `<article class="result ${side(i)}${ready && diff > 0 ? ' winner' : ''}">
-              <div class="identity">${portrait(p, i)}${title(p?.name || 'Player ' + (i + 1))}<span>${status}</span></div>
+              : clear?.label || '';
+            return `<article class="result${ready && diff > 0 ? ' leading' : ''}">
+              <div class="identity">${portrait(p, i)}${title(p?.name || 'Player ' + (i + 1))}</div>
               <div class="clear">${banner}</div>
               <div class="result-line">
-                <b class="number">${score(value)}</b>
+                <div class="number">${score(value)}</div>
+                <div class="result-gap"><b>${status}</b>${ready ? R.formatScoreDiff(diff) : '—'}</div>
                 <div class="grade">${grade ? `<img src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}">` : '—'}</div>
               </div>
               <div class="judgements">
-                ${['pure', 'shinyPure', 'far', 'lost'].map(key => `
-                  <div><span>${key === 'shinyPure' ? 'Shiny PURE' : key.toUpperCase()}</span>
-                  <b class="number">${details ? esc(j[key]) : '—'}</b></div>`).join('')}
+                ${['pure', 'far', 'lost'].map(key => `
+                  <div><span>${key.toUpperCase()}</span>
+                    <b>${details ? esc(j[key]) : '—'}</b>
+                    ${details && key === 'pure' ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : ''}
+                  </div>`).join('')}
               </div>
             </article>`;
           }).join('')}
@@ -465,10 +475,13 @@
       shutter.className = '';
       if (renderedScene && type !== 'cut' && !cfg.reducedMotion) {
         const beam = type === 'crystal-beam';
+        const closeMs = beam ? 420 : 560;
+        const openMs = beam ? 460 : 620;
+        shutter.style.setProperty('--close-time', closeMs + 'ms');
+        shutter.style.setProperty('--open-time', openMs + 'ms');
         transition.trigger({
-          // Include a frame after the doors meet. Rasterize the new scene behind
-          // the opaque layer before revealing it on software-rendered sources.
-          closeMs: beam ? 290 : 305, holdMs: 140, openMs: 320,
+          // Allow the closed panels to paint before switching the underlying scene.
+          closeMs: closeMs + 40, holdMs: beam ? 160 : 320, openMs,
           onCloseStart: () => { shutter.className = beam ? 'beam' : 'doors'; },
           onCovered: renderLatest,
           onOpenStart: () => shutter.classList.add('open'),
