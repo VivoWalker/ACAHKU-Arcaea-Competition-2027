@@ -64,7 +64,7 @@
       if (group) {
         if (m.id !== group.matches[0]) return '';
         const last = positions[group.matches.at(-1)][1];
-        return `<div class="bm-node bm-pool ${lower ? 'bm-purple' : ''}" style="left:${x}px;top:${(y+last)/2}px">
+        return `<div data-pool="${esc(group.id)}" class="bm-node bm-pool ${lower ? 'bm-purple' : ''}" style="left:${x}px;top:${(y+last)/2}px">
           <em>${label(group.id)} · Pairing</em>${pending.map(r => plate(st, r.id)).join('')}</div>`;
       }
       const rows = m.players.map((id, i) => {
@@ -96,10 +96,12 @@
     const root = viewport.querySelector('.bm');
     const m = st.tournament.matches.find(item => item.id === matchId);
     if (!root || !m?.winnerId || m.status !== 'completed' || !Object.hasOwn(positions, matchId)) return;
-    const links = routes(st).filter(r => r.from === m);
+    const allLinks = routes(st);
+    const links = allLinks.filter(r => r.from === m);
     const ev = st.derived.matchEvaluations[m.id];
-    const [x, y] = positions[m.id];
-    root.style.setProperty('--origin', `${x+155}px ${y}px`);
+    const source = root.querySelector(`[data-match="${matchId}"]`);
+    const destinations = [];
+    if (!source) return;
     const rows = [];
     const ends = [];
     for (const [i, id] of [m.winnerId, m.loserId].entries()) {
@@ -110,12 +112,21 @@
       const place = st.derived.finalStandings.find(r => r.playerId === id)?.place;
       const purple = m.id.startsWith('L') || route?.field.id.startsWith('L');
       const tone = purple ? 'bm-purple' : '';
-      rows.push(plate(st, id, tone + (i && !route ? ' bm-fade' : ''), total));
-      const d = curve(879, i ? 589 : 491, 1310, i ? 802 : 292);
+      // Keep seating order even when the second player wins.
+      rows[side] = plate(st, id, tone + (i && !route ? ' bm-fade' : ''), total);
+      if (route) {
+        const { to, field } = route;
+        const pool = allLinks.filter(r => !r.to && r.field === field);
+        const node = to ? root.querySelector(`[data-match="${to.id}"]`) : root.querySelector(`[data-pool="${field.id}"]`);
+        const index = to ? to.players.indexOf(id) : pool.findIndex(r => r.id === id);
+        destinations[i] = node?.querySelectorAll('.bm-plate')[index];
+      }
+      const startY = side ? 602 : 478;
+      const d = curve(880, startY, 1334, i ? 802 : 292);
       const number = st.qualifier.players.find(p => p.id === id)?.checkInNo;
       const title = route ? (route.to?.title || label(route.field.id) + ' · Pairing') :
         place === '1st' ? 'Champion' : place ? 'Eliminated' : 'Withdrawn';
-      ends.push(`<div class="bm-route ${tone} ${i ? 'bm-second' : ''}">
+      ends.push(`<div style="--row:${startY}px" class="bm-route ${tone} ${i ? 'bm-second' : ''}">
         ${route || !i ? `<svg width="1920" height="1080"><path pathLength="1" d="${d}"/></svg>
           <b class="bm-flight" style="offset-path:path('${d}')">${esc(number)}</b>
           <div class="bm-arrival"><em>${esc(title)}</em>${plate(st,id,'bm-win')}</div>` :
@@ -123,39 +134,73 @@
            ${Array.from({length:12},(_, n) => `<i style="--dx:${40+n*14}px;--dy:${(n*67)%230-72}px;--spin:${n*47}deg"></i>`).join('')}`}
       </div>`);
     }
-    root.insertAdjacentHTML('beforeend', `<div class="bm-detail ${m.id.startsWith('L') ? 'bm-night' : ''}">
-      <div class="bm-source"><em>${esc(m.title)}</em>${rows.join('')}</div>${ends.join('')}</div>`);
+    root.insertAdjacentHTML('beforeend', `<div class="bm-detail"><div class="bm-shade"></div>
+      <div class="bm-source"><em>${esc(m.title)}</em>${[0, 1].map(side => rows[side] || plate(st, null, 'bm-empty')).join('')}</div>${ends.join('')}</div>`);
     fit(root);
-    root.classList.add('bm-running');
-    // Return to the actual re-seeded lineup, with new pairs settling together.
-    for (const { field, to } of links) {
-      if (to?.id === 'GF') {
-        for (const path of root.querySelectorAll('path[data-to="GF"]')) {
-          const length = path.getTotalLength();
-          path.animate([
-            { strokeDasharray: length, strokeDashoffset: length },
-            { strokeDasharray: length, strokeDashoffset: 0 },
-          ], { delay: 5520, duration: 850, easing: 'ease-in-out' });
-        }
-      }
-      if (!to) continue;
-      for (const key of field.matches) {
-        const node = root.querySelector('[data-match="' + key + '"]');
-        if (!node) continue;
-        const groupY = (positions[field.matches[0]][1] + positions[field.matches.at(-1)][1]) / 2;
-        node.animate([
-          { translate: '-24px ' + (groupY - positions[key][1]) * .55 + 'px', opacity: .25 },
-          { translate: '0 0', opacity: 1 },
-        ], { delay: 5570, duration: 950, easing: 'cubic-bezier(.2,.7,.25,1)' });
-      }
-    }
     const detail = root.lastElementChild;
-    detail.onanimationend = e => {
-      if (e.target !== detail) return;
-      root.classList.remove('bm-running');
-      detail.remove();
-    };
+    const focus = detail.querySelector('.bm-source');
+    const arrivals = detail.querySelectorAll('.bm-arrival');
+    const scale = root.getBoundingClientRect().width / root.offsetWidth;
+
+    // Measure before starting any animations. Convert screen pixels back to OBS
+    // coordinates so the scaled control preview follows the same trajectory.
+    const pairs = [[source, focus]];
+    destinations.forEach((el, i) => {
+      if (el && arrivals[i]) pairs.push([el, arrivals[i]]);
+    });
+    const moves = pairs.map(([home, enlarged]) => {
+      const a = home.getBoundingClientRect();
+      const b = enlarged.getBoundingClientRect();
+      const dx = (a.left - b.left) / scale;
+      const dy = (a.top - b.top) / scale;
+      const transform = `translate(${dx}px,${dy}px) scale(${a.width/b.width},${a.height/b.height})`;
+      return { home, enlarged, transform };
+    });
+
+    root.classList.add('bm-running');
+    const easing = 'cubic-bezier(.42,0,.19,1)';
+    const duration = 7200;
+    const animate = (el, frames) => el.animate(frames, { duration, fill: 'both' });
+    for (const { home, enlarged, transform } of moves) {
+      const primary = home === source;
+      const landing = enlarged === arrivals[0] ? .435 : .635;
+      const resting = primary ? 1 : .48;
+      home.classList.add('bm-home');
+      enlarged.classList.add('bm-moving');
+      animate(home, [
+        { opacity: 1 }, { offset: .035, opacity: 1 }, { offset: .04, opacity: 0 },
+        { offset: .915, opacity: 0 }, { offset: .92, opacity: 1 }, { opacity: 1 },
+      ]);
+      animate(enlarged, [
+        { transform, opacity: 0 },
+        { offset: .035, transform, opacity: 0 },
+        { offset: .04, transform, opacity: 1, easing },
+        { offset: .21, transform: 'none', opacity: resting },
+        { offset: landing, opacity: resting },
+        { offset: landing + .045, opacity: 1 },
+        { offset: .78, transform: 'none', opacity: 1, easing },
+        { offset: .915, transform, opacity: 1 },
+        { offset: .92, transform, opacity: 0 }, { transform, opacity: 0 },
+      ]);
+    }
+    root.querySelectorAll('.bm-map > :not(.bm-home)').forEach((el, i) => {
+      // A destination row has its own timeline. Fade its siblings instead of
+      // changing the opacity of their shared parent.
+      const group = el.querySelector('.bm-home') ? el.querySelectorAll(':scope > :not(.bm-home)') : [el];
+      for (const part of group) animate(part, [
+        { easing },
+        { offset: .055, opacity: .12 }, { offset: .085, opacity: 0 },
+        { offset: .91 + (i % 5) * .005, opacity: 0, easing },
+        { offset: 1 },
+      ]);
+    });
+    const shade = animate(detail.querySelector('.bm-shade'), [
+      { opacity: 0 }, { offset: .18, opacity: 1 },
+      { offset: .79, opacity: 1 }, { opacity: 0 },
+    ]);
+    shade.onfinish = () => { if (detail.isConnected) stop(viewport); };
   }
+
   function fit(viewport) {
     const labels = [...viewport.querySelectorAll('.bm-plate span,.bm-plate b,.bm-flight')];
     for (const el of labels) el.style.removeProperty('font-size');
@@ -178,6 +223,7 @@
     if (!root) return;
     root.getAnimations({ subtree: true }).forEach(a => a.cancel());
     root.classList.remove('bm-running');
+    root.querySelectorAll('.bm-home').forEach(el => el.classList.remove('bm-home'));
     root.querySelector('.bm-detail')?.remove();
   }
 
