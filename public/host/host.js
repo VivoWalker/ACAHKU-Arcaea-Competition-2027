@@ -2,159 +2,112 @@
   'use strict';
 
   const R = window.ArcaeaScoreRules;
+  const S = window.StudioStaff;
+  const { esc } = S;
+
   let state = null;
-  let selectionNotice = '';
-  let refreshSelection = false;
+  const root = document.getElementById('hostRoot');
+  const guard = S.bindFocusGuard(root, () => render());
 
-  function esc(v) {
-    return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
+  const byId = (list, id) => (list || []).find((x) => x.id === id) || null;
+  const ctxKey = (st) => !st ? '' : [st.stage, st.tournament?.currentMatchId, st.derived?.activeRound, JSON.stringify(byId(st.tournament?.matches, st.tournament?.currentMatchId)?.songSelection)].join('|');
 
-  function playerById(id) {
-    return (state?.qualifier?.players || []).find((p) => p.id === id) || null;
-  }
-
-  function songById(id) {
-    return (state?.library || []).find((s) => s.id === id) || null;
+  async function post(type, payload) {
+    try {
+      const next = await S.post('host', type, payload);
+      if (!state || next.revision >= state.revision) state = next;
+      render();
+    } catch (err) {
+      root.querySelector('[data-host-err]')?.replaceChildren(document.createTextNode(err.message));
+    }
   }
 
   function render() {
     if (!state) return;
-    const root = document.getElementById('hostRoot');
+    guard.sync(ctxKey(state));
     const matches = state.tournament?.matches || [];
-    const m = matches.find((item) => item.id === state.tournament?.currentMatchId) || matches[0];
-    const ev = state.derived?.matchEvaluations?.[m.id] || { p1Total: 0, p2Total: 0 };
-    const p1 = playerById(m?.players?.[0]);
-    const p2 = playerById(m?.players?.[1]);
+    const m = byId(matches, state.tournament?.currentMatchId) || matches[0];
+    const [p1, p2] = [byId(state.qualifier?.players, m?.players?.[0]), byId(state.qualifier?.players, m?.players?.[1])];
+    const outcome = state.derived?.matchEvaluations?.[m?.id];
     const sel = m?.songSelection || {};
-    const hostSong = songById(sel.hostPick);
+    const hostSong = byId(state.library, sel.hostPick);
     const activeRound = state.derived?.activeRound || 'stage1';
-    const qRank = state.derived?.qualifierRankings?.[activeRound] || { rows: [] };
-    const groups = state.derived?.linkPlayGroups || [];
-    const activeGroup = groups[state.qualifier?.currentGroupIndex || 0] || { label: 'Group 1', players: [] };
-    const prizes = state.event?.prizes || [];
+    const qRows = state.derived?.qualifierRankings?.[activeRound]?.rows || [];
+    const top8 = state.derived?.computedTop8 || [];
+    const unlocked = Boolean(m?.called && m?.status !== 'completed');
 
     root.innerHTML = `
       <div class="host-col">
-        <section class="studio-card">
-          <h2>Active Broadcast Cue &amp; Match</h2>
-          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
-            <span class="nav-pill active">SCENE: ${esc(state.scene)}</span>
-            <span class="nav-pill">STAGE: ${esc(state.stage)}</span>
-            <span class="nav-pill">FORMAT: ${state.derived?.plan === 'plan-b' ? 'Plan B (>20)' : 'Plan A (≤20)'}</span>
-          </div>
-          <div class="host-vs-row">
+        <div class="studio-card">
+          <h2>Active Match Cue · ${esc(m?.id || '—')} · ${esc(m?.title || 'Double Elimination')}</h2>
+          <div data-host-err style="font-size:13px;color:var(--studio-rose);margin-bottom:8px;"></div>
+          <div class="host-vs-row" style="margin-bottom:14px;">
             <div>
-              <div style="font-size:12px;color:var(--studio-cyan);">SEED #${m.seeds?.[0] || '?'} · PTT ${Number(p1?.ptt || 12).toFixed(2)}</div>
-              <div style="font-size:24px;font-weight:700;">${esc(p1?.name || 'TBD')}</div>
-              <div style="font-family:var(--studio-score);font-size:26px;">${R.formatScore(ev.p1Total)}</div>
+              <div style="font-size:12px;color:var(--studio-cyan);">SEED #${m?.seeds?.[0] || '?'}</div>
+              <strong style="font-size:18px;">${esc(p1?.name || 'TBD')}</strong>
+              <div style="font-size:12px;color:var(--studio-amber);">${esc(S.waitText(p1, state.serverNow))}</div>
             </div>
-            <div style="font-family:var(--studio-display);font-size:20px;font-weight:700;color:var(--studio-amber);">VS</div>
+            <div style="text-align:center;">
+              <div style="font-family:var(--studio-score);font-size:20px;">${R.formatScore(outcome?.p1Total || 0)} — ${R.formatScore(outcome?.p2Total || 0)}</div>
+              <div style="font-size:11px;color:var(--studio-muted);">${esc(m?.called ? (m.status || 'called').toUpperCase() : 'UN-CALLED')}</div>
+            </div>
             <div style="text-align:right;">
-              <div style="font-size:12px;color:var(--studio-cyan);">SEED #${m.seeds?.[1] || '?'} · PTT ${Number(p2?.ptt || 12).toFixed(2)}</div>
-              <div style="font-size:24px;font-weight:700;">${esc(p2?.name || 'TBD')}</div>
-              <div style="font-family:var(--studio-score);font-size:26px;">${R.formatScore(ev.p2Total)}</div>
+              <div style="font-size:12px;color:var(--studio-cyan);">SEED #${m?.seeds?.[1] || '?'}</div>
+              <strong style="font-size:18px;">${esc(p2?.name || 'TBD')}</strong>
+              <div style="font-size:12px;color:var(--studio-amber);">${esc(S.waitText(p2, state.serverNow))}</div>
             </div>
           </div>
 
-          <div class="host-secret-card${sel.hostRevealed ? ' revealed' : ''}" style="margin-top:14px;">
-            <div style="font-family:var(--studio-display);font-size:12px;letter-spacing:0.08em;color:${sel.hostRevealed ? 'var(--studio-emerald)' : 'var(--studio-amber)'};">
-              HOST SECRET 3RD SONG · ${sel.hostRevealed ? 'REVEALED ON STREAM' : 'HIDDEN FROM PUBLIC OVERLAYS'}
-            </div>
-            <div style="font-size:20px;font-weight:700;margin-top:4px;">
-              ${hostSong ? `${esc(hostSong.title)} — ${esc(hostSong.difficulty)} ${esc(hostSong.level)}${hostSong.plus ? '+' : ''} (CC ${Number(hostSong.constant || 0).toFixed(1)}, BPM ${esc(hostSong.bpm)}, ${hostSong.totalNotes} notes)` : 'Not designated yet'}
-            </div>
+          <div class="host-secret-card ${sel.hostRevealed ? 'revealed' : ''}" style="margin-bottom:14px;">
+            <div style="font-size:11px;letter-spacing:0.08em;color:var(--studio-amber);font-family:var(--studio-display);">HOST SECRET 3RD SONG (${sel.hostRevealed ? 'REVEALED ON STREAM' : 'PRIVATE HOST PREVIEW'})</div>
+            <div style="font-size:18px;font-weight:600;margin-top:4px;">${hostSong ? `${esc(hostSong.title)} · ${esc(hostSong.difficulty)} ${esc(hostSong.level)}${hostSong.plus ? '+' : ''} (cc ${Number(hostSong.constant).toFixed(1)}, ${hostSong.totalNotes}n)` : 'No host song designated yet.'}</div>
           </div>
-        </section>
 
-        <section class="studio-card" id="hostSelection">
-          <h2>Song Selection</h2>
-          ${m.called && m.status !== 'completed' ? window.StudioSongSelection.render(state, m) : '<p>Awaiting a called match.</p>'}
-          <p role="status">${esc(selectionNotice)}</p>
-        </section>
-
-        <section class="studio-card">
-          <h2>Match Track List (${esc(m.title)})</h2>
-          <div class="table-wrap">
-            <table class="studio-table">
-              <thead><tr><th>Slot</th><th>Chart</th><th>Diff / CC</th><th>Notes / BPM</th><th>P1 / P2 Score</th></tr></thead>
-              <tbody>
-                ${[0, 1, 2].map((i) => {
-                  const s = songById(m.songs?.[i]);
-                  const src = m.isGrandFinal ? (i < 2 ? `Audience ${i + 1}` : 'Host') : (i === 0 ? 'P1 Pick' : (i === 1 ? 'P2 Pick' : 'Host'));
-                  return `
-                    <tr>
-                      <td>Track ${i + 1} (${src})</td>
-                      <td><strong>${esc(s?.title || 'Pending')}</strong></td>
-                      <td>${s ? `${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} (${Number(s.constant || 0).toFixed(1)})` : '—'}</td>
-                      <td>${s ? `${s.totalNotes} / BPM ${esc(s.bpm)}` : '—'}</td>
-                      <td>${R.formatScore(m.scores?.[0]?.[i])} / ${R.formatScore(m.scores?.[1]?.[i])}</td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </section>
+          <div data-host-bp>${window.StudioSongSelection.render(state, m)}</div>
+          ${!unlocked ? '<div style="font-size:12px;color:var(--studio-muted);">Wait for Director Control to call this match before mutating picks.</div>' : ''}
+          ${m?.tiebreaks?.length ? `<div class="badge-warn" style="margin-top:12px;">Match Tiebreaks: ${m.tiebreaks.map((tb, i) => `#${i + 1} ${esc(byId(state.library, tb.songId)?.title || tb.songId)} [${tb.confirmed ? 'Confirmed' : 'Pending'}]`).join(', ')}</div>` : ''}
+        </div>
       </div>
 
       <div class="host-col">
-        <section class="studio-card">
-          <h2>Qualifier Live Cutoff — ${esc(activeRound.toUpperCase())} (${esc(activeGroup.label)})</h2>
-          <p style="margin:0 0 10px;font-size:13px;color:var(--studio-muted);">
-            Active LinkPlay Group: <strong>${esc(activeGroup.players.map((p) => p.name).join(', ') || 'None')}</strong>
-          </p>
+        <div class="studio-card">
+          <h2>Qualifier Standing (${esc(activeRound.toUpperCase())}) &amp; Top 8 Seeds</h2>
           <div class="table-wrap">
             <table class="studio-table">
-              <thead><tr><th>Rank</th><th>Player</th><th>Played</th><th>Total</th><th>Status</th></tr></thead>
+              <thead><tr><th>#</th><th>Player</th><th>PTT</th><th>Total</th><th>Status</th></tr></thead>
               <tbody>
-                ${qRank.rows.slice(0, 8).map((r) => `
-                  <tr>
-                    <td>#${r.rank}</td>
-                    <td><strong>${esc(r.name)}</strong></td>
-                    <td>${r.songsPlayed}/3</td>
-                    <td>${R.formatScore(r.total)}</td>
-                    <td style="color:${r.advances ? 'var(--studio-emerald)' : 'var(--studio-muted)'};">${r.dq ? 'DQ' : (r.advances ? 'TOP 4 ADV' : 'ACTIVE')}</td>
-                  </tr>
-                `).join('') || '<tr><td colspan="5">No players yet</td></tr>'}
+                ${(top8.length ? top8 : qRows.slice(0, 8)).map((row, idx) => {
+                  const pl = byId(state.qualifier?.players, row.playerId);
+                  return `<tr><td>${row.seed || row.rank || (idx + 1)}</td><td>${esc(pl?.name || row.name || row.playerId)}</td><td>${Number(pl?.ptt ?? row.ptt ?? 12).toFixed(2)}</td><td>${row.total != null ? R.formatScore(row.total) : 'Seeded'}</td><td>${esc(row.sourceRound || (idx < 4 ? 'Top 4 Cutline' : 'Chasing'))}</td></tr>`;
+                }).join('') || '<tr><td colspan="5">No qualifier players yet.</td></tr>'}
               </tbody>
             </table>
           </div>
-        </section>
+        </div>
 
-        <section class="studio-card">
-          <h2>Official 2026–2027 Prizes &amp; Venue</h2>
-          <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;">
-            ${prizes.map((pr) => `<div><strong>${esc(pr.place)} (${esc(pr.label)}):</strong> ${esc(pr.prize)}</div>`).join('')}
-            <div style="margin-top:6px;color:var(--studio-muted);">Venue: ${esc(state.event?.venue || 'UG103 / UG104')} · PIC: ${esc(state.event?.pic || '')}</div>
+        <div class="studio-card">
+          <h2>Chart Reference &amp; Official Prizes</h2>
+          <div style="font-size:13px;color:var(--studio-muted);margin-bottom:10px;">
+            ${(state.event?.prizes || []).map((pr) => `<div><strong>${esc(pr.place)} · ${esc(pr.label)}:</strong> ${esc(pr.prize)}</div>`).join('')}
           </div>
-        </section>
+          <div class="table-wrap">
+            <table class="studio-table">
+              <thead><tr><th>Title</th><th>Diff</th><th>Const</th><th>BPM</th><th>Notes</th></tr></thead>
+              <tbody>${(state.library || []).slice(0, 14).map((s) => `<tr><td>${esc(s.title)}</td><td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''}</td><td>${Number(s.constant).toFixed(1)}</td><td>${esc(s.bpm)}</td><td>${s.totalNotes}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
       </div>
     `;
-    const selection = root.querySelector('#hostSelection');
-    window.StudioSongSelection.bind(selection, m, async (type, payload) => {
-      try {
-        const next = await window.StudioStaff.post('host', type, payload);
-        if (next.revision >= state.revision) state = next;
-        selectionNotice = 'Song selection saved.';
-        render();
-      } catch (error) {
-        selection.querySelector('[role="status"]').textContent = error.message;
-      }
-    });
-    refreshSelection = false;
+
+    const bpRoot = root.querySelector('[data-host-bp]');
+    if (unlocked) window.StudioSongSelection.bind(bpRoot, m, post);
+    else bpRoot?.querySelectorAll('button, select').forEach((el) => { el.disabled = true; });
   }
 
-  document.getElementById('hostRoot').addEventListener('focusout', () => {
-    setTimeout(() => {
-      if (refreshSelection && !document.activeElement?.closest('#hostSelection')) render();
-    }, 0);
-  });
-  window.StudioStaff.connect('host', document.getElementById('hostConn'), 'SSE HOST LIVE', (next) => {
+  S.connect('host', document.getElementById('hostConn'), 'SSE HOST LIVE', (next) => {
     if (state && next.revision <= state.revision) return;
-    const sameMatch = next.tournament.currentMatchId === state?.tournament.currentMatchId;
     state = next;
-    if (sameMatch && document.activeElement?.closest('#hostSelection')) refreshSelection = true;
-    else render();
+    if (!guard.defer(ctxKey(next))) render();
   });
 })();
