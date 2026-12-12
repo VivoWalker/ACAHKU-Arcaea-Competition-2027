@@ -12,11 +12,22 @@
   content:"";position:absolute;inset:0;background:var(--dusk);
   mask-image:linear-gradient(175deg,transparent 51%,black 64%);
 }
-.bm .arc-topbar {z-index:2;font:400 31px var(--arc-font-ui);height:68px}
-.bm .arc-topbar div {background:none;padding:0 30px 0 58px}
-.bm .arc-topbar strong {line-height:68px;background:linear-gradient(90deg,#372840,#665072,#372840);clip-path:var(--slant)}
-.bm-heading {position:absolute;top:83px;left:55px;font-size:38px;color:#33253f;border-bottom:1px solid;padding-right:100px}
-.bm-lower {top:657px;color:white;text-shadow:0 1px 4px #170d29}
+.bm-heading {
+  position:absolute;left:0;top:77px;width:373px;height:50px;
+  background:url('/assets/arcaea/song-select/scorelist_header.png') center/100% 100% no-repeat;
+  color:#37263f;padding-left:89px;font:400 32px/48px var(--arc-font-ui);
+  filter:drop-shadow(0 2px 4px #24143140);
+}
+.bm-heading::before {
+  content:"";position:absolute;left:22px;top:-10px;width:70px;height:70px;
+  background:var(--jewel) center/contain no-repeat;
+}
+.bm-heading::after {
+  content:"";position:absolute;left:53px;top:21px;width:8px;height:8px;
+  background:var(--ray);transform:rotate(45deg);box-shadow:0 0 10px var(--ray);
+}
+.bm-lower {top:668px;--jewel:url('/assets/arcaea/player/rating_2.png');--ray:#f1baed}
+.bm-running .bm-map path[data-to] {stroke-dasharray:1}
 .bm-node {position:absolute;transform:translateY(-50%);width:310px;filter:drop-shadow(0 2px 5px #291a4366)}
 .bm em {position:absolute;bottom:100%;left:24px;font:400 20px/26px var(--arc-font-ui);color:#33253f;white-space:nowrap;text-shadow:0 0 4px white,0 0 8px white}
 .bm-purple em,.bm-detail em,.bm-final em {color:white;text-shadow:0 2px 5px #20122f;background:#352746da;padding:0 20px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
@@ -67,10 +78,7 @@
 .bm-second .bm-arrival {top:753px}
 .bm-arrival .bm-plate {animation:bm-land .38s calc(var(--delay) + 1.2s) both}
 .bm-arrival .bm-plate b {animation:bm-number .15s calc(var(--delay) + 1.24s) both}
-.bm-arrival:not(.bm-moving) .bm-plate {animation:bm-number .35s calc(var(--delay) + 1.2s) both}
-.bm-arrival:not(.bm-moving) {animation:bm-score 7.2s both}
-.bm-route svg {animation:bm-clear .34s 5.22s forwards}
-.bm-route path {stroke-width:7;stroke-dasharray:1;animation:bm-trace 1.34s var(--delay) both}
+.bm-champion {animation:bm-champion 7.2s both}
 .bm-flight {
   position:absolute;width:100px;height:100px;offset-rotate:0deg;margin:0;filter:drop-shadow(0 0 9px var(--ray));
   animation:bm-travel 1.34s var(--delay) both;
@@ -82,13 +90,12 @@
   background:linear-gradient(45deg,#9054b5,#fff);animation:bm-shards 1.55s 3.4s both;
 }
 .bm-fade {animation:bm-fade 1s 2.9s both}
-.bm-running :is(.bm-flight,.bm-route path,.bm-place) {animation-timing-function:cubic-bezier(.48,.04,.18,1)}
-@keyframes bm-away {0%,100% {opacity:1} 6%,91% {opacity:0}}
+.bm-running :is(.bm-flight,.bm-place) {animation-timing-function:cubic-bezier(.48,.04,.18,1)}
+@keyframes bm-away {0%,92% {opacity:0} 100% {opacity:1}}
+@keyframes bm-champion {0%,42%,78%,100% {opacity:0} 47%,72% {opacity:1}}
 @keyframes bm-score {0%,18%,78%,100% {opacity:0} 26%,72% {opacity:1}}
-@keyframes bm-clear {to {opacity:0}}
 @keyframes bm-land {from {filter:none}}
 @keyframes bm-number {from {opacity:0} to {opacity:1}}
-@keyframes bm-trace {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
 @keyframes bm-travel {0% {offset-distance:0%;opacity:0} 15% {opacity:1} 92% {offset-distance:100%;opacity:1} 100% {offset-distance:100%;opacity:0}}
 @keyframes bm-place {
   0%,51% {opacity:0;transform:translateX(-36px)}

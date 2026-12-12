@@ -41,3 +41,20 @@ test('map separates pools before re-seeding, traces both finalists and uses actu
   assert.equal(html.match(/7th–8th/g).length, 2);
   assert.match(html, /1st/);
 });
+
+test('confirming the last opening match on air keeps both pools unpaired until the cue', () => {
+  let state = cue(createRehearsalDemoState(), 'overview');
+  for (let i = 1; i <= 3; i++) state = cue(finish(state, 'W-R1-M' + i), 'overview');
+  const previous = render(state);
+  state = finish(state, 'W-R1-M4');
+  assert.equal(render(state), previous);
+  assert.match(render(cue(state)), /data-to="W-R2-M1"/);
+  assert.match(render(cue(state, 'overview')), /data-to="W-R2-M2"/);
+});
+
+test('an on-air final does not reveal placements until the bracket cue', () => {
+  let state = cue(createRehearsalDemoState(), 'overview');
+  for (const m of state.tournament.matches) state = finish(state, m.id);
+  assert.doesNotMatch(render(state), /1st|2nd/);
+  assert.match(render(cue(state)), /1st/);
+});

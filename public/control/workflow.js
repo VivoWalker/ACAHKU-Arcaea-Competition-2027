@@ -24,6 +24,7 @@ function productionStep(state) {
     }
     return cue('預選賽準備', 'qualifier-waiting');
   }
+  if (scene === 'bracket' && state.broadcast?.bracketPending) return bracket;
   if (scene === 'result' && match.status !== 'completed') return go('確認賽果', 'bracket');
   if (match.status === 'completed' && match.isGrandFinal) return cue('公布總排名', 'final-standings');
   if (match.status === 'completed') return bracket.scene === scene ? go('選擇下一場', 'bracket') : bracket;

@@ -43,7 +43,26 @@
     return result;
   }
 
-  function render(st, header) {
+  // A result may be confirmed while the map is already on air. Reconstruct
+  // the waiting pools until the director actually takes the bracket cue.
+  function beforeCue(st) {
+    const { bracketPending, bracketLatest } = st.broadcast;
+    if (!bracketPending || st.scene !== 'bracket') return st;
+    const next = new Set(st.derived.bracketFields
+      .filter(field => field.sources.some(s => s.slice(1) === bracketLatest))
+      .flatMap(field => field.matches));
+    const matches = st.tournament.matches.map(m => {
+      if (m.id === bracketLatest || next.has(m.id)) {
+        return { ...m, status: 'pending', winnerId: null, loserId: null,
+          players: m.id === bracketLatest ? m.players : [null, null] };
+      }
+      return m;
+    });
+    return { ...st, tournament: { ...st.tournament, matches } };
+  }
+
+  function render(state, header) {
+    const st = beforeCue(state);
     const paths = [];
     const links = routes(st);
     // Short guides keep future rounds legible without predicting a pairing.
@@ -70,7 +89,7 @@
       const rows = m.players.map((id, i) => {
         const winner = id && id === m.winnerId;
         const place = id && st.derived.finalStandings.find(row => row.playerId === id)?.place;
-        const tag = place && (isFinal || (lower && id === m.loserId)) ? place : '';
+        const tag = m.status === 'completed' && place && (isFinal || (lower && id === m.loserId)) ? place : '';
         return plate(st, id, winner ? 'bm-win' : !id ? 'bm-empty' : m.winnerId ? 'bm-out' : '', tag);
       }).join('');
       return `<div class="bm-node ${lower ? 'bm-purple' : ''} ${current ? 'bm-active' : ''} ${isFinal ? 'bm-final' : ''}"
@@ -85,14 +104,14 @@
       const ey = ty + (to.players.indexOf(id) ? 24 : -24);
       const d = from.id === 'L-F' ? `M${x+300} ${sy} Q1535 ${sy} 1535 ${sy-55} V${ey+40} Q1535 ${ey} 1575 ${ey}` :
         curve(x + 300, sy, tx + 16, ey);
-      paths.push(`<path data-to="${esc(to.id)}" class="${from.id.startsWith('L') ? 'bm-purple' : ''}" d="${d}"/>`);
+      paths.push(`<path pathLength="1" data-to="${esc(to.id)}" class="${from.id.startsWith('L') ? 'bm-purple' : ''}" d="${d}"/>`);
     }
     return `<div class="bm"><div class="bm-map">
       <div class="bm-heading">Winners Bracket</div><div class="bm-heading bm-lower">Losers Bracket</div>
-      <svg width="1920" height="1080">${paths.join('')}</svg>${nodes.join('')}</div>${header}</div>`;
+      <svg width="1920" height="1080">${paths.join('')}</svg>${nodes.join('')}</div></div>${header}`;
   }
 
-  function play(viewport, st, matchId) {
+  function play(viewport, st, matchId, covered, onFinish) {
     const root = viewport.querySelector('.bm');
     const m = st.tournament.matches.find(item => item.id === matchId);
     if (!root || !m?.winnerId || m.status !== 'completed' || !Object.hasOwn(positions, matchId)) return;
@@ -113,7 +132,8 @@
       const purple = m.id.startsWith('L') || route?.field.id.startsWith('L');
       const tone = purple ? 'bm-purple' : '';
       // Keep seating order even when the second player wins.
-      rows[side] = plate(st, id, tone + (i && !route ? ' bm-fade' : ''), total);
+      rows[side] = plate(st, id, (m.id.startsWith('L') ? 'bm-purple ' : '') +
+        (i && !route ? 'bm-fade' : ''), total);
       if (route) {
         const { to, field } = route;
         const pool = allLinks.filter(r => !r.to && r.field === field);
@@ -127,17 +147,16 @@
       const title = route ? (route.to?.title || label(route.field.id) + ' · Pairing') :
         place === '1st' ? 'Champion' : place ? 'Eliminated' : 'Withdrawn';
       ends.push(`<div style="--row:${startY}px" class="bm-route ${tone} ${i ? 'bm-second' : ''}">
-        ${route || !i ? `<svg width="1920" height="1080"><path pathLength="1" d="${d}"/></svg>
-          <b class="bm-flight" style="offset-path:path('${d}')">${esc(number)}</b>
-          <div class="bm-arrival"><em>${esc(title)}</em>${plate(st,id,'bm-win')}</div>` :
+        ${route || !i ? `<b class="bm-flight" style="offset-path:path('${d}')">${esc(number)}</b>
+          <div class="bm-arrival${route ? '' : ' bm-champion'}"><em>${esc(title)}</em>${plate(st,id,'bm-win')}</div>` :
           `<div class="bm-place">${esc(place || '')} <small>${place === '2nd' ? 'Overall' : esc(title)}</small></div>
            ${Array.from({length:12},(_, n) => `<i style="--dx:${40+n*14}px;--dy:${(n*67)%230-72}px;--spin:${n*47}deg"></i>`).join('')}`}
       </div>`);
     }
     root.insertAdjacentHTML('beforeend', `<div class="bm-detail"><div class="bm-shade"></div>
       <div class="bm-source"><em>${esc(m.title)}</em>${[0, 1].map(side => rows[side] || plate(st, null, 'bm-empty')).join('')}</div>${ends.join('')}</div>`);
-    fit(root);
     const detail = root.lastElementChild;
+    fit(detail);
     const focus = detail.querySelector('.bm-source');
     const arrivals = detail.querySelectorAll('.bm-arrival');
     const scale = root.getBoundingClientRect().width / root.offsetWidth;
@@ -158,47 +177,71 @@
     });
 
     root.classList.add('bm-running');
-    const easing = 'cubic-bezier(.42,0,.19,1)';
+    const easing = 'cubic-bezier(.34,.06,.2,1)';
     const duration = 7200;
     const animate = (el, frames) => el.animate(frames, { duration, fill: 'both' });
+    // The close-up itself moves from frame one. Never crossfade it with
+    // a smaller copy containing the confirmed outcome.
     for (const { home, enlarged, transform } of moves) {
       const primary = home === source;
-      const landing = enlarged === arrivals[0] ? .435 : .635;
-      const resting = primary ? 1 : .48;
-      home.classList.add('bm-home');
-      enlarged.classList.add('bm-moving');
-      animate(home, [
-        { opacity: 1 }, { offset: .035, opacity: 1 }, { offset: .04, opacity: 0 },
-        { offset: .915, opacity: 0 }, { offset: .92, opacity: 1 }, { opacity: 1 },
-      ]);
+      const landing = enlarged === arrivals[0] ? .42 : .62;
       animate(enlarged, [
-        { transform, opacity: 0 },
-        { offset: .035, transform, opacity: 0 },
-        { offset: .04, transform, opacity: 1, easing },
-        { offset: .21, transform: 'none', opacity: resting },
-        { offset: landing, opacity: resting },
-        { offset: landing + .045, opacity: 1 },
+        { transform: primary ? transform : 'none', opacity: primary ? 1 : 0, easing },
+        { offset: .21, transform: 'none', opacity: primary ? 1 : 0 },
+        { offset: landing, opacity: primary ? 1 : 0 },
+        { offset: landing + .05, opacity: 1 },
         { offset: .78, transform: 'none', opacity: 1, easing },
-        { offset: .915, transform, opacity: 1 },
+        { offset: .91, transform, opacity: 1 },
         { offset: .92, transform, opacity: 0 }, { transform, opacity: 0 },
       ]);
-    }
-    root.querySelectorAll('.bm-map > :not(.bm-home)').forEach((el, i) => {
-      // A destination row has its own timeline. Fade its siblings instead of
-      // changing the opacity of their shared parent.
-      const group = el.querySelector('.bm-home') ? el.querySelectorAll(':scope > :not(.bm-home)') : [el];
-      for (const part of group) animate(part, [
-        { easing },
-        { offset: .055, opacity: .12 }, { offset: .085, opacity: 0 },
-        { offset: .91 + (i % 5) * .005, opacity: 0, easing },
-        { offset: 1 },
+      animate(home, [
+        { opacity: 0 }, { offset: .91, opacity: 0 },
+        { offset: .92, opacity: 1 }, { opacity: 1 },
       ]);
-    });
-    const shade = animate(detail.querySelector('.bm-shade'), [
-      { opacity: 0 }, { offset: .18, opacity: 1 },
-      { offset: .79, opacity: 1 }, { opacity: 0 },
+    }
+    // Only the static map contains connectors. Draw them after the return
+    // and the overview fade, never underneath the outgoing focus plates.
+    const map = root.querySelector('.bm-map');
+    const homes = new Set(moves.map(move => move.home));
+    const reveal = el => animate(el, [
+      { opacity: 0 }, { offset: .92, opacity: 0, easing }, { offset: 1 },
     ]);
-    shade.onfinish = () => { if (detail.isConnected) stop(viewport); };
+    for (const child of map.children) {
+      if (homes.has(child) || child.tagName === 'svg') continue;
+      if (Array.from(child.children).some(el => homes.has(el))) {
+        for (const sibling of child.children) if (!homes.has(sibling)) reveal(sibling);
+      } else reveal(child);
+    }
+    const lines = map.querySelector('svg');
+    const finish = lines.animate([{ opacity: 0 }, { opacity: 1 }],
+      { delay: duration, duration: 620, fill: 'both' });
+    for (const path of lines.querySelectorAll('[data-to]')) {
+      path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
+        { delay: duration, duration: 620, easing, fill: 'both' });
+    }
+    animate(detail.querySelector('.bm-shade'), [
+      { opacity: 0 }, { offset: .18, opacity: 1 },
+      { offset: .79, opacity: 1 }, { offset: .91, opacity: 0 }, { opacity: 0 },
+    ]);
+    finish.onfinish = () => {
+      if (!detail.isConnected) return;
+      stop(viewport);
+      onFinish();
+    };
+    if (covered) {
+      root.classList.add('bm-paused');
+      for (const animation of root.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+    }
+  }
+
+  function resume(viewport) {
+    const root = viewport.querySelector('.bm-paused');
+    if (!root) return;
+    root.classList.remove('bm-paused');
+    for (const animation of root.getAnimations({ subtree: true })) animation.play();
   }
 
   function fit(viewport) {
@@ -222,10 +265,9 @@
     const root = viewport.querySelector('.bm-running');
     if (!root) return;
     root.getAnimations({ subtree: true }).forEach(a => a.cancel());
-    root.classList.remove('bm-running');
-    root.querySelectorAll('.bm-home').forEach(el => el.classList.remove('bm-home'));
+    root.classList.remove('bm-running', 'bm-paused');
     root.querySelector('.bm-detail')?.remove();
   }
 
-  window.BracketMap = { render, play, fit, stop };
+  window.BracketMap = { render, play, resume, fit, stop };
 })();

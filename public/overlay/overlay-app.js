@@ -500,10 +500,7 @@
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
   function revealResults() {
-    if (renderedScene === 'bracket' && bracketCue) {
-      window.BracketMap.play(viewport, currentState, bracketCue);
-      bracketCue = null;
-    }
+    if (renderedScene === 'bracket') window.BracketMap.resume(viewport);
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
     const key = JSON.stringify([currentMatchId, currentSongSlot]);
@@ -539,6 +536,8 @@
   }
 
   function paint() {
+    // Selecting the next match must not replace a running reveal with its final map.
+    if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
     if (replaced) {
@@ -547,7 +546,13 @@
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       renderedHtml = html;
     }
-    if (transition.getState() !== 'COVERED' && (bracketCue || replaced)) revealResults();
+    const covered = transition.getState() === 'COVERED';
+    if (renderedScene === 'bracket' && bracketCue) {
+      // Measure and prepare the plates behind the shutter, before its first open frame.
+      window.BracketMap.play(viewport, currentState, bracketCue, covered, paint);
+      bracketCue = null;
+    }
+    if (!covered && replaced) revealResults();
     updateSpin();
   }
 
@@ -575,7 +580,7 @@
     const scene = pinnedScene || st.scene || 'start';
     const changed = scene !== targetScene;
     if (changed || previous?.broadcast.cueSeq !== st.broadcast.cueSeq) {
-      window.BracketMap.stop(viewport);
+      if (scene === 'bracket') window.BracketMap.stop(viewport);
       bracketCue = previous && scene === 'bracket' && st.scene === scene && !cfg.reducedMotion &&
         !canvas.classList.contains('is-offline') ? st.broadcast.bracketPlay : null;
     }
