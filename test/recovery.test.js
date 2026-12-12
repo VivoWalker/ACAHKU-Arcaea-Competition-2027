@@ -110,6 +110,9 @@ test('reviewed reopening clears only dependent reseeded fields and keeps base sc
   assert.equal(impact.filter((row) => row.id.startsWith('W-R1')).length, 1);
   await post({ ...request, digest, reason: 'Wrong forfeit', confirm: true });
   const current = store.getState();
+  assert.equal(current.broadcast.bracketLatest, undefined);
+  assert.equal(current.broadcast.bracketPending, undefined);
+  assert.equal(current.broadcast.bracketPlay, undefined);
   assert.equal(current.tournament.currentMatchId, 'W-R1-M1');
   assert.deepEqual(current.tournament.matches[0].scores, state.tournament.matches[0].scores);
   assert.deepEqual(current.tournament.matches[1], state.tournament.matches[1]);

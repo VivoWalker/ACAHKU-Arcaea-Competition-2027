@@ -357,26 +357,10 @@
       </section>`;
   }
 
-  function bracket(st) {
-    function node(m) {
-      const ev = st.derived.matchEvaluations[m.id];
-      const current = m.id === st.tournament.currentMatchId;
-      const label = m.round === 'R4' || m.round === 'R5' || m.round === 'R6' ? m.round + '  ·  ' + m.roundLabel : m.id;
-      return `<article class="bnode ${esc(m.bracket)}${current ? ' active' : ''}">
-        <div><b>${esc(label)}</b><span>${current ? 'Selected' : esc(m.status)}</span></div>
-        ${m.players.map((id, i) => `<div class="${id && m.winnerId === id ? 'winner' : ''}">
-          ${title((m.seeds[i] ? '#' + m.seeds[i] + '  ' : '') + (player(st, id)?.name || 'TBD'))}
-          <b class="number">${m.scores[i].some(x => x != null) ? score(i ? ev.p2Total : ev.p1Total) : '—'}</b>
-        </div>`).join('')}
-      </article>`;
-    }
-    return `${top(st, 'Double Elimination', 'Top 8  /  14 matches')}
-      <section class="bracket">
-        ${['Round 1', 'Round 2', 'Round 3', 'Finals'].map((label, i) => `<div><h2>${label}</h2>
-          ${st.tournament.matches.filter(m => Math.min(4, Number(m.round.slice(1))) === i + 1).map(node).join('')}
-        </div>`).join('')}
-      </section>`;
-  }
+  let bracketCue = null;
+  document.fonts.addEventListener('loadingdone', () => {
+    if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
+  });
 
   function podium(st) {
     const standings = st.derived.finalStandings;
@@ -420,7 +404,7 @@
       case 'song-selection': return selection(st);
       case 'song-result': return trackResult(st);
       case 'result': return totals(st);
-      case 'bracket': return bracket(st);
+      case 'bracket': return window.BracketMap.render(st, top(st, 'Double Elimination', 'Top 8'));
       case 'grand-final-announcement': return selection(st, true);
       case 'grand-final-totals': return totals(st, true);
       case 'grand-final-video': {
@@ -516,6 +500,10 @@
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
   function revealResults() {
+    if (renderedScene === 'bracket' && bracketCue) {
+      window.BracketMap.play(viewport, currentState, bracketCue);
+      bracketCue = null;
+    }
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
     const key = JSON.stringify([currentMatchId, currentSongSlot]);
@@ -552,12 +540,14 @@
 
   function paint() {
     const html = sceneHtml(currentState, renderedScene);
-    if (html !== renderedHtml) {
+    const replaced = html !== renderedHtml;
+    if (replaced) {
       viewport.innerHTML = html;
       if (renderedScene === 'double-elimination-match') fitMatchLabels();
+      if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       renderedHtml = html;
-      if (transition.getState() !== 'COVERED') revealResults();
     }
+    if (transition.getState() !== 'COVERED' && (bracketCue || replaced)) revealResults();
     updateSpin();
   }
 
@@ -581,9 +571,15 @@
     }
     currentState = st;
     clockOffset = (st.serverNow || Date.now()) - Date.now();
-    canvas.classList.remove('is-offline');
+
     const scene = pinnedScene || st.scene || 'start';
     const changed = scene !== targetScene;
+    if (changed || previous?.broadcast.cueSeq !== st.broadcast.cueSeq) {
+      window.BracketMap.stop(viewport);
+      bracketCue = previous && scene === 'bracket' && st.scene === scene && !cfg.reducedMotion &&
+        !canvas.classList.contains('is-offline') ? st.broadcast.bracketPlay : null;
+    }
+    canvas.classList.remove('is-offline');
     const manual = previous && st.broadcast.transitionSeq !== previous.broadcast.transitionSeq;
     if (changed || previous?.tournament.currentMatchId !== st.tournament.currentMatchId) selectedSongId = null;
     targetScene = scene;

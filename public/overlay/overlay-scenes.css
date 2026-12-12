@@ -414,17 +414,7 @@ img { display: block; object-fit: cover; }
 .judgements small {font-size:32px}
 
 /* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
-.bracket,.finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
-.bracket>div {display:flex;flex-direction:column;gap:17px}
-.bnode {padding:12px 16px 16px;background:var(--panel);border-left:6px solid var(--accent);clip-path:var(--edge)}
-.bnode.losers {border-color:#daafff}
-.bnode.grand-final {border-color:var(--gold)}
-.bnode.active {background:#34606c}
-.bnode>div {display:flex;align-items:center;justify-content:space-between;font-size:24px;gap:8px;height:56px}
-.bnode>div:first-child {height:43px;border-bottom:1px solid #fff4;color:var(--accent)}
-.bnode .title {font-size:25px}
-.bnode .number {font-size:28px;flex:none}
-.bnode.grand-final {margin-top:auto}
+.finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
 .podium {display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:16px;align-items:end;height:550px;margin-bottom:32px}
 .podium article {text-align:center;clip-path:var(--edge);background:linear-gradient(#6e6685,var(--night));padding:34px;border-top:6px solid #cbd4df}
 .podium .place-1 {background:linear-gradient(#8a6a32,var(--night));border-color:var(--gold);color:var(--gold)}
