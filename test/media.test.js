@@ -103,3 +103,22 @@ test('trailer returns to the intermission loop without a client and an interrupt
   assert.equal(server.store.getState().scene, 'bracket');
   assert.equal(server.store.getState().broadcast.mediaCue, undefined);
 });
+
+test('program audio assets are served with browser-decodable media types', async (t) => {
+  const server = createApp({ dataDir: null });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const base = 'http://127.0.0.1:' + server.address().port + '/assets/';
+  const effects = ['shutter_close', 'shutter_open', 'track_clear', 'track_fail',
+    'track_pure', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
+  const paths = [...effects.map(name => 'sfx/' + name + '.wav'),
+    'bgm/result_vs_full.ogg', 'bgm/result_vs_loop.ogg'];
+  for (const path of paths) {
+    const response = await fetch(base + path);
+    const wav = path.endsWith('.wav');
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('content-type'), wav ? 'audio/wav' : 'audio/ogg');
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString('ascii', 0, 4), wav ? 'RIFF' : 'OggS');
+  }
+});

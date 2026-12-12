@@ -30,6 +30,7 @@ const MIME_TYPES = new Map([
   ['.jpeg', 'image/jpeg'],
   ['.webp', 'image/webp'],
   ['.gif', 'image/gif'],
+  ['.wav', 'audio/wav'],
   ['.ttf', 'font/ttf'],
   ['.otf', 'font/otf'],
   ['.woff', 'font/woff'],

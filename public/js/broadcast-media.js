@@ -152,6 +152,90 @@
   let player, signature, currentSongId = null, nextClip, playbackTimer, obsActive = true;
   let state, scene, clockOffset;
 
+  // The program source owns one mix. Embedded monitors never fetch or play cues.
+  const effects = new Map();
+  const playing = new Set();
+  let context, master, music;
+  const musicEnabled = query.get('bgm') !== '0';
+  const soundEnabled = !silent && query.get('sfx') !== '0';
+  const active = () => obsActive && !document.hidden && !canvas.classList.contains('is-offline');
+
+  function loadSound(path) {
+    return fetch('/assets/' + path)
+      .then(response => {
+        if (!response.ok) throw new Error(response.status);
+        return response.arrayBuffer();
+      })
+      .then(bytes => context.decodeAudioData(bytes))
+      .catch(error => { console.warn('Unavailable broadcast sound', path, error); });
+  }
+
+  function prepareAudio() {
+    if (silent || !window.AudioContext || (!musicEnabled && !soundEnabled)) return;
+    try {
+      context = new AudioContext();
+      master = context.createGain();
+      master.connect(context.destination);
+      context.onstatechange = () => {
+        if (context.state === 'running') refresh();
+      };
+    } catch (error) {
+      console.warn('Broadcast audio unavailable', error);
+      return;
+    }
+    if (soundEnabled) {
+      for (const name of ['shutter_close', 'shutter_open', 'track_clear', 'track_pure',
+        'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear']) {
+        effects.set(name, loadSound('sfx/' + name + '.wav'));
+      }
+    }
+    if (musicEnabled) {
+      music = Promise.all(['full', 'loop'].map(part => loadSound('bgm/result_vs_' + part + '.ogg')));
+    }
+  }
+
+  function source(buffer, level, loop = false) {
+    const node = context.createBufferSource();
+    const gain = context.createGain();
+    node.buffer = buffer;
+    node.loop = loop;
+    gain.gain.value = level;
+    node.connect(gain).connect(master);
+    playing.add(node);
+    node.onended = () => playing.delete(node);
+    return node;
+  }
+
+  let generation = 0;
+  let resultMusic = false;
+  function stopCues() {
+    generation++;
+    for (const node of playing) node.stop();
+    playing.clear();
+    resultMusic = false;
+  }
+
+  async function effect(name, level = 0.65) {
+    if (!effects.has(name) || !active() || context.state !== 'running') return;
+    const token = generation;
+    const start = context.currentTime;
+    const buffer = await effects.get(name);
+    if (!buffer || token !== generation || context.currentTime - start > 0.15) return;
+    source(buffer, level).start();
+  }
+
+  async function startMusic() {
+    if (!music || resultMusic || context.state !== 'running') return;
+    resultMusic = true;
+    const token = generation;
+    const [full, loop] = await music;
+    if (token !== generation || !loop) return;
+    // Schedule on the audio clock so the intro never repeats or waits for an ended event.
+    const start = context.currentTime + 0.02;
+    if (full) source(full, 0.23).start(start);
+    source(loop, 0.23, true).start(start + (full?.duration || 0));
+  }
+
   function previews() {
     const media = state.broadcast.media;
     if (!media?.songs?.length) return [];
@@ -196,7 +280,8 @@
         offset -= clip.duration;
       }
     }
-    if (media?.bgm && query.get('bgm') !== '0') return { ...media.bgm, loop: true, offset: 0 };
+    if (scene === 'song-result' && music) return;
+    if (media?.bgm && musicEnabled) return { ...media.bgm, loop: true, offset: 0 };
   }
 
   function release() {
@@ -209,8 +294,14 @@
     player = null;
   }
 
+  let musicWanted = false;
   function refresh() {
     clearTimeout(nextClip);
+    if (master) {
+      master.gain.value = state?.broadcast.audioVolume ?? 0.25;
+      if (!active()) stopCues();
+      else if (musicWanted) startMusic();
+    }
     const clip = currentClip(Date.now() + clockOffset);
     const song = clip?.songId ?? null;
     if (song !== currentSongId) {
@@ -280,13 +371,24 @@
     refresh();
   }
 
+  function beginCue(volume, result = false) {
+    musicWanted = result;
+    stopCues();
+    if (master) master.gain.value = volume ?? 0.25;
+    if (result && active()) startMusic();
+  }
+
   if (canvas) {
+    prepareAudio();
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('obsSourceActiveChanged', (event) => { obsActive = event.detail.active; refresh(); });
-    window.addEventListener('pagehide', () => { clearTimeout(nextClip); release(); signature = null; });
+    window.addEventListener('pagehide', () => { clearTimeout(nextClip); stopCues(); release(); signature = null; });
     window.addEventListener('pageshow', refresh);
-    window.addEventListener('pointerdown', () => { if (player && !silent) player.muted = false; });
+    window.addEventListener('pointerdown', () => {
+      if (player && !silent) player.muted = false;
+      if (context?.state === 'suspended') context.resume().catch(() => {});
+    });
     new MutationObserver(refresh).observe(canvas, { attributes: true, attributeFilter: ['class'] });
   }
-  window.StudioMedia = { render, bind, volume, sync, previewSongId: () => currentSongId };
+  window.StudioMedia = { render, bind, volume, sync, beginCue, effect, previewSongId: () => currentSongId };
 })();

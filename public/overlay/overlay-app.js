@@ -286,7 +286,7 @@
                 ${p?.checkInNo != null ? `<span>#${esc(p.checkInNo)}</span>` : ''}
                 ${title(p?.name || 'Player ' + (i + 1))}
               </div>
-              <div class="clear">${banner}</div>
+              <div class="clear" data-clear="${clear?.code || ''}">${banner}</div>
               <div class="result-line">
                 <div class="number">${score(value)}</div>
                 <div class="result-gap"><b><span>${status}</span></b><span>${ready ? R.formatScoreDiff(diff) : '—'}</span></div>
@@ -443,6 +443,38 @@
     if (step !== last) rouletteTimer = setTimeout(updateSpin, spinTimes[step + 1] - elapsed);
   }
 
+  const resultTiming = { clear: 500, gap: 1580, grade: 2500 };
+  const soundTimers = [];
+  function beginAudio(opening = false) {
+    for (const timer of soundTimers) clearTimeout(timer);
+    soundTimers.length = 0;
+    const live = targetScene === currentState.scene;
+    const track = opening && live && targetScene === 'song-result';
+    window.StudioMedia.beginCue(currentState.broadcast.audioVolume, track);
+    if (!opening || !live || cfg.reducedMotion) return;
+    if (track) {
+      // Read the current results at each cue so a correction never replays earlier sounds.
+      function at(delay, play) {
+        soundTimers.push(setTimeout(play, delay / cfg.speed));
+      }
+      at(resultTiming.clear, () => {
+        const codes = [...viewport.querySelectorAll('[data-clear]')].map(el => el.dataset.clear);
+        if (codes.includes('PM')) window.StudioMedia.effect('track_pure', 0.32);
+        else if (codes.every(code => code === 'TL')) window.StudioMedia.effect('track_fail', 0.22);
+        else if (codes.some(code => code && code !== 'TL')) window.StudioMedia.effect('track_clear', 0.25);
+      });
+      at(resultTiming.gap, () => {
+        if (viewport.querySelectorAll('.grade img').length === 2) window.StudioMedia.effect('6_mp_player_score');
+      });
+      at(resultTiming.grade, () => {
+        if (viewport.querySelector('.grade img')) window.StudioMedia.effect('grade_appear');
+      });
+    } else if (targetScene === 'result' || targetScene === 'grand-final-totals') {
+      const m = match(currentState, targetScene === 'result' ? undefined : 'GF');
+      if (currentState.derived.matchEvaluations[m.id]?.winner) window.StudioMedia.effect('6.2_winner_appear');
+    }
+  }
+
   // Start at shutter opening. Rebuilt markup after a score correction joins
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
@@ -465,16 +497,16 @@
     }
 
     // The score, jacket and judgement labels are visible from the first frame.
-    reveal('.clear', 500, 620, [
+    reveal('.clear', resultTiming.clear, 620, [
       { opacity: 0, transform: 'scale(1.13)' },
       { opacity: 1, transform: 'scale(1)' },
     ]);
     // Keep the backing strip opaque over the sprite's baked-in HIGH SCORE text.
-    reveal('.leading .result-gap b', 1580, 360, [
+    reveal('.leading .result-gap b', resultTiming.gap, 360, [
       { backgroundColor: '#463650' }, { backgroundColor: '#863e71' },
     ]);
-    reveal('.result-gap span', 1580, 360, [{ opacity: 0 }, { opacity: 1 }]);
-    reveal('.grade img', 2500, 420, [
+    reveal('.result-gap span', resultTiming.gap, 360, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('.grade img', resultTiming.grade, 420, [
       { opacity: 0, scale: 1.42 },
       { opacity: 1, scale: 1 },
     ]);
@@ -531,10 +563,16 @@
         transition.trigger({
           // Allow the closed panels to paint before switching the underlying scene.
           closeMs: closeMs + 40, holdMs: beam ? 160 : 320, openMs,
-          onCloseStart: () => { shutter.className = beam ? 'beam' : 'doors'; },
+          onCloseStart: () => {
+            beginAudio();
+            shutter.className = beam ? 'beam' : 'doors';
+            if (!beam && scene === st.scene) window.StudioMedia.effect('shutter_close');
+          },
           onCovered: renderLatest,
           onOpenStart: () => {
             shutter.classList.add('open');
+            beginAudio(true);
+            if (!beam && scene === currentState.scene) window.StudioMedia.effect('shutter_open');
             resultCue = null;
             revealResults();
           },
@@ -543,6 +581,9 @@
         return;
       }
     }
+    const newTrack = scene === 'song-result' && (previous?.tournament.currentSongSlot !== st.tournament.currentSongSlot
+      || previous?.tournament.currentMatchId !== st.tournament.currentMatchId);
+    if (changed || manual || (newTrack && !['CLOSING', 'COVERED'].includes(transition.getState()))) beginAudio(true);
     // A score/volume update mid-transition must never restart or supersede the cue.
     if (transition.getState() !== 'CLOSING') renderLatest();
   }
