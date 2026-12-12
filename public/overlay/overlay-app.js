@@ -286,7 +286,7 @@
               <div class="clear">${banner}</div>
               <div class="result-line">
                 <div class="number">${score(value)}</div>
-                <div class="result-gap"><b>${status}</b>${ready ? R.formatScoreDiff(diff) : '—'}</div>
+                <div class="result-gap"><b><span>${status}</span></b><span>${ready ? R.formatScoreDiff(diff) : '—'}</span></div>
                 <div class="grade">${grade ? `<img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}">` : '—'}</div>
               </div>
             </article>`;
@@ -440,16 +440,55 @@
     if (step !== last) rouletteTimer = setTimeout(updateSpin, spinTimes[step + 1] - elapsed);
   }
 
+  // Start at shutter opening. Rebuilt markup after a score correction joins
+  // the original timeline instead of hiding already revealed information.
+  let resultCue = null;
+  function revealResults() {
+    if (cfg.reducedMotion || renderedScene !== 'song-result') return;
+    const { currentMatchId, currentSongSlot } = currentState.tournament;
+    const key = JSON.stringify([currentMatchId, currentSongSlot]);
+    const time = document.timeline.currentTime ?? performance.now();
+    if (resultCue?.key !== key) resultCue = { key, start: time };
+
+    function reveal(selector, delay, duration, frames) {
+      if ((time - resultCue.start) * cfg.speed >= delay + duration) return;
+      for (const element of viewport.querySelectorAll(selector)) {
+        const animation = element.animate(frames, {
+          delay: delay / cfg.speed, duration: duration / cfg.speed,
+          easing: 'ease-out', fill: 'backwards',
+        });
+        animation.startTime = resultCue.start;
+      }
+    }
+
+    // The score, jacket and judgement counts are visible from the first frame.
+    reveal('.clear', 500, 620, [
+      { opacity: 0, transform: 'scale(1.13)' },
+      { opacity: 1, transform: 'scale(1)' },
+    ]);
+    // Keep the backing strip opaque over the sprite's baked-in HIGH SCORE text.
+    reveal('.leading .result-gap b', 1580, 360, [
+      { backgroundColor: '#463650' }, { backgroundColor: '#863e71' },
+    ]);
+    reveal('.result-gap span', 1580, 360, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('.grade img', 2500, 420, [
+      { opacity: 0, scale: 1.42 },
+      { opacity: 1, scale: 1 },
+    ]);
+  }
+
   function paint() {
     const html = sceneHtml(currentState, renderedScene);
     if (html !== renderedHtml) {
       viewport.innerHTML = html;
       renderedHtml = html;
+      if (transition.getState() !== 'COVERED') revealResults();
     }
     updateSpin();
   }
 
   function renderLatest() {
+    if (targetScene !== 'song-result') resultCue = null;
     renderedScene = targetScene;
     canvas.dataset.scene = renderedScene;
     paint();
@@ -490,7 +529,11 @@
           closeMs: closeMs + 40, holdMs: beam ? 160 : 320, openMs,
           onCloseStart: () => { shutter.className = beam ? 'beam' : 'doors'; },
           onCovered: renderLatest,
-          onOpenStart: () => shutter.classList.add('open'),
+          onOpenStart: () => {
+            shutter.classList.add('open');
+            resultCue = null;
+            revealResults();
+          },
           onComplete: () => { shutter.className = ''; },
         });
         return;
