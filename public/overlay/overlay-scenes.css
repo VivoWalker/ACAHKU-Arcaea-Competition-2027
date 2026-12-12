@@ -281,7 +281,8 @@ img { display: block; object-fit: cover; }
 .result-grid {position:absolute;top:274px;inset-inline:48px;display:grid;grid-template-columns:repeat(2,630px);justify-content:space-between}
 .result {text-align:center}
 .identity {display:flex;align-items:center;justify-content:center;gap:18px;height:85px;padding:0 20px}
-.identity .portrait {width:78px}
+.identity span {flex:none;color:#176078;font:500 36px/1.2 var(--arc-font-display)}
+.result:last-child .identity span {color:#74427e}
 .identity .title {font:400 44px/1.2 var(--arc-font-ui)}
 .clear {height:78px;display:grid;place-items:center}
 .clear img {width:100%;height:76px;object-fit:contain}

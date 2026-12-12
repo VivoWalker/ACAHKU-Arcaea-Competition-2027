@@ -282,7 +282,10 @@
               ? `<img src="/assets/arcaea/results/${clear.bannerAsset}" alt="${clear.label}">`
               : clear?.label || '';
             return `<article class="result${ready && diff > 0 ? ' leading' : ''}">
-              <div class="identity">${portrait(p, i)}${title(p?.name || 'Player ' + (i + 1))}</div>
+              <div class="identity">
+                ${p?.checkInNo != null ? `<span>#${esc(p.checkInNo)}</span>` : ''}
+                ${title(p?.name || 'Player ' + (i + 1))}
+              </div>
               <div class="clear">${banner}</div>
               <div class="result-line">
                 <div class="number">${score(value)}</div>
