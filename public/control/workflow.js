@@ -1,0 +1,56 @@
+// Only suggest an action. Scores and clock updates never put a result on air.
+function productionStep(state) {
+  const { scene, qualifier: q, tournament: t, derived: d } = state;
+  const match = t.matches.find(m => m.id === t.currentMatchId);
+  const go = (label, tab) => ({ label, tab });
+  const cue = (label, target, extra = {}) => ({ label, scene: target, ...extra });
+  const bracket = cue('顯示對陣表', 'bracket', { stage: 'double-elimination' });
+  if (['intermission', 'arcaea-trailer', 'final-standings'].includes(scene)) return bracket;
+  if (state.stage === 'qualifier') {
+    if (q.seededTop8.length) return bracket;
+    const groups = d.linkPlayGroups;
+    const group = groups[q.currentGroupIndex];
+    if (!group || q.drawnAt == null) return go('設定名單與抽籤', 'qualifiers');
+    const slot = q.currentSongSlot;
+    if (scene === 'qualifier-waiting') return cue('開始比賽', 'qualifier-match');
+    if (scene === 'qualifier-match') return cue('統計成績', 'qualifier-processing');
+    if (scene === 'qualifier-processing') {
+      if (group.players.some(p => !p.dq && p.scores[d.activeRound][slot] == null)) return { label:'輸入本曲成績', scores:true };
+      if (slot < 2) return cue('準備第 ' + (slot + 2) + ' 首', 'qualifier-waiting', { songSlot: slot + 1 });
+      if (q.currentGroupIndex + 1 < groups.length) {
+        return cue('呼叫下一組', 'qualifier-waiting', { groupIndex: q.currentGroupIndex + 1, songSlot: 0 });
+      }
+      return go('核對排名與晉級', 'qualifiers');
+    }
+    return cue('預選賽準備', 'qualifier-waiting');
+  }
+  if (scene === 'result' && match.status !== 'completed') return go('確認賽果', 'bracket');
+  if (match.status === 'completed' && match.isGrandFinal) return cue('公布總排名', 'final-standings');
+  if (match.status === 'completed') return bracket.scene === scene ? go('選擇下一場', 'bracket') : bracket;
+  if (!match.players.every(Boolean)) return go('選擇場次', 'bracket');
+  const slot = t.currentSongSlot;
+  const ready = cue('比賽準備', 'double-elimination-waiting');
+  if (scene === 'double-elimination-match') return cue('統計成績', 'double-elimination-processing');
+  if (scene === 'double-elimination-processing') {
+    return match.scores.every(row => row[slot] != null)
+      ? cue('顯示本曲成績', 'song-result') : { label:'輸入本曲成績', scores:true };
+  }
+  if (scene === 'song-result' && slot === 2) return cue('顯示三曲總成績', 'result');
+  if (scene === 'song-result' && slot === 1 && match.isGrandFinal) return cue('前兩首總成績', 'grand-final-totals');
+  if (scene === 'song-result' || scene === 'grand-final-totals') {
+    const next = scene === 'grand-final-totals' ? 2 : slot + 1;
+    if (!match.songs[next]) return go('設定下一首', 'songs');
+    const reveal = next === 2 && !match.songSelection.hostRevealed;
+    return cue(reveal ? '公開主持人選曲' : '準備下一首',
+      next === 2 && match.isGrandFinal ? 'grand-final-video' : ready.scene,
+      { matchId: match.id, songSlot: next, reveal });
+  }
+  if (scene === 'grand-final-video') return ready;
+  if (scene === 'song-selection' || scene === 'grand-final-announcement') {
+    return match.songs[0] && match.songs[1] ? { ...ready, matchId: match.id, songSlot: 0 } : go('設定抽選與禁曲', 'songs');
+  }
+  if (scene === ready.scene && match.songs[slot] && (slot !== 2 || match.songSelection.hostRevealed)) {
+    return cue('開始比賽', 'double-elimination-match');
+  }
+  return cue('進入選曲', match.isGrandFinal ? 'grand-final-announcement' : 'song-selection', { matchId: match.id, songSlot: 0 });
+}

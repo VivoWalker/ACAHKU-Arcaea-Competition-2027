@@ -2,7 +2,7 @@
 
 [繁體中文](README.zh-Hant.md)
 
-Broadcast, scoring, and tournament management system for the **ACAHKU Arcaea Competition 2027** (Session 2026–2027), built with zero external npm dependencies on Node.js 24 ESM, SSE real-time state push, and the official Arcaea UI visual kit (`public/assets/arcaea/`, `public/assets/ui/`, `public/overlay/arcaea-overlay.css`).
+Broadcast, scoring, and tournament management system for the **ACAHKU Arcaea Competition 2027** (Session 2026–2027), built with zero external npm dependencies on Node.js 24 ESM, SSE real-time state push, and a shared Arcaea-inspired interface with a local SVG backdrop.
 
 ---
 
@@ -15,7 +15,7 @@ npm ci
 npm start
 ```
 
-Use the corresponding pairing code printed in the server terminal to connect each staff desk. OBS uses the public state stream. A new event starts at the standby cue with an empty roster. Main control can load the rehearsal from **Library & Event**.
+Use the corresponding pairing code printed in the server terminal to connect each staff desk. OBS uses the public state stream. A new event starts at the standby cue with an empty roster. Main control can load the rehearsal from **Event & library → Rehearsal & reset**.
 
 Environment variables:
 - `HOST` (default `127.0.0.1`): Set to your LAN IP when connecting OBS Studio or tablets (e.g., `/scorekeeper/`, `/host/`) from another device.
@@ -31,18 +31,30 @@ Environment variables:
 | **Broadcast Hub** | `http://127.0.0.1:3000/` | Overview, OBS setup URL copy, and quick links to all operator views and scenes |
 | **OBS Master Live Router** | `http://127.0.0.1:3000/overlay/live.html?obs=1` | Single persistent **1920 × 1080** Browser Source with transparent canvas & SVG `#capture-mask` alpha cutouts (append `&scene=<id>` or `&theme=light\|conflict\|beyond` to pin) |
 | **Broadcast Standby Screen** | `http://127.0.0.1:3000/overlay/` | Arcaea 1080p Standby screen connected to live SSE state |
-| **Director Control Desk** | `http://127.0.0.1:3000/control/` | Program preview, 19-scene cue matrix, theme/transition switcher, 3-2-1 countdown, roulette spin, Qualifier Plan A/B, 14-match Double Elimination & library editor |
+| **Director Control Desk** | `http://127.0.0.1:3000/control/` | Next cue, scoring, program preview, 19 manual scenes, theme/transition switcher, 3-2-1 countdown, roulette spin, Qualifier Plan A/B, 14-match Double Elimination & library editor |
 | **Arbiter Scorekeeper (UG103)** | `http://127.0.0.1:3000/scorekeeper/` | Touch-ready judgement entry (`PURE`, `Shiny PURE`, `FAR`, `LOST`, gauge mode) with live formula preview |
 | **MC / Host Desk (UG104)** | `http://127.0.0.1:3000/host/` | Cue sheet and song selection for the called match, including the private third track and the Grand Final audience choices |
 
 ---
+
+## Live production
+
+The three six-digit staff PINs and the session key stay in `DATA_DIR`. Keep that folder private. Optional overrides are `CONTROL_PIN`, `SCOREKEEPER_PIN` and `HOST_PIN`. Use different PINs for each desk.
+
+1. In **Event & library** check the event, chart data and both pools. In **Qualifiers** paste one competitor per line, save both three-chart sets and draw numbers or lock the saved order. Auto selects Plan A or B.
+2. In **Live production** choose a batch or match. Use the suggested action beside the on-air scene. The director or scorekeeper can save scores. The director controls when results appear.
+3. Under **其他播出設定** select the capture layout, save OBS source names and verify the preview whenever players or layouts change. Align sources manually in OBS using the displayed coordinates. This section also contains manual cues, theme, transition and referee tools.
+4. **休息時間** controls the break screen and loop. **Arcaea 預告** plays a trailer once and returns to intermission. Call a match from **Bracket**. **Song selection** manages the draw, bans, picks, previews, music and Grand Final video. Confirm the match in **Bracket** before advancing.
+5. In **Event & library**, export a backup or preview a snapshot before restoring it. A correction under the referee tools shows affected downstream matches before a result is reopened. Restore and correction require a reason and a current preview.
+
+Use the media upload controls or put local files in `public/assets/{intermission,finale,song-preview,bgm}/`. Video accepts MP4 or WebM and audio accepts MP3, Ogg, M4A or WAV. Uploads are limited to 512 MiB and clips to one hour. Keep `data/media/` and bundled media with the event when moving it. JSON exports contain private selections and exclude media bytes. Enable OBS audio for the program source. Previews are silent and additional sources can use `?audio=0`. Use `?reduced=1` to disable transitions. The program source plays shutter and result effects. Single-track results use the bundled VS intro and loop in place of the general background track. Use `&sfx=0` to disable effects or `&bgm=0` to disable music on a source that already has query parameters. If a browser blocks autoplay, click inside the source once.
 
 ## Implemented Competition Rules (2026–2027 Proposal)
 
 - **Official Score Formula**.
   `Score = floor((PUREs + 0.5 × FARs) / Total Notes × 10,000,000) + Shiny PUREs`
   Record the displayed score when it is available, including zero and Track Lost.
-- **Qualifier Round**. Enter the roster and six designated charts in **Qualifier**, announce the two sets, then draw competitor numbers. Call batches of up to four in drawn order.
+- **Qualifier Round**. Enter the roster and six designated charts in **Qualifiers**, announce the two sets, then draw competitor numbers. Call batches of up to four in drawn order.
   - **Plan A (`<= 20` players)**. Stage 1 ranks the three-song total. Confirm the top four for seeds `#1`–`#4` before Revival. The rest play the second set for seeds `#5`–`#8` with a fresh total.
   - **Plan B (`> 20` players)**. Odd drawn numbers enter Group A and even numbers enter Group B. Each group advances its top four on its own three-song total. Seeds interleave A1, B1, A2, B2, A3, B3, A4, B4.
   - Record any ACA ruling on a tied qualifying or seed position and on vacant slots before advancing.

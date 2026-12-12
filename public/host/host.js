@@ -2,112 +2,131 @@
   'use strict';
 
   const R = window.ArcaeaScoreRules;
-  const S = window.StudioStaff;
-  const { esc } = S;
-
-  let state = null;
   const root = document.getElementById('hostRoot');
-  const guard = S.bindFocusGuard(root, () => render());
+  const rounds = { stage1: 'Stage 1', revival: 'Revival', groupA: 'Group A', groupB: 'Group B' };
+  let state;
 
-  const byId = (list, id) => (list || []).find((x) => x.id === id) || null;
-  const ctxKey = (st) => !st ? '' : [st.stage, st.tournament?.currentMatchId, st.derived?.activeRound, JSON.stringify(byId(st.tournament?.matches, st.tournament?.currentMatchId)?.songSelection)].join('|');
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function notice(text, error = false) {
+    const el = document.getElementById('hostNotice');
+    el.textContent = text;
+    el.classList.toggle('error', error);
+    clearTimeout(notice.timer);
+    notice.timer = setTimeout(() => { el.textContent = ''; }, 4500);
+  }
 
   async function post(type, payload) {
     try {
-      const next = await S.post('host', type, payload);
-      if (!state || next.revision >= state.revision) state = next;
-      render();
-    } catch (err) {
-      root.querySelector('[data-host-err]')?.replaceChildren(document.createTextNode(err.message));
+      const next = await window.StudioStaff.post('host', type, { ...payload, expectedRevision: state.revision });
+      receive(next);
+      notice(type === 'draw-match-pool' ? 'Eight songs drawn.' : payload.revealHostPick ? 'Host track revealed.' : 'Selection saved.');
+      return next;
+    } catch (error) {
+      notice(error.message, true);
+      return null;
     }
   }
 
-  function render() {
-    if (!state) return;
-    guard.sync(ctxKey(state));
-    const matches = state.tournament?.matches || [];
-    const m = byId(matches, state.tournament?.currentMatchId) || matches[0];
-    const [p1, p2] = [byId(state.qualifier?.players, m?.players?.[0]), byId(state.qualifier?.players, m?.players?.[1])];
-    const outcome = state.derived?.matchEvaluations?.[m?.id];
-    const sel = m?.songSelection || {};
-    const hostSong = byId(state.library, sel.hostPick);
-    const activeRound = state.derived?.activeRound || 'stage1';
-    const qRows = state.derived?.qualifierRankings?.[activeRound]?.rows || [];
-    const top8 = state.derived?.computedTop8 || [];
-    const unlocked = Boolean(m?.called && m?.status !== 'completed');
-
-    root.innerHTML = `
-      <div class="host-col">
-        <div class="studio-card">
-          <h2>Active Match Cue · ${esc(m?.id || '—')} · ${esc(m?.title || 'Double Elimination')}</h2>
-          <div data-host-err style="font-size:13px;color:var(--studio-rose);margin-bottom:8px;"></div>
-          <div class="host-vs-row" style="margin-bottom:14px;">
-            <div>
-              <div style="font-size:12px;color:var(--studio-cyan);">SEED #${m?.seeds?.[0] || '?'}</div>
-              <strong style="font-size:18px;">${esc(p1?.name || 'TBD')}</strong>
-              <div style="font-size:12px;color:var(--studio-amber);">${esc(S.waitText(p1, state.serverNow))}</div>
-            </div>
-            <div style="text-align:center;">
-              <div style="font-family:var(--studio-score);font-size:20px;">${R.formatScore(outcome?.p1Total || 0)} — ${R.formatScore(outcome?.p2Total || 0)}</div>
-              <div style="font-size:11px;color:var(--studio-muted);">${esc(m?.called ? (m.status || 'called').toUpperCase() : 'UN-CALLED')}</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:12px;color:var(--studio-cyan);">SEED #${m?.seeds?.[1] || '?'}</div>
-              <strong style="font-size:18px;">${esc(p2?.name || 'TBD')}</strong>
-              <div style="font-size:12px;color:var(--studio-amber);">${esc(S.waitText(p2, state.serverNow))}</div>
-            </div>
-          </div>
-
-          <div class="host-secret-card ${sel.hostRevealed ? 'revealed' : ''}" style="margin-bottom:14px;">
-            <div style="font-size:11px;letter-spacing:0.08em;color:var(--studio-amber);font-family:var(--studio-display);">HOST SECRET 3RD SONG (${sel.hostRevealed ? 'REVEALED ON STREAM' : 'PRIVATE HOST PREVIEW'})</div>
-            <div style="font-size:18px;font-weight:600;margin-top:4px;">${hostSong ? `${esc(hostSong.title)} · ${esc(hostSong.difficulty)} ${esc(hostSong.level)}${hostSong.plus ? '+' : ''} (cc ${Number(hostSong.constant).toFixed(1)}, ${hostSong.totalNotes}n)` : 'No host song designated yet.'}</div>
-          </div>
-
-          <div data-host-bp>${window.StudioSongSelection.render(state, m)}</div>
-          ${!unlocked ? '<div style="font-size:12px;color:var(--studio-muted);">Wait for Director Control to call this match before mutating picks.</div>' : ''}
-          ${m?.tiebreaks?.length ? `<div class="badge-warn" style="margin-top:12px;">Match Tiebreaks: ${m.tiebreaks.map((tb, i) => `#${i + 1} ${esc(byId(state.library, tb.songId)?.title || tb.songId)} [${tb.confirmed ? 'Confirmed' : 'Pending'}]`).join(', ')}</div>` : ''}
-        </div>
-      </div>
-
-      <div class="host-col">
-        <div class="studio-card">
-          <h2>Qualifier Standing (${esc(activeRound.toUpperCase())}) &amp; Top 8 Seeds</h2>
-          <div class="table-wrap">
-            <table class="studio-table">
-              <thead><tr><th>#</th><th>Player</th><th>PTT</th><th>Total</th><th>Status</th></tr></thead>
-              <tbody>
-                ${(top8.length ? top8 : qRows.slice(0, 8)).map((row, idx) => {
-                  const pl = byId(state.qualifier?.players, row.playerId);
-                  return `<tr><td>${row.seed || row.rank || (idx + 1)}</td><td>${esc(pl?.name || row.name || row.playerId)}</td><td>${Number(pl?.ptt ?? row.ptt ?? 12).toFixed(2)}</td><td>${row.total != null ? R.formatScore(row.total) : 'Seeded'}</td><td>${esc(row.sourceRound || (idx < 4 ? 'Top 4 Cutline' : 'Chasing'))}</td></tr>`;
-                }).join('') || '<tr><td colspan="5">No qualifier players yet.</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="studio-card">
-          <h2>Chart Reference &amp; Official Prizes</h2>
-          <div style="font-size:13px;color:var(--studio-muted);margin-bottom:10px;">
-            ${(state.event?.prizes || []).map((pr) => `<div><strong>${esc(pr.place)} · ${esc(pr.label)}:</strong> ${esc(pr.prize)}</div>`).join('')}
-          </div>
-          <div class="table-wrap">
-            <table class="studio-table">
-              <thead><tr><th>Title</th><th>Diff</th><th>Const</th><th>BPM</th><th>Notes</th></tr></thead>
-              <tbody>${(state.library || []).slice(0, 14).map((s) => `<tr><td>${esc(s.title)}</td><td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''}</td><td>${Number(s.constant).toFixed(1)}</td><td>${esc(s.bpm)}</td><td>${s.totalNotes}</td></tr>`).join('')}</tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const bpRoot = root.querySelector('[data-host-bp]');
-    if (unlocked) window.StudioSongSelection.bind(bpRoot, m, post);
-    else bpRoot?.querySelectorAll('button, select').forEach((el) => { el.disabled = true; });
+  function playerLine(player, seed, score) {
+    return `<div class="host-player">
+      <small>Seed #${esc(seed || '—')}${player ? ` · PTT ${Number(player.ptt).toFixed(2)}` : ''}</small>
+      <strong>${esc(player?.name || 'TBD')}</strong>
+      <span>${player ? R.formatScore(score) : '—'}</span>
+    </div>`;
   }
 
-  S.connect('host', document.getElementById('hostConn'), 'SSE HOST LIVE', (next) => {
-    if (state && next.revision <= state.revision) return;
+  function matchSummary(match) {
+    const players = match.players.map((id) => state.qualifier.players.find((p) => p.id === id));
+    const result = state.derived.matchEvaluations[match.id];
+    const sel = match.songSelection;
+    return `<section class="studio-card">
+      <h2>${esc(match.title)}</h2>
+      <div class="host-versus">
+        ${playerLine(players[0], match.seeds[0], result.p1Total)}
+        <span>VS</span>
+        ${playerLine(players[1], match.seeds[1], result.p2Total)}
+      </div>
+      ${match.songs.map((id, slot) => {
+        const chart = state.library.find((item) => item.id === id);
+        const source = slot === 2 ? 'Host' : `${match.isGrandFinal ? 'Audience ' : 'P'}${slot + 1}`;
+        return `<div class="host-track${slot === state.tournament.currentSongSlot ? ' current' : ''}">
+          <div><small>${slot + 1} · ${source}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
+            <strong>${esc(chart?.title || 'Pending')}</strong>
+            ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''} · CC ${Number(chart.constant).toFixed(1)}
+            · ${esc(chart.bpm)} BPM · ${esc(chart.totalNotes)} notes</small>` : ''}
+          </div>
+          <div class="host-score">${R.formatScore(match.scores[0][slot])}<br>${R.formatScore(match.scores[1][slot])}</div>
+        </div>`;
+      }).join('')}
+    </section>`;
+  }
+
+  function qualifierSummary(round, group) {
+    const rank = state.derived.qualifierRankings[round];
+    return `<section class="studio-card">
+      <h2>Qualifiers · ${rounds[round]}</h2>
+      <div class="host-roster">${(group?.players || []).map((p) =>
+        `<div><small>#${esc(p.checkInNo)}</small> <strong>${esc(p.name)}</strong></div>`).join('') || 'Waiting for the roster.'}</div>
+      ${rank.rows.length ? `<div class="table-wrap">
+        <table class="studio-table">
+          <thead><tr><th>Rank</th><th>Player</th><th>Played</th><th>Total</th></tr></thead>
+          <tbody>${rank.rows.slice(0, 8).map((row) => `
+            <tr><td>#${esc(row.rank)}</td><td>${esc(row.name)}${row.dq ? ' · DQ' : ''}</td>
+            <td>${esc(row.songsPlayed)}/3</td><td>${R.formatScore(row.total)}</td></tr>`).join('')}</tbody>
+        </table>
+      </div><p class="host-cutoff">${rank.hasCutoffTie ? 'Tie at the cutoff' : 'Top four advance'}</p>` : ''}
+    </section>`;
+  }
+
+  function receive(next) {
+    if (state && state.revision >= next.revision) return;
     state = next;
-    if (!guard.defer(ctxKey(next))) render();
-  });
+    const { qualifier: q, derived, tournament, event } = state;
+    const match = tournament.matches.find((m) => m.id === tournament.currentMatchId) || tournament.matches[0];
+    const round = derived.activeRound;
+    const group = derived.linkPlayGroups[q.currentGroupIndex];
+    const qualifier = state.stage === 'qualifier';
+    const selectionActive = match.called && match.status !== 'completed';
+    const active = qualifier ? `Plan ${derived.plan === 'plan-b' ? 'B' : 'A'} · ${rounds[round]} · ${group?.label || 'LinkPlay'}` : match.title;
+    const cue = state.scene.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+    const selection = `<section class="studio-card" id="hostSelection">
+      <h2>Song selection</h2>
+      ${selectionActive ? window.StudioSongSelection.render(state, match) : '<p>Waiting for main control to call a match.</p>'}
+    </section>`;
+    const summary = qualifierSummary(round, group);
+    const contest = matchSummary(match);
+    const prizes = `<section class="studio-card">
+      <h2>Prizes</h2>
+      ${(event.prizes || []).map((prize) => `<div class="host-prize"><strong>${esc(prize.place)}</strong>
+        <div><small>${esc(prize.label)}</small>${esc(prize.prize)}</div></div>`).join('')}
+      <p>${esc(event.venue)}<br>${esc(event.pic)}</p>
+    </section>`;
+
+    // Keep open selectors intact during unrelated updates (volume, scores, etc.).
+    const old = root.querySelector('#hostSelection');
+    const signature = JSON.stringify([state.eventId, match.id, match.players, selectionActive, match.songSelection,
+      match.scores, match.tiebreaks.length, state.library]);
+    const preserve = old && old.selectionSignature === signature;
+    const markup = `<div class="host-cue"><strong>${esc(cue)}</strong><span>${esc(active)}</span></div>
+      <div class="host-col">${qualifier ? summary : selection}${qualifier ? selection : ''}</div>
+      <div class="host-col">${qualifier && !selectionActive ? '' : contest}${qualifier ? '' : summary}${prizes}</div>`;
+    if (preserve && old.parentElement.dataset.stage === state.stage) {
+      const nextView = document.createElement('template');
+      nextView.innerHTML = markup;
+      root.querySelector('.host-cue').replaceWith(nextView.content.querySelector('.host-cue'));
+      root.lastElementChild.replaceWith(nextView.content.lastElementChild);
+      if (qualifier) old.previousElementSibling.replaceWith(nextView.content.querySelector('.studio-card'));
+    } else {
+      root.innerHTML = markup;
+      const panel = root.querySelector('#hostSelection');
+      panel.parentElement.dataset.stage = state.stage;
+      panel.selectionSignature = signature;
+      if (selectionActive) window.StudioSongSelection.bind(panel, match, post);
+    }
+  }
+
+  window.StudioStaff.connect('host', document.getElementById('hostConn'), 'Connected', receive);
 })();

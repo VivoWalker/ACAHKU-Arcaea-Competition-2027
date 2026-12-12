@@ -1,0 +1,131 @@
+.sk-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.sk-toast {
+  position: fixed;
+  z-index: 20;
+  inset: auto auto 20px 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94vw;
+  padding: 12px 22px;
+  background: #312343;
+  border-left: 4px solid var(--studio-emerald);
+  overflow-wrap: anywhere;
+}
+.sk-toast.error { border-color: var(--studio-rose); }
+.sk-sheet {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.sk-track, .sk-player-head, .sk-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sk-track {
+  padding: 12px 22px 12px 12px;
+  background: linear-gradient(115deg, #f9f7ff, #ddd5e9 65%, #c3bacf);
+  color: #352d3d;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 10px) 100%, 0 100%);
+}
+.sk-track img { width: 78px; height: 78px; object-fit: cover; }
+.sk-name { display: grid; flex: 1; min-width: 0; }
+.sk-name strong { font: 600 22px/1.25 var(--studio-display); }
+.sk-name span { font-size: 14px; }
+.sk-track .field { width: min(44%, 320px); color: inherit; }
+.sk-track .field select { font-size: 16px; min-height: 44px; }
+.sk-sheet small {
+  display: block;
+  font: 600 12px/1.6 var(--studio-display);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+}
+.sk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
+  gap: 14px;
+}
+.sk-cards > p {
+  margin: 0;
+  background: var(--studio-surface);
+  padding: 24px;
+  text-align: center;
+}
+.sk-player-card {
+  --side: #96ece8;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 16px 16px;
+  border: 1px solid var(--studio-border);
+  border-top: 3px solid var(--side);
+  background: var(--studio-surface);
+}
+.sk-player-card:nth-child(even) { --side: #dbc1ff; }
+.sk-player-head, .sk-judge-grid, .sk-preview { grid-column: 1 / -1; }
+.sk-player-head {
+  min-width: 0;
+  margin: 0 -16px;
+  padding: 14px 16px;
+  align-self: stretch;
+  background: linear-gradient(119deg, color-mix(in srgb, var(--side) 15%, transparent) 60%, transparent 60%);
+  border-bottom: 1px solid var(--studio-border);
+}
+.sk-player-head small { color: var(--side); }
+.sk-saved {
+  text-align: right;
+  font: 600 18px/1.3 var(--studio-display);
+}
+.sk-judge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  gap: 10px;
+}
+.sk-judge-grid .field { font: 600 14px/1.35 var(--studio-display); }
+.sk-judge-grid .field :is(input, select) {
+  min-width: 0;
+  min-height: 44px;
+  font: 500 17px/1.25 var(--studio-display);
+}
+.sk-judge-grid .field input { font-size: 19px; }
+.sk-judge-grid .sk-pure, .sk-judge-grid .sk-shinyPure { color: #d6cbff; }
+.sk-judge-grid .sk-far { color: #ffc694; }
+.sk-judge-grid .sk-lost { color: #efc3d2; }
+.sk-preview {
+  padding: 10px 14px;
+  background: linear-gradient(118deg, #30253e 70%, #473355 70%);
+  border-inline-start: 3px solid var(--side);
+}
+.sk-preview small { color: var(--studio-muted); }
+.sk-metrics output { font: 600 30px/1.2 var(--studio-display); }
+.sk-metrics strong { color: var(--side); text-align: right; }
+.sk-note-warn, .sk-preview [data-draft] { color: var(--studio-amber); font-size: 13px; }
+.sk-player-card .btn { min-height: 44px; }
+.sk-player-card .btn:only-of-type { grid-column: 1 / -1; }
+@container (max-width: 630px) {
+  .sk-track { flex-wrap: wrap; padding: 12px 14px; gap: 8px; }
+  .sk-track img { width: 60px; height: 60px; }
+  .sk-track .field { width: 100%; }
+}
+@container (max-width: 320px) {
+  .sk-player-card { padding-inline: 10px; }
+  .sk-player-head { margin-inline: -10px; padding: 10px; }
+  .sk-name strong { font-size: 18px; }
+  .sk-metrics output { font-size: 23px; }
+  .sk-judge-grid .field :is(input, select) { padding: 6px; font-size: 16px; }
+}

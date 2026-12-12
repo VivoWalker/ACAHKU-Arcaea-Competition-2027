@@ -1,54 +1,104 @@
 (function () {
   'use strict';
 
-  const esc = (v) => (window.StudioStaff?.esc ? window.StudioStaff.esc(v) : String(v ?? ''));
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const drafts = new Map();
+  const difficulty = (song) => `${song.difficulty} ${song.level}${song.plus ? '+' : ''}`;
 
   function render(state, match) {
-    if (!match) return '<div class="field"><label>No match selected</label></div>';
-    const lib = state.library || [];
-    const byId = new Map(lib.map((s) => [s.id, s]));
-    const sel = match.songSelection || {};
-    const drawn = (sel.drawnPool || []).map((id) => byId.get(id)).filter(Boolean);
-    const pool = lib.filter((s) => s.eligible !== false && s.pool === (match.isGrandFinal ? 'gf-pool' : 'de-pool'));
-    const banOpts = drawn.length ? drawn : pool;
-    const pickOpts = drawn.filter((s) => s.id !== sel.p1Ban && s.id !== sel.p2Ban);
-    const optHtml = (list, current, emptyLabel) =>
-      `<option value="">${esc(emptyLabel)}</option>` +
-      list.map((s) => `<option value="${esc(s.id)}"${s.id === current ? ' selected' : ''}>${esc(s.title)} [${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} · ${s.totalNotes}n]</option>`).join('');
-    const hostSong = byId.get(sel.hostPick);
-    const hostLabel = hostSong ? `${hostSong.title} (${hostSong.difficulty} ${hostSong.level}${hostSong.plus ? '+' : ''})` : (match.hostPickStatus === 'designated-hidden' ? 'Hidden Secret Designated' : 'Not Selected');
-
-    return `
-      <div class="sub-grid" data-bp-root="${esc(match.id)}">
-        <div class="field" style="grid-column:1 / -1;">
-          <label>Host 3rd Song (${sel.hostRevealed ? 'REVEALED' : 'SECRET'}) · ${esc(hostLabel)}</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <select data-bp="hostPick" style="flex:1;min-width:220px;">${optHtml(lib.filter((s) => s.eligible !== false), sel.hostPick, 'Select Host 3rd Song...')}</select>
-            <button type="button" class="btn ${sel.hostRevealed ? 'success' : 'warn'}" data-bp-reveal>${sel.hostRevealed ? 'Hide Host Song' : 'Reveal Host 3rd Song'}</button>
-            <button type="button" class="btn primary" data-bp-draw>Draw 8-Song Pool (${drawn.length}/8)</button>
-          </div>
-        </div>
-        ${match.isGrandFinal ? `
-          <div class="field"><label>Audience Selection Method</label><select data-bp="audienceMethod"><option value="">Choose method...</option><option value="vote"${sel.audienceMethod === 'vote' ? ' selected' : ''}>Audience Vote</option><option value="mc"${sel.audienceMethod === 'mc' ? ' selected' : ''}>MC Decision</option></select></div>
-          <div class="field"><label>Track 1 (Audience / MC 1)</label><select data-bp="audiencePick1">${optHtml(drawn, sel.audiencePick1, 'Choose Track 1...')}</select></div>
-          <div class="field"><label>Track 2 (Audience / MC 2)</label><select data-bp="audiencePick2">${optHtml(drawn, sel.audiencePick2, 'Choose Track 2...')}</select></div>
-        ` : `
-          <div class="field"><label>Player 1 Ban</label><select data-bp="p1Ban">${optHtml(banOpts, sel.p1Ban, sel.banDecided?.[0] ? 'Pass (No Ban)' : 'Choose P1 Ban / Pass...')}</select></div>
-          <div class="field"><label>Player 2 Ban</label><select data-bp="p2Ban">${optHtml(banOpts, sel.p2Ban, sel.banDecided?.[1] ? 'Pass (No Ban)' : 'Choose P2 Ban / Pass...')}</select></div>
-          <div class="field"><label>Player 1 Pick (Track 1)</label><select data-bp="p1Pick">${optHtml(pickOpts, sel.p1Pick, 'Choose P1 Pick...')}</select></div>
-          <div class="field"><label>Player 2 Pick (Track 2)</label><select data-bp="p2Pick">${optHtml(pickOpts, sel.p2Pick, 'Choose P2 Pick...')}</select></div>
-        `}
+    if (!match?.players.every(Boolean)) return '<p>Awaiting both competitors.</p>';
+    const sel = match.songSelection;
+    const charts = state.library.filter((song) => song.eligible !== false);
+    const drawn = sel.drawnPool || [];
+    const candidates = drawn.map((id) => charts.find((song) => song.id === id)).filter(Boolean);
+    const banPool = charts.filter((song) => song.pool === 'de-pool' || drawn.includes(song.id));
+    const scored = (slot) => match.scores.some((row) => row[slot] != null) || match.judgements?.some((row) => row[slot] != null);
+    const locked = match.status === 'completed' || Boolean(match.tiebreaks?.length);
+    const field = (label, name, list, disabled, empty = 'Choose a chart') => `<label class="field">${label}
+      <select name="${name}"${disabled ? ' disabled' : ''}${name === 'hostPick' ? ' id="hostPickSelect" required' : ''}>
+        <option value="">${empty}</option>
+        ${list.map((s) => `<option value="${esc(s.id)}"${s.id === sel[name] ? ' selected' : ''}>${esc(s.title)} · ${esc(difficulty(s))}</option>`).join('')}
+      </select></label>`;
+    const final = match.isGrandFinal;
+    const picks = final ? [sel.audiencePick1, sel.audiencePick2] : [sel.p1Pick, sel.p2Pick];
+    const lockedBans = picks.some(Boolean) || locked;
+    const lockedHost = locked || scored(2) || (final ? !picks.every(Boolean) : Boolean(sel.hostPick && candidates.length));
+    const hostField = `<form data-host-song class="selection-row">
+        ${field('Host track', 'hostPick', charts, lockedHost)}
+        <button type="submit" class="btn${sel.hostPick ? '' : ' primary'}"${lockedHost ? ' disabled' : ''}>Save privately</button>
+        <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed ? ' disabled' : ''}>
+          ${sel.hostRevealed ? 'Revealed' : 'Reveal on air'}</button>
+      </form>`;
+    const canDraw = !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
+    return `<div class="selection-board" data-event="${esc(state.eventId)}">
+      ${final ? '' : hostField}
+      <div class="selection-draw"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>
+        <button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw ? '' : ' disabled'}>${candidates.length ? 'Redraw' : 'Draw eight songs'}</button>
       </div>
-    `;
+      ${candidates.length ? `<div class="selection-pool">
+        ${candidates.map((song) => {
+          const index = picks.indexOf(song.id);
+          const status = [sel.p1Ban, sel.p2Ban].includes(song.id) ? 'Banned' : (index < 0 ? '' : `Track ${index + 1}`);
+          return `<div class="selection-song" data-diff="${esc(song.difficulty)}" data-status="${status}">
+            <img alt="" src="${esc(song.art)}" width="42" height="42">
+            <div><strong>${esc(song.title)}</strong><small>${esc(difficulty(song))} · ${esc(song.bpm)} BPM${status ? ` · <b>${status}</b>` : ''}</small></div>
+          </div>`;
+        }).join('')}
+      </div>
+      <form data-ban-pick>
+        <div class="selection-fields">
+          ${final ? `${field('Audience pick 1', 'audiencePick1', candidates, locked || scored(0))}
+            ${field('Audience pick 2', 'audiencePick2', candidates, locked || scored(1))}
+            <label class="field">Audience decision<select name="audienceMethod" required${locked ? ' disabled' : ''}>
+              <option value="">Choose method</option><option value="vote"${sel.audienceMethod === 'vote' ? ' selected' : ''}>Vote</option>
+              <option value="mc"${sel.audienceMethod === 'mc' ? ' selected' : ''}>MC decision</option></select></label>` : `
+            ${field('Player 1 ban', 'p1Ban', banPool, lockedBans, 'Pass')}${field('Player 2 ban', 'p2Ban', banPool, lockedBans, 'Pass')}
+            ${field('Player 1 pick', 'p1Pick', candidates, locked || scored(0))}${field('Player 2 pick', 'p2Pick', candidates, locked || scored(1))}`}
+        </div>
+        <button type="submit" class="btn primary"${locked ? ' disabled' : ''}>Save ${final ? 'audience picks' : 'picks and bans'}</button>
+      </form>` : ''}
+      ${final ? hostField : ''}
+    </div>`;
   }
 
-  function bind(container, match, post) {
-    const root = container?.querySelector('[data-bp-root]');
-    if (!root || !match) return;
-    root.querySelector('[data-bp-draw]')?.addEventListener('click', () => post('draw-match-pool', { matchId: match.id }));
-    root.querySelector('[data-bp-reveal]')?.addEventListener('click', () => post('ban-pick-action', { matchId: match.id, revealHostPick: !match.songSelection?.hostRevealed }));
-    root.querySelectorAll('select[data-bp]').forEach((el) => {
-      el.addEventListener('change', () => post('ban-pick-action', { matchId: match.id, [el.dataset.bp]: el.value || null }));
+  function bind(root, match, post) {
+    const board = root.querySelector('.selection-board');
+    if (!board) return;
+    const sel = match.songSelection;
+    const key = JSON.stringify([board.dataset.event, match.id, match.players]);
+    const baseline = JSON.stringify(sel);
+    const draft = drafts.get(key);
+    if (draft?.baseline !== baseline) drafts.delete(key);
+    board.querySelector('[data-draw-pool]').addEventListener('click', () => {
+      if (sel.drawnPool?.length && !window.confirm('Redraw eight songs and clear the existing bans and picks?')) return;
+      post('draw-match-pool', { matchId: match.id });
+    });
+    for (const form of board.querySelectorAll('form')) {
+      const section = form.hasAttribute('data-ban-pick') ? 'choices' : 'host';
+      for (const [name, value] of Object.entries(drafts.get(key)?.[section] || {})) {
+        const field = form.elements[name];
+        if (field && !field.disabled && [...field.options].some((opt) => opt.value === value)) field.value = value;
+      }
+      form.addEventListener('change', () => {
+        drafts.set(key, { ...drafts.get(key), baseline, [section]: Object.fromEntries(new FormData(form)) });
+      });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const input = Object.fromEntries(Array.from(new FormData(form), ([name, value]) => [name, value || null]));
+        const current = drafts.get(key);
+        if (await post('ban-pick-action', { ...input, matchId: match.id }) && current && drafts.get(key) === current) delete current[section];
+      });
+    }
+    board.querySelector('[data-reveal-host]').addEventListener('click', () => {
+      if (board.querySelector('#hostPickSelect').value !== sel.hostPick) {
+        board.querySelector('#hostPickSelect').setCustomValidity('Save the host track before revealing it.');
+        board.querySelector('#hostPickSelect').reportValidity();
+        board.querySelector('#hostPickSelect').setCustomValidity('');
+        return;
+      }
+      if (window.confirm('Reveal the saved host track to viewers?')) {
+        post('ban-pick-action', { matchId: match.id, revealHostPick: true });
+      }
     });
   }
 

@@ -1,0 +1,60 @@
+.feed-0 { --feed: #8ce7ea; }
+.feed-1 { --feed: #deb6ff; }
+.feed-2 { --feed: #d7eb96; }
+.feed-3 { --feed: #ffc996; }
+
+.aperture-svg .feed-rim,
+.aperture-svg .feed-corners {
+  fill: none;
+  stroke: var(--feed);
+  stroke-width: 2px;
+  opacity: .64;
+}
+
+.aperture-svg .feed-corners { stroke-width: 4px; opacity: 1; }
+
+.capture-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.capture-heading h2 { margin: 0; }
+.capture-heading [data-check-status] { color: var(--studio-amber); }
+.capture-heading [data-check-status="true"] { color: var(--studio-emerald); }
+
+.capture-settings,
+.capture-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 16px;
+  margin: 0 0 18px;
+}
+
+.capture-settings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: center;
+}
+
+.capture-settings p,
+.capture-slots small {
+  color: var(--studio-muted);
+  font-size: 14px;
+}
+
+.capture-settings p { margin: 8px 0; }
+.capture-settings select { max-width: 100%; }
+.capture-slots fieldset {
+  border: 1px solid var(--studio-border);
+  margin: 0;
+  padding: 12px;
+  min-width: 0;
+}
+.capture-slots legend { padding: 0 6px; max-width: 100%; overflow-wrap: anywhere; }
+.capture-slots label + label { margin-top: 12px; }
+.capture-map { width: 100%; max-width: 420px; margin: auto; background: #271d3d; }
+.capture-map rect { fill: var(--feed); stroke: var(--feed); fill-opacity: .25; stroke-width: 6px; }
+.capture-map text { fill: white; text-anchor: middle; dominant-baseline: central; font-weight: 700; }
