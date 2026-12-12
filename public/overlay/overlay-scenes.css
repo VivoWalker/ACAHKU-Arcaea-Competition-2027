@@ -10,8 +10,9 @@ body.bg-checker { background: repeating-conic-gradient(#514b58 0 25%, #38313f 0 
   flex: none; width: 1920px; height: 1080px;
   position: relative; overflow: hidden; isolation: isolate;
   --game-bg: #251d36;
+  --scenery: url('/assets/arcaea/bg/bg_select_dark.jpg');
   --night: #281e3af2;
-  --haze: linear-gradient(112deg, #1e1531e6, #49365e8c 56%, #211534d9);
+  --haze: linear-gradient(112deg, #1e153166, #49365e24 56%, #21153466);
   --accent: #b8f2fa;
   --gold: #ffe3a0;
   --paper: #f5f2faff;
@@ -22,6 +23,7 @@ body.bg-checker { background: repeating-conic-gradient(#514b58 0 25%, #38313f 0 
 }
 [data-theme="light"] #canvas {
   --game-bg: #d7d5ea;
+  --scenery: url('/assets/arcaea/bg/bg_select_light.jpg');
   --haze: linear-gradient(108deg, #e6f6fa66, #faf8ff47, #e8daf480);
   --accent: #89ecf5;
   --panel: #36324add;
@@ -34,7 +36,7 @@ body.bg-checker { background: repeating-conic-gradient(#514b58 0 25%, #38313f 0 
   --panel: #2c1624ed;
 }
 #sceneBg, #sceneViewport, .aperture-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#sceneBg { transform: translateZ(0); background: var(--haze), url('/assets/ui/shards.svg') center / cover, var(--arc-theme-bg); }
+#sceneBg { transform: translateZ(0); background: var(--haze), var(--scenery) center 65% / cover, var(--arc-theme-bg); }
 [data-scene$="-match"] #sceneBg { opacity: 0; }
 #sceneViewport { z-index: 1; }
 .offline-notice { display: none; position: absolute; z-index: 30; bottom: 24px; right: 48px; padding: 10px 24px; background: #6b2440; }
@@ -68,7 +70,7 @@ img { display: block; object-fit: cover; }
 .level.ETR { background: var(--arc-diff-etr); }
 .arc-topbar {
   position: absolute; inset: 0 0 auto; height: 62px; display: grid;
-  grid-template-columns: 1fr 720px 1fr; align-items: center; background: var(--paper);
+  grid-template-columns: 1fr 720px 1fr; align-items: center; background: var(--paper) url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;
   color: var(--ink); border-bottom: 3px solid #bcabce; font-size: 26px;
 }
 .arc-topbar div { padding-left: 70px; background: url('/assets/placeholders/emblem-arcaea-tourney.svg') 16px center/44px no-repeat; line-height: 58px; }
@@ -188,9 +190,9 @@ img { display: block; object-fit: cover; }
 .duelist .title {font-size:56px}
 .duelist .number {font-size:86px}
 .winner {border-color:var(--gold);color:var(--gold)}
-.versus,.grade {display:grid;place-items:center;transform:rotate(45deg);border:3px solid white;color:var(--ink);background:var(--paper);outline:2px solid #fff9;outline-offset:8px}
+.versus {display:grid;place-items:center;transform:rotate(45deg);border:3px solid white;color:var(--ink);background:var(--paper);outline:2px solid #fff9;outline-offset:8px}
 .versus {position:absolute;width:102px;height:102px;left:calc(50% - 51px);top:calc(50% - 51px);font-size:45px}
-.versus b,.grade strong {transform:rotate(-45deg)}
+.versus b {transform:rotate(-45deg)}
 .picks {display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:38px}
 .picks .song-row {height:270px;flex-direction:column;justify-content:center;gap:6px;text-align:center;position:relative}
 .picks .song-row>div:not(.secret) {flex:none;width:100%}
@@ -201,28 +203,58 @@ img { display: block; object-fit: cover; }
 .track-breakdown .level {flex:none}
 
 /* Eight drawn charts stay visible, including the last two roulette candidates. */
-.selection {display:grid;grid-template-columns:528px 1fr;gap:34px}
+.selection {display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:528px 1fr;gap:34px}
 .selection aside {display:grid;grid-template-rows:1fr 148px 148px 78px;gap:10px}
 .focus-chart,.decision,.host-track {background:var(--panel);padding:15px 26px;clip-path:var(--edge)}
 .focus-chart {text-align:center}
-.focus-chart .jacket {width:298px;margin:10px auto 14px;outline:1px solid white;outline-offset:6px}
+.jacket-frame {
+  width:334px; height:334px; margin:0 auto 6px; padding:15px;
+  background:url('/assets/arcaea/song-select/song_jacket_back_dark.png') center/contain no-repeat;
+}
+[data-theme="light"] .jacket-frame {background-image:url('/assets/arcaea/song-select/song_jacket_back_light.png')}
+.jacket-frame .jacket {width:100%; transform:rotate(-4deg); border:1px solid white}
 .decision {border-left:6px solid var(--accent)}
 .decision+.decision {border-color:#dcafff}
 .host-track,.entry-head {display:flex;gap:12px;align-items:center;justify-content:space-between}
 .host-track {color:var(--gold)}
 .selection p {font-size:25px;margin-top:4px}
-#poolGrid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,1fr);gap:14px}
-.draw-card {display:flex;gap:18px;align-items:center;background:var(--panel);border:none;border-left:6px solid #cdb8ed;color:white;padding:16px 26px 16px 12px;font:inherit;text-align:left;clip-path:var(--edge);cursor:pointer}
+#poolGrid {display:grid;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:14px}
+.draw-card {
+  --stripe:#392e4a; position:relative; isolation:isolate; display:flex; align-items:center;
+  padding:0 24px 0 0; color:var(--ink); background:#f5f0fa; border:0; box-shadow:inset 0 -3px #957799,inset 0 3px #957799;
+  font:inherit; text-align:left; cursor:pointer;
+  clip-path:polygon(58px 0,100% 0,100% 100%,58px 100%,0 50%);
+}
+.draw-card::before {
+  content:""; position:absolute; inset:0; z-index:-1; opacity:.32;
+  background:url('/assets/arcaea/song-select/song_cell_right.png') right center/auto 100% no-repeat;
+}
 .draw-card>div {flex:1}
-.draw-card .jacket {width:158px}
+.draw-card .jacket {
+  height:100%; aspect-ratio:auto; width:238px; margin-right:8px;
+  clip-path:polygon(0 0,100% 0,calc(100% - 58px) 50%,100% 100%,0 100%);
+}
+.draw-card .entry-head {justify-content:flex-end}
+.draw-card .entry-head span {background:var(--stripe);color:white;padding:4px 24px;clip-path:var(--slant)}
+.draw-card .level {
+  position:absolute; top:0; left:0; width:167px; height:50%; padding:0; display:grid; place-items:center;
+  text-align:center; text-shadow:0 1px 4px #20132c,0 0 2px #20132c;
+  background:var(--corner,url('/assets/arcaea/song-select/song_cell_corner_2.png')) left center/100% 100% no-repeat;
+  clip-path:none;
+}
+.draw-card .PST {--corner:url('/assets/arcaea/song-select/song_cell_corner_0.png')}
+.draw-card .PRS {--corner:url('/assets/arcaea/song-select/song_cell_corner_1.png')}
+.draw-card .BYD {--corner:url('/assets/arcaea/song-select/song_cell_corner_3.png')}
+.draw-card .ETR {--corner:url('/assets/arcaea/song-select/song_cell_corner_4.png')}
 .draw-card .title {margin-top:12px;font-size:31px}
-.draw-card.banned {background:#452434ed;border-color:#eb8196}
+.draw-card p {color:#534160}
+.draw-card.banned {--stripe:#883451}
 .banned .jacket {opacity:.45}
-.draw-card.picked,.draw-card.active,.draw-card:hover:not(:disabled),.draw-card:focus-visible {background:#265d67;border-color:#adf5ec}
-.draw-card.winner {background:#6b512e;border-color:var(--gold)}
+.draw-card.picked {--stripe:#16646e}
+.draw-card.active,.draw-card:hover:not(:disabled),.draw-card:focus-visible {background:#aff3f8}
+.draw-card.winner {background:var(--gold);color:var(--ink)}
 .spinning {grid-template-columns:1fr;grid-template-rows:68px 1fr}
 .spinning .title {font-size:38px}
-.spinning .jacket {width:144px}
 
 /* Single-track results and clear judgements. */
 .result-grid {margin-top:30px}
@@ -231,10 +263,12 @@ img { display: block; object-fit: cover; }
 .identity .portrait {width:110px}
 .identity .title {font-size:42px}
 .identity span {flex:none}
-.clear {margin:18px auto;background:var(--paper);color:var(--ink);clip-path:var(--slant);padding:10px;font-size:36px}
-.result-line {padding:18px 46px 26px 20px}
+.clear {display:grid;place-items:center;height:84px;margin:18px auto 0;background:var(--paper);color:var(--ink);padding:10px;font-size:36px}
+.clear img {width:100%;height:64px;object-fit:contain}
+.result-line {padding-left:24px;background:#241a36b3;border-block:2px solid #ffffff80}
 .result-line .number {font-size:86px}
-.grade {width:110px;height:110px;font-size:49px}
+.grade {display:grid;place-items:center;flex:none;width:254px;height:134px;padding-left:26px;background:var(--paper);color:var(--ink);clip-path:polygon(0 50%,36px 0,100% 0,100% 100%,36px 100%)}
+.grade img {width:202px;height:96px;object-fit:contain}
 .judgements {display:grid;gap:8px;margin-top:14px}
 .judgements>div {padding:0 30px;height:60px;background:#7e74a25c;border-left:6px solid #d7b8ff}
 .judgements>div:nth-child(3) {background:#a672595c;border-color:#ffc68b}
@@ -271,15 +305,19 @@ img { display: block; object-fit: cover; }
 #countdownLayer strong {display:grid;place-items:center;width:340px;height:340px;background:var(--night);color:white;font-size:90px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation:pop .23s ease-out}
 #countdownLayer span {padding:12px 60px;background:var(--paper);color:var(--ink);clip-path:var(--slant)}
 #shutterMount {position:absolute;inset:0;pointer-events:none;z-index:20}
-#shutterMount:not([class]),#shutterMount[class=""] {display:none}
+/* Keep decoded doors on their own layers between cues. */
+#shutterMount:not(.doors,.beam) i {animation:none;transform:translateX(-101%)}
+#shutterMount:not(.doors,.beam) i+i {transform:translateX(101%)}
+/* Native panels are 1216 + 425 wide with a 350px overlap. Crop vertically
+   around their shared tip at y=419. Keep the translucent bevel above the join. */
 #shutterMount i {
-  position:absolute; top:0; bottom:0; right:49.9%; width:66%;
-  transform:skewX(-27deg); background:linear-gradient(90deg,#211833,#674f80);
-  border-right:9px solid #fdfcff; animation:close-left 280ms ease-out both; will-change:transform;
+  position:absolute; top:-6px; height:1092px; width:1816px; left:-6px; z-index:1;
+  background:url('/assets/arcaea/transitions/shutter_l.png') center -78px/100% 1436px no-repeat;
+  animation:close-left 280ms ease-out both; will-change:transform;
 }
 #shutterMount i+i {
-  right:auto; left:49.9%; border:0; border-left:5px solid #fff;
-  background:linear-gradient(90deg,#c4b8e2,#ece7fb); animation-name:close-right;
+  left:auto; right:-6px; width:639px; z-index:0;
+  background-image:url('/assets/arcaea/transitions/shutter_r.png'); animation-name:close-right;
 }
 #shutterMount.beam i {
   left:-34%; width:168%; background:linear-gradient(90deg,#abeafa,white 40% 60%,#ebd7ff);
@@ -289,10 +327,10 @@ img { display: block; object-fit: cover; }
 #shutterMount.beam.open i {animation:beam-out 320ms ease-in both}
 #shutterMount.doors.open i {animation:open-left 320ms ease-in both}
 #shutterMount.doors.open i+i {animation-name:open-right}
-@keyframes close-left {from{transform:translateX(-100%) skewX(-27deg)}}
-@keyframes close-right {from{transform:translateX(100%) skewX(-27deg)}}
-@keyframes open-left {to{transform:translateX(-100%) skewX(-27deg)}}
-@keyframes open-right {to{transform:translateX(100%) skewX(-27deg)}}
+@keyframes close-left {from{transform:translateX(-100%)}}
+@keyframes close-right {from{transform:translateX(100%)}}
+@keyframes open-left {to{transform:translateX(-100%)}}
+@keyframes open-right {to{transform:translateX(100%)}}
 @keyframes beam-in {from{transform:translateX(-100%) skewX(-45deg)}}
 @keyframes beam-out {to{transform:translateX(100%) skewX(-45deg)}}
 @keyframes pop {from{transform:scale(.84);opacity:0}}

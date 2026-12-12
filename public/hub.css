@@ -1,4 +1,4 @@
-body::before {background:linear-gradient(100deg,#f7f4ffce,transparent 64%),url('/assets/ui/shards.svg') center/cover}
+body::before {background:linear-gradient(100deg,#f7f4ffce,transparent 64%),url('/assets/arcaea/bg/bg_select_light.jpg') center/cover}
 .studio-title span {font-weight:300;margin-left:14px}
 .hub-intro {display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:6vw;padding:clamp(40px,7vh,120px) 3%;color:#372849;text-shadow:0 1px 6px white}
 .hub-intro h1 {max-width:14em;font:500 clamp(40px,4.7vw,75px)/1.14 var(--studio-display);letter-spacing:-.035em;text-wrap:balance}

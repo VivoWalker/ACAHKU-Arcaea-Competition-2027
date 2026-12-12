@@ -227,7 +227,7 @@
         ${spin ? `<h2>${esc(spin.label || heading)}</h2>` : `
           <aside>
             <div class="focus-chart">
-              ${active ? art(active) + level(active) : ''}
+              ${active ? `<div class="jacket-frame">${art(active)}</div>` + level(active) : ''}
               ${title(active?.title || 'Awaiting draw')}
               <p>${esc([active?.artist, active?.bpm && 'BPM ' + active.bpm, active?.totalNotes && active.totalNotes + ' notes'].filter(Boolean).join('  ·  '))}</p>
             </div>
@@ -255,13 +255,18 @@
             const ready = scores.every(v => v != null);
             const diff = value - scores[1 - i];
             const status = ready ? (diff === 0 ? 'Tie' : diff > 0 ? 'Track winner' : R.formatScoreDiff(diff)) : 'Pending';
-            const clear = details || j?.gaugeFailed ? R.computeClearType(j, j).label : 'Score';
+            const clear = details || j?.gaugeFailed ? R.computeClearType(j, j) : null;
+            const grade = value == null ? null : R.computeGrade(value);
+            // Easy and Hard share the normal banner, which omits the gauge type.
+            const banner = clear && !['HC', 'EC'].includes(clear.code)
+              ? `<img src="/assets/arcaea/results/${clear.bannerAsset}" alt="${clear.label}">`
+              : clear?.label || 'Score';
             return `<article class="result ${side(i)}${ready && diff > 0 ? ' winner' : ''}">
               <div class="identity">${portrait(p, i)}${title(p?.name || 'Player ' + (i + 1))}<span>${status}</span></div>
-              <div class="clear">${clear}</div>
+              <div class="clear">${banner}</div>
               <div class="result-line">
                 <b class="number">${score(value)}</b>
-                <div class="grade"><strong>${value == null ? '—' : R.computeGrade(value).code}</strong></div>
+                <div class="grade">${grade ? `<img src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}">` : '—'}</div>
               </div>
               <div class="judgements">
                 ${['pure', 'shinyPure', 'far', 'lost'].map(key => `

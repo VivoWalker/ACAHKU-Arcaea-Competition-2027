@@ -22,7 +22,7 @@
 [hidden] {display:none!important}
 html {min-height:100%;background:var(--studio-bg)}
 body {margin:0;color:var(--studio-ink);font:16px/1.45 var(--studio-font);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-body::before {content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#281b4544,#24172e96),url('/assets/ui/shards.svg') center/cover}
+body::before {content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#281b4544,#24172e96),url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover}
 a {color:var(--studio-cyan);text-decoration:none}
 a:hover {text-decoration:underline}
 h1,h2,h3,h4,summary,.btn,.status-dot,.nav-pill {font-family:var(--studio-display)}
@@ -45,7 +45,7 @@ button:disabled,input:disabled,select:disabled {opacity:.55;cursor:not-allowed}
 .studio-wrap {width:min(100%,1440px);margin:auto;padding:0 clamp(12px,3vw,48px) 64px}
 .studio-topbar,.studio-brand,.studio-nav,.btn-group,.actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .studio-topbar {position:relative;justify-content:space-between;gap:10px 24px;padding:13px 0;margin-bottom:24px}
-.studio-topbar::before {content:"";position:absolute;inset:0 calc((100% - 100vw)/2);z-index:-1;background:#241c35f2;border-bottom:2px solid #f2e6ff94}
+.studio-topbar::before {content:"";position:absolute;inset:0 calc((100% - 100vw)/2);z-index:-1;background:linear-gradient(#241c35e6,#241c35e6),url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;border-bottom:2px solid #f2e6ff94}
 html {overflow-x:clip}
 .studio-brand {gap:12px;flex-wrap:nowrap;color:white}
 .studio-brand:hover {text-decoration:none}
@@ -74,7 +74,7 @@ html {overflow-x:clip}
 .studio-table tr:hover {background:#fff1ff08}
 summary {padding:12px 0;color:var(--studio-cyan);font-weight:600}
 dialog.studio-card {width:min(92vw,440px);border:1px solid var(--studio-border-strong);border-top:3px solid var(--studio-cyan);color:white;padding:30px}
-dialog::backdrop {background:linear-gradient(125deg,#2f204c11,#281f3c70),url('/assets/ui/shards.svg') center/cover}
+dialog::backdrop {background:linear-gradient(125deg,#2f204c11,#281f3c70),url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover}
 dialog .btn {width:100%;margin-top:16px}
 dialog [role=status] {color:var(--studio-rose);margin-bottom:0}
 @media(max-width:720px) {
