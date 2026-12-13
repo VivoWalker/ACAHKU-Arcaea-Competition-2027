@@ -72,14 +72,16 @@
 .bm-moving {transform-origin:0 0;will-change:transform}
 .bm-moving.bm-out,.bm-moving.bm-win {animation:bm-neutral 7.2s both}
 .bm-moving::before {animation:bm-border 7.2s both}
-.bm-plate .bm-total {
-  position:absolute;right:27px;font-size:26px;animation:bm-score 7.2s both;
+.bm-focus-text {position:absolute;inset:0;z-index:2;opacity:0;will-change:opacity}
+.bm-total {
+  position:absolute;left:836px;transform:translate(-100%,-50%);
+  font:400 52px/1 var(--arc-font-score);white-space:nowrap;text-shadow:0 2px 6px #150e26;
 }
 .bm-source,.bm-arrival {position:absolute;top:430px;left:90px;width:800px}
 .bm-detail em {
   left:45px;bottom:calc(100% + 14px);padding:0 18px 6px 0;
   font:400 37px/1.22 var(--arc-font-ui);color:#35243e;
-  text-shadow:0 0 6px #fff,0 0 14px #fff;animation:bm-score 7.2s both;
+  text-shadow:0 0 6px #fff,0 0 14px #fff;
 }
 .bm-detail em::before {
   content:"";position:absolute;left:-24px;bottom:-5px;width:12px;height:12px;
@@ -91,7 +93,7 @@
 }
 .bm-route {--delay:1.95s;--trail:#56dcff;pointer-events:none}
 .bm-second {--delay:3.4s;--trail:#ff6389}
-.bm-arrival {left:1290px;top:249px;width:560px;animation:bm-arrive 7.2s both}
+.bm-arrival {left:1290px;top:249px;width:560px;animation:bm-arrive 7.2s ease-in-out both}
 .bm-second .bm-arrival {top:759px;animation-name:bm-arrive-late}
 .bm-second em {color:white;text-shadow:0 1px 5px #21172c,0 0 12px #21172c}
 .bm-target b {animation:bm-number .15s 3.19s both}
@@ -116,14 +118,13 @@
 }
 .bm-running :is(.bm-flight,.bm-place,.bm-trail path) {animation-timing-function:cubic-bezier(.48,.04,.18,1)}
 @keyframes bm-away {0%,92% {opacity:0} 100% {opacity:1}}
-@keyframes bm-arrive {0%,42%,78%,100% {opacity:0} 47%,72% {opacity:1}}
-@keyframes bm-arrive-late {0%,62%,78%,100% {opacity:0} 67%,72% {opacity:1}}
+@keyframes bm-arrive {0%,42%,78%,100% {opacity:0} 50%,70% {opacity:1}}
+@keyframes bm-arrive-late {0%,62%,78%,100% {opacity:0} 69%,71% {opacity:1}}
 @keyframes bm-shade {0%,92%,100% {opacity:0} 18%,78% {opacity:1}}
 @keyframes bm-neutral {0%,28% {filter:none} 53%,100% {filter:var(--land-filter)}}
 @keyframes bm-border {0%,28% {background-color:white} 53%,100% {background-color:var(--edge-color,white)}}
 @keyframes bm-draw {0% {stroke-dashoffset:1;opacity:0} 15% {opacity:1} 92%,100% {stroke-dashoffset:0;opacity:1}}
 @keyframes bm-hide {from {opacity:1} to {opacity:0}}
-@keyframes bm-score {0%,18%,78%,100% {opacity:0} 26%,72% {opacity:1}}
 @keyframes bm-number {from {opacity:0} to {opacity:1}}
 @keyframes bm-travel {0% {offset-distance:0%;opacity:0} 15% {opacity:1} 92% {offset-distance:100%;opacity:1} 100% {offset-distance:100%;opacity:0}}
 @keyframes bm-place {

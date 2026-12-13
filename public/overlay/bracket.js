@@ -122,6 +122,7 @@
     const destinations = [];
     if (!source) return;
     const scores = [];
+    const rowY = [478, 602];
     const ends = [];
     for (const [i, id] of [m.winnerId, m.loserId].entries()) {
       if (!id) continue;
@@ -139,7 +140,7 @@
         const index = to ? to.players.indexOf(id) : pool.findIndex(r => r.id === id);
         destinations[i] = node?.querySelectorAll('.bm-plate')[index];
       }
-      const startY = side ? 602 : 478;
+      const startY = rowY[side];
       const d = curve(880, startY, 1334, i ? 802 : 292);
       const number = st.qualifier.players.find(p => p.id === id)?.checkInNo;
       const title = route ? (route.to?.title || label(route.field.id) + ' · Pairing') :
@@ -155,7 +156,10 @@
       </div>`);
     }
     root.insertAdjacentHTML('beforeend', `<div class="bm-detail">
-      <div class="bm-source"><em>${esc(m.title)}</em></div>${ends.join('')}</div>`);
+      <div class="bm-focus-text">
+        <div class="bm-source"><em>${esc(m.title)}</em></div>
+        ${scores.map((value, side) => value ? `<output class="bm-total" style="top:${rowY[side]}px">${esc(value)}</output>` : '').join('')}
+      </div>${ends.join('')}</div>`);
     const detail = root.lastElementChild;
     fit(detail);
     const map = root.querySelector('.bm-map');
@@ -167,6 +171,17 @@
     const easing = 'cubic-bezier(.36,0,.18,1)';
     const duration = 7200;
     const animate = (el, frames) => el.animate(frames, { duration, fill: 'both' });
+
+    // Keep the heading and totals on one stationary layer. Only reveal
+    // them while the plates are at their final size and position.
+    const settled = .22;
+    const returning = .78;
+    animate(detail.querySelector('.bm-focus-text'), [
+      { opacity: 0 }, { offset: settled + .01, opacity: 0, easing: 'ease-in-out' },
+      { offset: settled + .13, opacity: 1 },
+      { offset: returning - .09, opacity: 1, easing: 'ease-in-out' },
+      { offset: returning - .01, opacity: 0 }, { opacity: 0 },
+    ]);
 
     // Keep each live plate in its original node. Its own identity transform is
     // the exact landing position, even in a scaled preview or a waiting pool.
@@ -181,7 +196,7 @@
       moves.push({ el, transform, landing, value, name, fontSize, nameWidth: name.getBoundingClientRect().width / scale, width: el.offsetWidth });
     }
     source.querySelectorAll('.bm-plate').forEach((el, side) => {
-      plan(el, 90, side ? 602 : 478, 2, 0, scores[side]);
+      plan(el, 90, rowY[side], 2, 0, scores[side]);
     });
     destinations.forEach((el, i) => {
       if (el) plan(el, 1290, i ? 802 : 292, 1.8, i ? .62 : .42);
@@ -202,10 +217,10 @@
       ] : [
         { ...normal, opacity: 0 },
         { ...normal, opacity: 1, offset: outgoing ? .04 : .025, easing },
-        { ...expanded, opacity: 1, offset: .22 },
+        { ...expanded, opacity: 1, offset: settled },
       ];
       animate(el, [
-        ...enter, { ...expanded, opacity: 1, offset: .78, easing },
+        ...enter, { ...expanded, opacity: 1, offset: returning, easing },
         { ...normal, offset: .915 }, { ...normal, offset: 1 },
       ]);
       const place = el.querySelector('output');
@@ -215,12 +230,11 @@
         if (landing > .5) el.classList.add('bm-later');
       }
       if (value) {
-        el.insertAdjacentHTML('beforeend', `<output class="bm-total">${esc(value)}</output>`);
         const home = { maxWidth: nameWidth + 'px', fontSize: fontSize + 'px' };
         const wide = { maxWidth: '177px', fontSize: Math.min(24, fontSize * 177 / nameWidth) + 'px' };
         animate(name, [
-          home, { ...home, offset: outgoing ? .04 : .025, easing }, { ...wide, offset: .22 },
-          { ...wide, offset: .78, easing }, { ...home, offset: .915 }, home,
+          home, { ...home, offset: outgoing ? .04 : .025, easing }, { ...wide, offset: settled },
+          { ...wide, offset: returning, easing }, { ...home, offset: .915 }, home,
         ]);
       }
     }
@@ -296,7 +310,6 @@
     root.classList.remove('bm-running', 'bm-paused');
     for (const el of root.querySelectorAll('.bm-moving')) {
       el.classList.remove('bm-moving', 'bm-target', 'bm-later');
-      el.querySelector('.bm-total')?.remove();
     }
     root.querySelector('.bm-detail')?.remove();
     root.querySelector('.bm-outgoing')?.remove();
