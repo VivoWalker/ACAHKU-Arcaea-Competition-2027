@@ -160,7 +160,7 @@
         type, payload, player,
         key: JSON.stringify([state.eventId, payload]),
         locked: locked || Boolean(player.dq || player.absentUntil),
-        subtitle: qualifier ? `#${player.checkInNo} · PTT ${Number(player.ptt || 0).toFixed(2)}` : `P${index + 1} · Seed #${match.seeds[index] ?? '—'}`,
+        subtitle: qualifier ? `#${player.checkInNo} · PTT ${Number(player.ptt || 0).toFixed(2)}` : `P${index + 1} · #${player.checkInNo}`,
         saved: tb ? tb.scores[tbIndex] : owner.scores?.[row]?.[slot],
         judgement: tb ? tb.judgements?.[tbIndex] : owner.judgements?.[row]?.[slot],
       };

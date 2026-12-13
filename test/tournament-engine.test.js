@@ -60,9 +60,9 @@ test('Qualifier Plan A (<=20): Stage 1 Top 4 advance, Revival has zero carryover
   let state = seedPlayers(createDefaultArcaeaState(), 10);
   assert.equal(resolveQualifierPlan(state.qualifier), 'plan-a');
 
-  // Verify 4-player LinkPlay groups (10 players -> 4, 4, 2)
+  // Verify LinkPlay groups (10 players -> 3, 3, 2, 2)
   const s1Groups = getQualifierLinkPlayGroups(state, 'stage1');
-  assert.deepEqual(s1Groups.map((g) => g.players.length), [4, 4, 2]);
+  assert.deepEqual(s1Groups.map((g) => g.players.length), [3, 3, 2, 2]);
 
   // Enter Stage 1 scores across 3 songs (pl-1..pl-10 descending scores)
   for (let i = 1; i <= 10; i++) {
@@ -83,10 +83,10 @@ test('Qualifier Plan A (<=20): Stage 1 Top 4 advance, Revival has zero carryover
   assert.throws(() => applyAction(state, { type: 'set-qualifier-round', round: 'revival' }), /confirm stage 1/i);
   state = applyAction(state, { type: 'confirm-qualifier-stage1' });
 
-  // Revival LinkPlay groups must automatically exclude Stage 1 Top 4 (6 remaining -> 4, 2)
+  // Revival LinkPlay groups must automatically exclude Stage 1 Top 4 (6 remaining -> 3, 3)
   const revGroups = getQualifierLinkPlayGroups(state, 'revival');
   assert.equal(revGroups.length, 2);
-  assert.deepEqual(revGroups.map((g) => g.players.length), [4, 2]);
+  assert.deepEqual(revGroups.map((g) => g.players.length), [3, 3]);
 
   // Give pl-10 the highest scores in Revival (proving zero carryover from Stage 1!)
   for (let i = 5; i <= 10; i++) {
@@ -357,9 +357,14 @@ test('random call order assigns balanced Plan B groups and locks the roster', ()
   state = applyAction(state, { type: 'draw-qualifier-order', seed: 'registered field' });
   assert.equal(resolveQualifierPlan(state.qualifier), 'plan-b');
   assert.notEqual(state.qualifier.players[0].id, 'pl-1');
-  assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupA').map((group) => group.players.length), [4, 4, 3]);
-  assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupB').map((group) => group.players.length), [4, 4, 2]);
-  assert.ok(state.qualifier.players.every((p) => p.group === (p.checkInNo % 2 ? 'A' : 'B')));
+  assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupA').map((group) => group.players.length), [3, 3, 3, 2]);
+  assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupB').map((group) => group.players.length), [3, 3, 2, 2]);
+  const drawn = state.qualifier.players;
+  assert.ok(drawn.every(p => p.id === 'pl-' + p.checkInNo));
+  for (const [index, round] of ['groupA', 'groupB'].entries()) {
+    const called = getQualifierLinkPlayGroups(state, round).flatMap(group => group.players);
+    assert.deepEqual(called, drawn.filter((_, i) => i % 2 === index));
+  }
   assert.throws(() => applyAction(state, { type: 'set-qualifier-group', groupIndex: 1 }), /earlier qualifier batches/i);
   assert.throws(() => applyAction(state, { type: 'draw-qualifier-order' }), /once/i);
 });
@@ -456,4 +461,34 @@ test('secret videos are private, bound to the chosen chart and cancellable befor
   assert.equal(state.broadcast.mediaCue, undefined);
   assert.equal(state.tournament.matches[0].songSelection.revealedAt, 5800);
   assert.equal(buildPublicState(state).tournament.matches[0].songs[2], hostPick);
+});
+
+test('check-in order accepts gaps and keeps the original numbers after a roster edit', () => {
+  let state = createDefaultArcaeaState();
+  for (const [name, checkInNo] of [['A', 42], ['B', 17], ['C', 34]]) {
+    state = applyAction(state, { type: 'upsert-player', name, checkInNo });
+  }
+  state = applyAction(state, { type: 'replace-roster', names: ['C', 'B', 'A', 'D'] });
+  state = applyAction(state, { type: 'draw-qualifier-order', useNumbers: true });
+  const lineup = getQualifierLinkPlayGroups(state).flatMap(g => g.players);
+  assert.deepEqual(lineup.map(p => [p.name, p.checkInNo]), [['D', 1], ['B', 17], ['C', 34], ['A', 42]]);
+});
+
+test('qualifier batches preserve call order without leaving a solo competitor', () => {
+  const state = createDefaultArcaeaState();
+  state.qualifier.plan = 'plan-a';
+  for (let n = 1; n <= 64; n++) {
+    state.qualifier.players.push({ id: String(n), checkInNo: n, scores: {} });
+    if (n < 2) continue;
+    for (const size of [2, 3]) {
+      const next = applyAction(state, { type: 'set-qualifier-batch-size', size });
+      const groups = getQualifierLinkPlayGroups(next);
+      assert.deepEqual(groups.flatMap(g => g.players), state.qualifier.players);
+      assert.ok(groups.every(g => [2, 3].includes(g.players.length)));
+      assert.equal(groups.length, size === 2 ? Math.floor(n / 2) : Math.ceil(n / 3));
+    }
+  }
+  assert.throws(() => applyAction(state, { type: 'set-qualifier-batch-size', size: 4 }), /two or three/);
+  state.qualifier.drawnAt = 100;
+  assert.throws(() => applyAction(state, { type: 'set-qualifier-batch-size', size: 2 }), /before drawing/);
 });

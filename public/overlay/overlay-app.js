@@ -26,7 +26,11 @@
   const ptt = (p) => p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2);
   const difficultyNames = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
   const songAt = (st, m, i) => i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]);
-  const source = (m, i) => i === 2 ? 'Host' : (m.isGrandFinal ? 'Audience ' : 'Player ') + (i + 1);
+  const checkIn = p => p?.checkInNo == null ? '—' : '#' + p.checkInNo;
+  function source(st, m, i) {
+    if (i === 2) return 'Host';
+    return m.isGrandFinal ? 'Audience ' + (i + 1) : checkIn(player(st, m.players[i]));
+  }
 
   function top(st, section, detail = '') {
     return `<header class="arc-topbar"><div>${esc(st.event.title)}</div>
@@ -120,20 +124,26 @@
 
   function qualifierMatch(st) {
     const { group, round, songs, slot } = qualifierInfo(st);
-    const s = songs[slot];
-    return `${window.StudioCapture.apertures(st, 'qualifier')}
-      ${top(st, 'Qualifiers  /  ' + rounds[round], group.label)}
-      ${[0, 1, 2, 3].map((i) => {
-        const p = group.players[i];
-        const value = p && !p.dq ? st.broadcast.liveScores?.[p.id] ?? p.scores?.[round]?.[slot] : null;
-        return `<div class="qslot-bar slot-${i}">
-          <span>${p ? '#' + esc(p.checkInNo) : i + 1}</span>${title(p?.name || 'Open slot')}
-          <b class="number">${p?.dq ? 'DQ' : score(value)}</b></div>`;
-      }).join('')}
-      <div class="qmatch-bottom-strip"><span>Track ${slot + 1} / 3</span>
-        ${title(s?.title || 'Pending')}${matchLevel(s)}
-        ${s ? '<span>' + esc(s.totalNotes) + ' notes</span>' : ''}
+    const frames = st.broadcast.showCaptureFrames !== false;
+    const areas = window.StudioCapture.windows('qualifier', group.players.length);
+    const players = areas.map(({ i, x, y, w, h }) => {
+      const p = group.players[i];
+      const total = R.previousTrackTotal(p?.scores?.[round] || [], slot, st.broadcast.liveScores?.[p?.id]);
+      const value = p?.dq ? 'DQ' : score(total);
+      const nameplate = `<div class="link-player">
+        <b><small>${esc(checkIn(p))}</small></b><span>${esc(p?.name || 'TBD')}</span>
       </div>`;
+      return `<div class="lane lane-${i}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+        ${nameplate}
+        ${slot ? `<div class="prior-total"><small>TOTAL</small><output>${value}</output></div>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="link-match qualifier-lanes ${areas.length === 2 ? 'pair' : ''} ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
+      ${window.StudioCapture.apertures(st, 'qualifier')}
+      ${matchHeader(st, 'Qualifiers　·　' + rounds[round] + '　·　' + group.label, slot)}
+      ${players}
+      ${matchTrack(songs[slot], slot)}
+    </div>`;
   }
 
   function duel(st, m, totals) {
@@ -141,7 +151,7 @@
       const p = player(st, id);
       return `<div class="duelist ${side(i)}">
         ${portrait(p, i)}
-        <span>Seed #${esc(m.seeds[i] || '—')}　${ptt(p)}</span>
+        <span>${esc(checkIn(p))}　${ptt(p)}</span>
         ${title(p?.name || 'TBD')}
         <div class="number">${score(totals[i])}</div>
         <span>Match total</span>
@@ -156,7 +166,7 @@
       <section class="lobby">
         ${duel(st, m, [ev.p1Total, ev.p2Total])}
         <div class="picks">${m.songs.map((id, i) =>
-          songRow(songAt(st, m, i), source(m, i), i === 2 ? 'Secret track' : 'Pending')
+          songRow(songAt(st, m, i), source(st, m, i), i === 2 ? 'Secret track' : 'Pending')
         ).join('')}</div>
       </section>`;
   }
@@ -167,6 +177,11 @@
     const rating = String(s.level).replace(/\+$/, '');
     const plus = s.plus || String(s.level).endsWith('+');
     return `<span class="match-level" data-difficulty="${esc(s.difficulty)}"><em>${esc(name)}</em><b>${esc(rating)}${plus ? '<sup>+</sup>' : ''}</b></span>`;
+  }
+
+  function matchHeader(st, label, slot) {
+    return `<header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(label)}</strong>
+        <span>Track <b>${slot + 1} / 3</b></span></header>`;
   }
 
   function matchTrack(s, slot) {
@@ -208,7 +223,7 @@
     const m = match(st);
     const slot = st.tournament.currentSongSlot;
     const players = m.players.map(id => player(st, id));
-    const numbers = players.map((p, i) => p?.checkInNo == null ? 'P' + (i + 1) : '#' + p.checkInNo);
+    const numbers = players.map(checkIn);
     const totals = m.scores.map((row, i) =>
       R.previousTrackTotal(row, slot, st.broadcast.liveScores?.[m.players[i]]));
     const ready = slot > 0 && totals.every(Number.isFinite);
@@ -217,10 +232,9 @@
     const gap = Math.abs(diff).toLocaleString('en-US').replaceAll(',', "'");
     return `<div class="link-match webcam ${slot ? 'scored' : ''} ${st.broadcast.showCaptureFrames === false ? 'frameless' : ''}">
       ${window.StudioCapture.apertures(st, 'bracket')}
-      <header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(m.title)}</strong>
-        <span>Track <b>${slot + 1} / 3</b></span></header>
+      ${matchHeader(st, m.title, slot)}
       ${players.map((p, i) => `<div class="link-player player-${i}">
-        <b><small>${esc(numbers[i])}</small></b><span>${esc(p?.name || 'Player ' + (i + 1))}</span>
+        <b><small>${esc(numbers[i])}</small></b><span>${esc(p?.name || 'TBD')}</span>
         ${slot ? `<output>${score(totals[i])}</output>` : ''}
       </div>`).join('')}
       <div class="link-vs">VS</div>
@@ -257,6 +271,7 @@
       const pick = s ? picks.indexOf(s.id) : -1;
       const side = ban >= 0 ? ban : pick;
       const status = ban >= 0 ? 'BAN' : pick >= 0 ? 'PICK' : '';
+      const badge = m.isGrandFinal ? 'A' + (side + 1) : player(st, m.players[side])?.checkInNo ?? '—';
       const focused = s && !spin && active === s;
       return `<button class="draw-card ${ban >= 0 ? 'banned' : ''} ${focused ? 'focused' : ''}"
         data-song-id="${esc(s?.id || '')}" ${spin || !s ? 'disabled' : ''}>
@@ -264,7 +279,7 @@
         <div class="draw-art">${s ? art(s) : '◇'}</div>
         <div>${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p></div>
         ${compactLevel(s)}
-        ${status ? `<div class="draw-status side-${side}"><b>${side + 1}</b>${status}</div>` : '<div class="draw-blank"></div>'}
+        ${status ? `<div class="draw-status side-${side}"><b>${esc(badge)}</b>${status}</div>` : '<div class="draw-blank"></div>'}
       </button>`;
     };
     const playerPanel = (id, i) => {
@@ -272,8 +287,8 @@
       const picked = chart(st, picks[i]);
       const ban = chart(st, bans[i])?.title || (sel.banDecided?.[i] ? 'Pass' : '—');
       return `<div class="draw-player side-${i}">
-        <b><span>${esc(p?.checkInNo ?? i + 1)}</span></b>
-        <div>${title(p?.name || 'Player ' + (i + 1))}
+        <b><span>${esc(p?.checkInNo ?? '—')}</span></b>
+        <div>${title(p?.name || 'TBD')}
           ${m.isGrandFinal ? '' : `<div><small>BAN</small><span>${esc(ban)}</span></div>`}
           <div><small>${m.isGrandFinal ? 'VOTE' : 'PICK'}</small><span>${esc(picked?.title || '—')}</span></div>
         </div>${picked ? art(picked) : '<div class="empty-pick">◇</div>'}
@@ -294,7 +309,7 @@
         </footer>
         ${lineup ? `<div class="draw-lineup">${m.songs.map((id, i) => {
           const s = chart(st, id);
-          return `<div><small>Track 0${i + 1}　·　${source(m, i)}</small>${art(s)}
+          return `<div><small>Track 0${i + 1}　·　${esc(source(st, m, i))}</small>${art(s)}
             ${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p>${matchLevel(s)}</div>`;
         }).join('')}</div>` : ''}
       </section>`;
@@ -407,7 +422,7 @@
             return `<article class="result${ready && diff > 0 ? ' leading' : ''}">
               <div class="identity">
                 ${p?.checkInNo != null ? `<span>#${esc(p.checkInNo)}</span>` : ''}
-                ${title(p?.name || 'Player ' + (i + 1))}
+                ${title(p?.name || 'TBD')}
               </div>
               <div class="clear" data-clear="${clear?.code || ''}">${banner}</div>
               <div class="result-line">
@@ -448,7 +463,7 @@
             return `<article class="result${won ? ' leading' : ''}">
               <div class="total-player">
                 <b>${esc(p?.checkInNo ?? '—')}</b>
-                <div>${title(p?.name || 'TBD')}<p>Seed #${esc(m.seeds[i] || '—')}　${ptt(p)}</p></div>
+                <div>${title(p?.name || 'TBD')}<p>${ptt(p)}</p></div>
               </div>
               <div class="result-line">
                 <div class="number">${score(m.scores[i].some(Number.isFinite) ? values[i] : null)}</div>
@@ -505,7 +520,8 @@
         <div class="finalists">
           ${st.qualifier.seededTop8.map(row => {
             const standing = standings.find(s => s.playerId === row.playerId);
-            return `<div><b>${esc(standing?.place || 'Seed ' + row.seed)}</b>${title(player(st, row.playerId)?.name)}</div>`;
+            const p = player(st, row.playerId);
+            return `<div><b>${esc(standing?.place || '—')}</b>${title(p ? checkIn(p) + ' ' + p.name : 'TBD')}</div>`;
           }).join('')}
         </div>
       </section>`;
@@ -672,7 +688,7 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
-      if (['double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;
