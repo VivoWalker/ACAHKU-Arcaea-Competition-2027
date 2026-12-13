@@ -427,3 +427,33 @@ test('match draft restricts bans to the draw and cues each confirmed chart once 
   assert.deepEqual(selection().preview, { ids: [d], startedAt: 1500 });
   assert.equal(buildPublicState(state).tournament.matches[0].songs[2], selection().hostPick);
 });
+
+test('secret videos are private, bound to the chosen chart and cancellable before reveal', () => {
+  const matchId = 'W-R1-M1';
+  let state = applyAction(seedBracket(), { type: 'draw-match-pool', matchId });
+  const { drawnPool, hostPick } = state.tournament.matches[0].songSelection;
+  const clip = { type: 'set-media', key: 'reveals', songId: hostPick, path: '/assets/finale/01.webm', duration: 4 };
+  assert.throws(() => applyAction(state, { ...clip, path: '/assets/bgm/song.ogg' }), /correct type/);
+  state = applyAction(state, clip);
+  state = applyAction(state, { ...clip, songId: drawnPool[0], path: '/assets/finale/02.mp4' });
+  state = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
+  assert.equal(buildPublicState(state).broadcast.media.reveals, undefined);
+  const reveal = { type: 'ban-pick-action', matchId, revealHostPick: true };
+  state = applyAction(state, { ...reveal, p1Ban: null, p2Ban: null, p1Pick: drawnPool[0], p2Pick: drawnPool[1] }, { now: 5000 });
+  const live = buildPublicState(state);
+  assert.equal(live.tournament.matches[0].songs[2], null);
+  assert.equal(live.broadcast.mediaCue.path, clip.path);
+  assert.equal(live.broadcast.mediaCue.songId, undefined);
+  assert.equal(live.tournament.matches[0].songSelection.preview, null);
+  const cut = applyAction(state, { type: 'set-scene', scene: 'bracket' });
+  assert.equal(cut.broadcast.mediaCue, undefined);
+  assert.equal(buildPublicState(cut).tournament.matches[0].songs[2], null);
+  state = applyAction(state, { ...clip, path: '' });
+  assert.equal(state.broadcast.mediaCue.path, clip.path);
+  const skip = { type: 'skip-reveal-video', matchId, startedAt: 5000 };
+  assert.throws(() => applyAction(state, { ...skip, startedAt: 4000 }), /changed/);
+  state = applyAction(state, skip, { now: 5800 });
+  assert.equal(state.broadcast.mediaCue, undefined);
+  assert.equal(state.tournament.matches[0].songSelection.revealedAt, 5800);
+  assert.equal(buildPublicState(state).tournament.matches[0].songs[2], hostPick);
+});

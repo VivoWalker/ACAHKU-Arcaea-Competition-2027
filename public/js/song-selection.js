@@ -26,14 +26,18 @@
     const step = !decided[0] ? 0 : !decided[1] ? 1 : !picks[0] ? 2 : !picks[1] ? 3 : 4;
     const lockedBans = picks.some(Boolean) || locked;
     const lockedHost = locked || scored(2) || (final ? !picks.every(Boolean) : Boolean(sel.hostPick && candidates.length));
+    const cue = state.broadcast.mediaCue;
+    const playing = cue?.matchId === match.id;
+    const video = state.broadcast.media?.reveals?.find(c => c.songId === sel.hostPick);
+    const onAir = state.scene === (final ? 'grand-final-announcement' : 'song-selection') && state.tournament.currentMatchId === match.id;
     const hostField = `<form data-host-song class="selection-row">
         ${field('Host track', 'hostPick', charts, lockedHost)}
         <button type="submit" class="btn${sel.hostPick ? '' : ' primary'}"${lockedHost ? ' disabled' : ''}>Save privately</button>
         <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed ? ' disabled' : ''}>
-          ${sel.hostRevealed ? 'Revealed' : 'Reveal on air'}</button>
+          ${playing ? 'Skip video' : sel.hostRevealed ? 'Revealed' : video && onAir ? 'Reveal with video' : 'Reveal on air'}</button>
       </form>`;
     const canDraw = !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
-    return `<div class="selection-board" data-event="${esc(state.eventId)}">
+    return `<div class="selection-board" data-reveal-start="${playing ? cue.startedAt : ''}" data-event="${esc(state.eventId)}">
       ${final ? '' : hostField}
       <div class="selection-draw"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>
         <button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw ? '' : ' disabled'}>${candidates.length ? 'Redraw' : 'Draw eight songs'}</button>
@@ -113,6 +117,11 @@
       });
     }
     board.querySelector('[data-reveal-host]').addEventListener('click', () => {
+      const cue = board.dataset.revealStart;
+      if (cue) {
+        post('skip-reveal-video', { matchId: match.id, startedAt: Number(cue) });
+        return;
+      }
       if (board.querySelector('#hostPickSelect').value !== sel.hostPick) {
         board.querySelector('#hostPickSelect').setCustomValidity('Save the host track before revealing it.');
         board.querySelector('#hostPickSelect').reportValidity();

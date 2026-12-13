@@ -478,7 +478,7 @@
       ${matchSelect(m)}${StudioSongSelection.render(state, m)}
       <div class="actions"><button class="btn" id="spin">Spin song roulette</button>
         <button class="btn" id="stopSpin">Stop roulette</button></div>
-      ${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
+      ${StudioMedia.render(state, 'reveals')}${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
     pane.querySelector('[data-live-match-select]').onchange = e => postAction('select-match', { matchId:e.target.value, songSlot:0 });
     $('showSelection').disabled = !m.players.every(Boolean) || m.status === 'completed';
     $('showSelection').onclick = () => callMatch(m.id);
