@@ -48,3 +48,20 @@
 .qs-flight {position:absolute;inset:0 0 auto;height:96px;background:#faf7ff;pointer-events:none}
 .qs-flight .qs-row {position:absolute;inset:0}
 .qs-body p {text-align:center;color:#382143}
+
+.qs-stage,.qs-positions,.qs-cards {position:absolute;inset:0;overflow:hidden}
+.qs-stage {top:130px}
+.qs-cards {display:grid;align-content:center;gap:18px;padding-bottom:84px}
+.qs-stage small,.qs-cards i {visibility:hidden}
+.qs-cards .qs-row {background:linear-gradient(95deg,#fffc,#ecd5ffde,#fff9)}
+.qs-positions .qs-cut {position:absolute;top:384px;width:100%}
+.qs-positions .qs-place {
+  position:absolute;inset:0 0 auto;opacity:0;isolation:isolate;
+  background:linear-gradient(100deg,#fff9,#fffb 35%,#f7f4ffbc);
+  --tone:color-mix(in srgb,#106183 calc(var(--qualified,0) * 100%),#745388);
+}
+.qs-place::before {
+  content:"";position:absolute;inset:0;z-index:-1;opacity:var(--qualified,0);
+  background:linear-gradient(100deg,transparent,#f6edffad 24%,#e8caffad 83%,#f6e4ff99);
+}
+.qs-place[data-step]:not([data-step=""]) {box-shadow:inset 5px 0 #9256bc;background-color:#ead5ff}

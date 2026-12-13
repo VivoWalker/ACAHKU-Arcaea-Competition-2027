@@ -89,6 +89,13 @@
     return prior.reduce((sum, value) => sum + value, 0);
   }
 
+  function standingsTimeline(first, size) {
+    const cards = first ? 0 : 1900;
+    const insert = cards + 4000 - (3 - size) * 300;
+    const step = 1450;
+    return { cards, insert, step, end: insert + (first ? 0 : step * size) + 900 };
+  }
+
   // Time is shared across OBS and the desk. Smoothstep starts and ends at rest.
   function standingsScroll(board, count, now) {
     const distance = Math.max(0, count - 8);
@@ -314,6 +321,7 @@
     sumJudgements,
     computeScoreFromJudgements,
     previousTrackTotal,
+    standingsTimeline,
     standingsScroll,
     formatScore,
     formatScoreDiff,

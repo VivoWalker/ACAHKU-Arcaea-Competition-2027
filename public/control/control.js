@@ -574,7 +574,13 @@
       controls.className = 'actions';
       const playing = state.broadcast.standings?.startedAt != null;
       controls.innerHTML = '<button class="btn" data-cue="qualifier-standings">即時排名</button>';
-      if (state.scene === 'qualifier-standings' && d.qualifierRankings[d.activeRound].rows.length > 8) {
+      const board = state.broadcast.standings;
+      const ready = players.some(p => !p.dq) && players.every(p => p.dq || p.scores[d.activeRound].every(Number.isFinite));
+      const replay = board?.reveal?.groupIndex === q.currentGroupIndex && board.reveal.round === d.activeRound;
+      controls.innerHTML += `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${replay ? '重播本組' : '播放本組排名'}</button>
+        ${replay ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : ''}`;
+      const count = d.qualifierRankings[d.activeRound].rows.filter(r => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
+      if (state.scene === 'qualifier-standings' && count > 8) {
         controls.innerHTML += `<button class="btn" data-page="previous">上移四名</button>
           <button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停捲動' : '繼續捲動'}</button>
           <button class="btn" data-page="next">下移四名</button>
@@ -582,6 +588,22 @@
         controls.querySelectorAll('[data-page]').forEach(button => {
           button.onclick = () => postAction('standings-page', { command: button.dataset.page });
         });
+      }
+      controls.querySelectorAll('[data-rank-view]').forEach(button => {
+        button.onclick = () => take({ scene: 'qualifier-standings', standingsView: button.dataset.rankView });
+      });
+      if (replay) {
+        const skip = controls.querySelector('[data-rank-view="skip"]');
+        const pages = controls.querySelectorAll('[data-page]');
+        const remaining = board.startedAt - state.serverNow;
+        skip.hidden = !(remaining > 0);
+        if (remaining > 0) {
+          pages.forEach(button => { button.disabled = true; });
+          setTimeout(() => {
+            skip.hidden = true;
+            pages.forEach(button => { button.disabled = false; });
+          }, Math.min(remaining, 13000));
+        }
       }
       ctx.append(controls);
     }

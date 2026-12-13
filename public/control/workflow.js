@@ -17,6 +17,10 @@ function productionStep(state) {
     if (scene === 'qualifier-processing' || scene === 'qualifier-standings') {
       if (group.players.some(p => !p.dq && p.scores[d.activeRound][slot] == null)) return { label:'輸入本曲成績', scores:true };
       if (slot < 2) return cue('準備第 ' + (slot + 2) + ' 首', 'qualifier-waiting', { songSlot: slot + 1 });
+      if (scene === 'qualifier-processing' && group.players.some(p => !p.dq) &&
+          group.players.every(p => p.dq || p.scores[d.activeRound].every(Number.isFinite))) {
+        return cue('播放本組排名', 'qualifier-standings', { standingsView: 'reveal' });
+      }
       if (q.currentGroupIndex + 1 < groups.length) {
         return cue('呼叫下一組', 'qualifier-waiting', { groupIndex: q.currentGroupIndex + 1, songSlot: 0 });
       }

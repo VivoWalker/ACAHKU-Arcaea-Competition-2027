@@ -121,3 +121,34 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
   send(play);
   assert.match(root.innerHTML, /data-reveal-start="1006"/);
 });
+
+test('qualifier production cues a complete batch before calling the next group', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A','B','C','D','E','F','G','H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+  const reveal = { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' };
+  assert.throws(() => applyAction(s, reveal), /all three tracks/);
+  const groups = buildOperatorState(s).derived.linkPlayGroups;
+  for (const group of groups) {
+    s = applyAction(s, { type: 'set-qualifier-group', groupIndex: group.groupIndex, songSlot: 2 });
+    s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+    for (const p of group.players) {
+      for (let slot = 0; slot < 3; slot++) {
+        s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+      }
+    }
+    assert.equal(step(s).standingsView, 'reveal');
+    s = advance(s);
+    const board = buildPublicState(s).broadcast.standings;
+    assert.deepEqual(board.reveal.ids, group.players.map(p => p.id));
+    assert.deepEqual(board.reveal.previous, groups.slice(0, group.groupIndex).flatMap(g => g.players.map(p => p.id)).reverse());
+    assert.equal(board.startedAt - board.reveal.start, [4900, 11150, 9400][group.groupIndex]);
+    assert.equal(step(s).standingsView, undefined);
+    const skip = applyAction(s, { ...reveal, standingsView: 'skip' }, { now: 20000 });
+    assert.equal(skip.broadcast.standings.reveal, undefined);
+    assert.equal(skip.broadcast.standings.startedAt, 20000);
+    const replay = applyAction(skip, reveal, { now: 30000 });
+    assert.deepEqual(replay.broadcast.standings.reveal, { ...board.reveal, start: 30000 });
+    assert.deepEqual(replay.qualifier, s.qualifier);
+  }
+});

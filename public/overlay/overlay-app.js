@@ -97,25 +97,127 @@
       <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
   }
 
+  // Derive every phase from the server cue so a refreshed OBS source joins
+  // the current frame without first displaying the final board.
+  let revealFrame;
+  function playBatch(board, cue, timeline) {
+    const layer = board.querySelector('.qs-stage');
+    const final = board.querySelector('.qs-final');
+    const heading = board.querySelector('h1');
+    const counter = board.querySelector('.arc-topbar span');
+    const cards = layer.querySelector('.qs-cards');
+    const group = [...cards.children];
+    const order = [...layer.querySelectorAll('.qs-place')];
+    const insertions = order.filter(el => el.dataset.step !== '').reverse();
+    const cut = layer.querySelector('.qs-cut');
+    const count = cue.previous.length;
+    function ease(value) {
+      const t = Math.max(0, Math.min(1, value));
+      return t * t * (3 - 2 * t);
+    }
+    const height = order[0].offsetHeight;
+    const gap = cut.offsetHeight;
+    const y = i => i * height + (i >= 4 ? gap : 0);
+    const stages = [null, ...insertions].map((active, index) => {
+      const visible = order.filter(el => !el.dataset.step || +el.dataset.step < index);
+      const target = visible.indexOf(active);
+      const offset = Math.max(0, Math.min(target - 5, visible.length - 8));
+      return { active, visible, target, offset };
+    });
+    const endLabel = counter.textContent;
+    const totalPlayers = endLabel.slice(endLabel.indexOf('/'));
+    function frame() {
+      if (!board.isConnected) return;
+      const time = now() - cue.start;
+      if (time >= timeline.end) {
+        layer.remove();
+        final.style.opacity = '';
+        heading.textContent = 'Live Standings';
+        heading.style.opacity = '';
+        counter.textContent = endLabel;
+        return;
+      }
+      const age = time - timeline.cards;
+      const showCards = (!count ? 1 : ease(age / 330)) * (1 - ease((time - timeline.insert + 400) / 400));
+      const stageTime = time - timeline.insert;
+      const finish = ease((time - timeline.end + 750) / 750);
+      const label = showCards > .5 ? 'Group ' + (cue.groupIndex + 1) : 'Live Standings';
+      if (heading.textContent !== label) heading.textContent = label;
+      heading.style.opacity = Math.abs(showCards * 2 - 1);
+      cards.style.opacity = showCards;
+      final.style.opacity = finish;
+      const index = Math.min(group.length - 1, Math.max(0, Math.floor(stageTime / timeline.step)));
+      const phase = stageTime - index * timeline.step;
+      const progress = ease((phase - 150) / 520);
+      const inserted = count ? (stageTime < 0 ? 0 : index + Number(progress > .6)) : (age > 3000 ? group.length : 0);
+      const completed = (count + inserted) + ' ' + totalPlayers;
+      counter.style.opacity = count && stageTime >= 0 ? 1 - .85 * ease(1 - Math.abs(phase - 445) / 180) : 1;
+      if (counter.textContent !== completed) counter.textContent = completed;
+      if (showCards) group.forEach((card, i) => {
+        const entry = ease((age - 220 * i) / 450);
+        card.style.opacity = entry;
+        card.style.transform = 'translateX(' + (1 - entry) * 80 + 'px)';
+        card.querySelectorAll('.qs-score').forEach((cell, n) => {
+          cell.style.opacity = ease((age - 1150 - 390 * n) / 380);
+        });
+        const out = card.querySelector('output');
+        const total = ease((age - 1950) / 1150);
+        out.style.opacity = ease((age - 1950) / 300);
+        out.textContent = score(+out.dataset.total * total);
+      });
+      const list = cut.parentElement;
+      list.style.opacity = !count ? 0 : (stageTime < 0 ? 1 - ease((age + 350) / 350) : ease(stageTime / 300)) * (1 - finish);
+      if (count && (time < timeline.cards || stageTime >= 0)) {
+        const frameIndex = stageTime < 0 ? 0 : index + 1;
+        const { active, visible, target, offset } = stages[frameIndex];
+        const changeIn = frameIndex > 1 && stages[frameIndex - 1].offset !== offset;
+        const changeOut = stages[frameIndex + 1] && stages[frameIndex + 1].offset !== offset;
+        const lower = (changeIn ? ease(phase / 220) : 1) * (changeOut ? ease((timeline.step - phase) / 220) : 1);
+        cut.style.opacity = visible.length < 4 ? 0 : visible.length === 4 && active ? progress : 1;
+        for (const el of order) el.style.opacity = 0;
+        visible.forEach((el, i) => {
+          const slot = i < 4 ? i : i - offset;
+          if ((i >= 4 && slot < 4) || slot >= 8) return;
+          const shift = active && i > target;
+          const prior = shift && !(slot === 4 && offset) ? slot - 1 : slot;
+          const pos = y(prior) + (y(slot) - y(prior)) * progress;
+          const arrived = el === active ? ease((phase - 670) / 350) : 1;
+          el.style.transform = 'translate(' + (1 - arrived) * 100 + 'px,' + pos + 'px)';
+          el.style.opacity = arrived * (i >= 4 ? lower : 1);
+          el.style.setProperty('--qualified', i < 4 ? 1 : shift && i === 4 ? 1 - progress : 0);
+          const rank = el.querySelector('i');
+          rank.style.opacity = shift ? Math.abs(1 - 2 * progress) : 1;
+          const number = String(i + (shift && progress < .5 ? 0 : 1)).padStart(2, '0');
+          if (rank.textContent !== number) rank.textContent = number;
+          el.classList.toggle('above', i < 4);
+        });
+      }
+      revealFrame = requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
   let scrollFrame;
   let lastBoard;
   function standings(st) {
     const { round, songs } = qualifierInfo(st);
     const q = st.qualifier;
-    const { rows, hasCutoffTie, tiedPlayerIds } = st.derived.qualifierRankings[round];
-    const eligible = rows.filter(r => !r.dq);
+    const { rows: all, hasCutoffTie, tiedPlayerIds } = st.derived.qualifierRankings[round];
+    const board = st.broadcast.standings;
+    const rows = board?.completedOnly ? all.filter(r => !r.dq && r.songsPlayed === 3).map((r,i) => ({ ...r, rank:i+1 })) : all;
+    const eligible = all.filter(r => !r.dq);
     const finished = eligible.filter(r => r.songsPlayed === 3).length;
     const confirmed = new Set(round === 'stage1' ? q.stage1Qualified : q.seededTop8.map(e => e.playerId));
 
     const cutoff = rows[3];
-    function row(r) {
+    function row(r, kind = '', step = '') {
       const tie = hasCutoffTie && tiedPlayerIds.includes(r.playerId) && r.total === cutoff?.total;
       const gap = r.rank === 5 && cutoff.songsPlayed === 3 && r.songsPlayed === 3 && cutoff.total > r.total;
       const status = r.dq ? 'DQ' : confirmed.has(r.playerId) ? 'Qualified' : tie ? 'Tiebreak' :
         gap ? '−' + (cutoff.total - r.total).toLocaleString('en-US').replaceAll(',', "'") :
         r.songsPlayed < 3 ? r.songsPlayed + ' / 3' : '';
-      return `<div class="qs-row qs-grid ${r.dq ? 'dq' : tie ? 'tie' : r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
-          data-id="${esc(r.playerId)}" data-rank="${r.rank}">
+      return `<div class="qs-row qs-grid ${kind} ${r.dq ? 'dq' : tie ? 'tie' : r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
+          data-id="${esc(r.playerId)}" data-rank="${r.rank}" data-step="${step}">
         <i>${r.dq || !r.songsPlayed ? '–' : String(r.rank).padStart(2, '0')}</i>
         <div class="qs-player"><b>${esc(checkIn(player(st, r.playerId)))}</b>${title(r.name)}</div>
         ${r.scores.map(value => `<div class="qs-score">${score(value)}</div>`).join('')}
@@ -123,7 +225,17 @@
         <small>${status}</small>
       </div>`;
     }
-    return `<div class="link-match qs" data-round="${round}">
+    const cue = board?.reveal;
+    const batch = rows.filter(r => Array.isArray(cue?.ids) && cue.ids.includes(r.playerId)).reverse();
+    const active = !cfg.reducedMotion && cue?.round === round && cue.groupIndex === q.currentGroupIndex &&
+      Number.isFinite(cue.start) && Array.isArray(cue.previous) && batch.length > 0 && batch.length <= 3 && batch.length === cue.ids.length &&
+      rows.length === cue.previous.length + batch.length && rows.every(r => batch.includes(r) || cue.previous.includes(r.playerId));
+    const cut = '<div class="qs-cut"><b>Top 4</b></div>';
+    const stage = active ? `<div class="qs-stage">
+      <div class="qs-cards">${cue.ids.map(id => row(batch.find(r => r.playerId === id))).join('')}</div>
+      <div class="qs-positions">${cut}${rows.map(r => row(r, 'qs-place', batch.includes(r) ? batch.indexOf(r) : '')).join('')}</div>
+    </div>` : '';
+    return `<div class="link-match qs" data-round="${round}" data-cue="${active ? cue.start : ''}">
       ${top(st, 'Qualifiers　·　' + rounds[round], finished + ' / ' + eligible.length + '　Completed')}
       <div class="qs-body">
         <div class="qs-head qs-grid">
@@ -132,10 +244,13 @@
             <div>${title(songs[i]?.title || 'Track 0' + (i + 1))}${matchLevel(songs[i])}</div></div>`).join('')}
           <strong>Total</strong><div></div>
         </div>
-        ${rows.slice(0,4).map(row).join('')}
-        ${rows.length >= 4 ? '<div class="qs-cut"><b>Top 4</b></div>' : ''}
-        <div class="qs-window"><div class="qs-roll">${rows.slice(4).map(row).join('')}</div></div>
-        ${!rows.length ? '<p>Awaiting players</p>' : ''}
+        ${stage}
+        <div class="qs-final">
+          ${rows.slice(0,4).map(r => row(r)).join('')}
+          ${finished >= 4 ? cut : ''}
+          <div class="qs-window"><div class="qs-roll">${rows.slice(4).map(r => row(r)).join('')}</div></div>
+          ${!rows.length ? '<p>Awaiting players</p>' : ''}
+        </div>
       </div>
 
     </div>`;
@@ -143,13 +258,20 @@
 
   function animateStandings(replaced) {
     const board = viewport.querySelector('.qs');
+    const scroll = currentState.broadcast.standings;
+    if (replaced) {
+      cancelAnimationFrame(revealFrame);
+      if (board.querySelector('.qs-stage')) {
+        const cue = scroll.reveal;
+        playBatch(board, cue, R.standingsTimeline(!cue.previous.length, cue.ids.length));
+      }
+    }
     const roll = board.querySelector('.qs-roll');
-    const items = [...board.querySelectorAll('.qs-body > .qs-row, .qs-roll > .qs-row')];
+    const items = [...board.querySelectorAll('.qs-final > .qs-row, .qs-roll > .qs-row')];
     const key = JSON.stringify([currentState.eventId, currentState.qualifier.drawnAt, board.dataset.round]);
     const before = lastBoard?.key === key ? lastBoard : null;
     if (!before) replaced = true;
     const rowHeight = items[0]?.offsetHeight || 0;
-    const scroll = currentState.broadcast.standings;
     const start = performance.now();
     const from = before?.offset ?? 0;
     const initial = R.standingsScroll(scroll, items.length, now());
@@ -170,7 +292,7 @@
         rows.set(el.dataset.id, { rank, y, template: el.cloneNode(true) });
       }
       lastBoard = { key, rows, offset: 0, moving, motionStart };
-      for (const el of cfg.reducedMotion ? [] : items) {
+      for (const el of cfg.reducedMotion || scroll?.completedOnly ? [] : items) {
         const old = before?.rows.get(el.dataset.id);
         const current = rows.get(el.dataset.id);
         if (!old) {
