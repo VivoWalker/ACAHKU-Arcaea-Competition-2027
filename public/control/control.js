@@ -103,6 +103,11 @@
             <option value="plan-a"${q.plan === 'plan-a' ? ' selected' : ''}>Force Plan A (Stage 1 + Revival)</option>
             <option value="plan-b"${q.plan === 'plan-b' ? ' selected' : ''}>Force Plan B (Group A &amp; Group B)</option>
           </select>
+          <label for="batchSize">Webcams per batch</label>
+          <select id="batchSize"${rosterLocked || players.some(p => Object.values(p.scores).some(row => row.some(Number.isFinite))) ? ' disabled' : ''}>
+            <option value="3"${q.batchSize !== 2 ? ' selected' : ''}>Prefer 3 · last four split 2 + 2</option>
+            <option value="2"${q.batchSize === 2 ? ' selected' : ''}>Prefer 2 · last three stay together</option>
+          </select>
           ${!rosterLocked && players.length ? '<button type="button" class="btn primary" id="btnDrawQualifier">Randomize call order</button><button type="button" class="btn" id="keepNumbers">Use check-in order</button>' : ''}
         </div>
         <div class="field">
@@ -114,7 +119,7 @@
           </div>
         </div>
         <div class="field">
-          <label>Active LinkPlay Group (Max 4)</label>
+          <label>Active LinkPlay Group (Max 3)</label>
           <select id="qGroupSelect">
             ${groups.map((g) => `<option value="${g.groupIndex}"${q.currentGroupIndex === g.groupIndex ? ' selected' : ''}>${esc(g.label)}: ${esc(g.players.map((p) => p.name).join(', '))}</option>`).join('') || '<option value="0">No Groups</option>'}
           </select>
@@ -194,6 +199,7 @@
       </div>
     `;
 
+    pane.querySelector('#batchSize').addEventListener('change', e => postAction('set-qualifier-batch-size', { size: Number(e.target.value) }));
     pane.querySelector('#qPlanSelect').addEventListener('change', (e) => postAction('set-qualifier-plan', { plan: e.target.value }));
     pane.querySelectorAll('[data-qround]').forEach((b) => b.addEventListener('click', () => postAction('set-qualifier-round', { round: b.dataset.qround })));
     pane.querySelector('#qGroupSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value), songSlot: 0 }));
@@ -581,7 +587,7 @@
     if (qualifier) $('liveGroup').onchange = e => postAction('set-qualifier-group',{groupIndex:Number(e.target.value),songSlot:0});
     else ctx.querySelector('[data-live-match-select]').onchange = e => postAction('select-match',{matchId:e.target.value,songSlot:0});
     $('liveTrack').onchange = e => postAction(qualifier ? 'set-qualifier-group' : 'select-match',{matchId:m.id,songSlot:Number(e.target.value)});
-    $('sourceStatus').textContent = state.captureStatus.confirmedAt ? 'OBS 已核對' : 'OBS 尚未核對';
+    $('sourceStatus').textContent = 'OBS · ' + state.captureStatus.slots.length + ' 人 · ' + (state.captureStatus.confirmedAt ? '已核對' : '尚未核對');
     if (!$('scores').hidden) StudioScores.mount(document.querySelector('[data-scores]'), state, postAction, showToast);
     if ($('advanced').open) renderAdvanced();
   }

@@ -124,20 +124,29 @@
 
   function qualifierMatch(st) {
     const { group, round, songs, slot } = qualifierInfo(st);
-    const s = songs[slot];
-    return `${window.StudioCapture.apertures(st, 'qualifier')}
-      ${top(st, 'Qualifiers  /  ' + rounds[round], group.label)}
-      ${[0, 1, 2, 3].map((i) => {
-        const p = group.players[i];
-        const value = p && !p.dq ? st.broadcast.liveScores?.[p.id] ?? p.scores?.[round]?.[slot] : null;
-        return `<div class="qslot-bar slot-${i}">
-          <span>${esc(checkIn(p))}</span>${title(p?.name || 'Open slot')}
-          <b class="number">${p?.dq ? 'DQ' : score(value)}</b></div>`;
-      }).join('')}
-      <div class="qmatch-bottom-strip"><span>Track ${slot + 1} / 3</span>
-        ${title(s?.title || 'Pending')}${matchLevel(s)}
-        ${s ? '<span>' + esc(s.totalNotes) + ' notes</span>' : ''}
+    const pair = group.players.length === 2;
+    const frames = st.broadcast.showCaptureFrames !== false;
+    const areas = window.StudioCapture.windows(pair ? 2 : 3);
+    const players = areas.map(({ i, x, y, w, h }) => {
+      const p = group.players[i];
+      const total = R.previousTrackTotal(p?.scores?.[round] || [], slot, st.broadcast.liveScores?.[p?.id]);
+      const value = p?.dq ? 'DQ' : score(total);
+      const nameplate = `<div class="link-player${pair ? ' player-' + i : ''}">
+        <b><small>${esc(checkIn(p))}</small></b><span>${esc(p?.name || 'TBD')}</span>
+        ${pair && slot ? `<output>${value}</output>` : ''}
       </div>`;
+      if (pair) return nameplate;
+      return `<div class="lane lane-${i}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
+        ${nameplate}
+        ${slot ? `<div class="prior-total"><small>TOTAL</small><output>${value}</output></div>` : ''}
+      </div>`;
+    }).join('');
+    return `<div class="link-match ${pair ? 'webcam' : 'trio'} ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
+      ${window.StudioCapture.apertures(st, 'qualifier')}
+      ${matchHeader(st, 'Qualifiers　·　' + rounds[round] + '　·　' + group.label, slot)}
+      ${players}
+      ${matchTrack(songs[slot], slot)}
+    </div>`;
   }
 
   function duel(st, m, totals) {
@@ -171,6 +180,11 @@
     const rating = String(s.level).replace(/\+$/, '');
     const plus = s.plus || String(s.level).endsWith('+');
     return `<span class="match-level" data-difficulty="${esc(s.difficulty)}"><em>${esc(name)}</em><b>${esc(rating)}${plus ? '<sup>+</sup>' : ''}</b></span>`;
+  }
+
+  function matchHeader(st, label, slot) {
+    return `<header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(label)}</strong>
+        <span>Track <b>${slot + 1} / 3</b></span></header>`;
   }
 
   function matchTrack(s, slot) {
@@ -221,8 +235,7 @@
     const gap = Math.abs(diff).toLocaleString('en-US').replaceAll(',', "'");
     return `<div class="link-match webcam ${slot ? 'scored' : ''} ${st.broadcast.showCaptureFrames === false ? 'frameless' : ''}">
       ${window.StudioCapture.apertures(st, 'bracket')}
-      <header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(m.title)}</strong>
-        <span>Track <b>${slot + 1} / 3</b></span></header>
+      ${matchHeader(st, m.title, slot)}
       ${players.map((p, i) => `<div class="link-player player-${i}">
         <b><small>${esc(numbers[i])}</small></b><span>${esc(p?.name || 'TBD')}</span>
         ${slot ? `<output>${score(totals[i])}</output>` : ''}
@@ -678,7 +691,7 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
-      if (['double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;

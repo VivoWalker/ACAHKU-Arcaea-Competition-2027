@@ -39,17 +39,23 @@ test('OBS checks are scoped to the active players and layout, and source names s
 
 test('qualifier and bracket retain independent settings, and changes invalidate checks', () => {
   let state = act(createRehearsalDemoState(), 'set-scene', { scene: 'qualifier-match', stage: 'qualifier' });
-  const slots = Array.from({ length: 4 }, (_, i) => ({ capture: 'Player ' + i }));
-  assert.equal(status(state).mode, 'wide');
+  const slots = Array.from({ length: 3 }, (_, i) => ({ capture: 'Player ' + i }));
+  assert.equal(status(state).mode, 'single');
+  assert.throws(() => act(state, 'set-capture-mode', { mode: 'wide' }), /layout/);
   state = act(state, 'save-sources', { slots });
   state = act(state, 'confirm-sources');
   assert.throws(() => act(state, 'set-capture-mode', { mode: 'dual' }), /layout/);
-  state = act(state, 'set-capture-mode', { mode: 'single' });
+  const { signature } = status(state);
+  state = act(state, 'set-qualifier-group', { groupIndex: 2 });
+  assert.equal(status(state).slots.length, 2);
+  assert.throws(() => act(state, 'confirm-sources', { signature }), /changed/);
+  state = act(state, 'save-sources', { slots: slots.slice(0, 2) });
+  validateCapture(state);
   assert.equal(status(state).confirmedAt, null);
   state = act(state, 'set-scene', { scene: 'double-elimination-match', stage: 'double-elimination' });
   assert.equal(status(state).slots.length, 2);
   assert.equal(status(state).slots[0].capture, '');
-  assert.equal(state.captureSources.qualifier.slots[3].capture, 'Player 3');
+  assert.equal(state.captureSources.qualifier.slots[2].capture, 'Player 2');
 });
 
 test('OBS alpha windows fit the canvas without overlap and remain when frame decorations are disabled', () => {
@@ -57,9 +63,9 @@ test('OBS alpha windows fit the canvas without overlap and remain when frame dec
   runInNewContext(readFileSync(new URL('../public/js/capture.js', import.meta.url), 'utf8'), { window });
   for (const [scope, mode, count] of [
     ['bracket', 'single', 2],
-    ['qualifier', 'single', 4], ['qualifier', 'wide', 4],
+    ['qualifier', 'single', 3], ['qualifier', 'single', 2],
   ]) {
-    const markup = window.StudioCapture.apertures({ broadcast: { captureMode: { [scope]: mode }, showCaptureFrames: false } }, scope);
+    const markup = window.StudioCapture.apertures({ qualifier: { currentGroupIndex: 0 }, derived: { linkPlayGroups: [{ players: Array(count) }] }, broadcast: { captureMode: { [scope]: mode }, showCaptureFrames: false } }, scope);
     const windows = [...markup.matchAll(/data-aperture-window="[^"]+" x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)];
     assert.equal(windows.length, count);
     assert.doesNotMatch(markup, /feed-rim/);
@@ -73,7 +79,9 @@ test('OBS alpha windows fit the canvas without overlap and remain when frame dec
       }
       seen.push({ x, y, w, h });
     }
-    if (scope === 'bracket') {
+    if (count === 3) {
+      assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[44, 293, 592, 444], [664, 293, 592, 444], [1284, 293, 592, 444]]);
+    } else {
       assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[48, 223, 848, 636], [1024, 223, 848, 636]]);
     }
   }
@@ -83,8 +91,10 @@ test('old backups retain main source names and migrate to supported single feeds
   const state = createRehearsalDemoState();
   state.broadcast.captureMode = { bracket: 'dual', qualifier: 'dual' };
   state.captureSources = { bracket: { slots: [{ capture: 'A', handcam: 'B' }, { capture: 'C', handcam: 'D' }] } };
+  state.captureSources.qualifier = { slots: ['one', 'two', 'three', 'four'].map(capture => ({ capture })) };
   const migrated = validateImport(state);
-  assert.deepEqual(migrated.broadcast.captureMode, { bracket: 'single', qualifier: 'wide' });
+  assert.deepEqual(migrated.captureSources.qualifier.slots.map(slot => slot.capture), ['one', 'two', 'three']);
+  assert.deepEqual(migrated.broadcast.captureMode, { bracket: 'single', qualifier: 'single' });
   assert.deepEqual(migrated.captureSources.bracket.slots, [{ capture: 'A' }, { capture: 'C' }]);
   assert.equal(status(migrated).confirmedAt, null);
 });

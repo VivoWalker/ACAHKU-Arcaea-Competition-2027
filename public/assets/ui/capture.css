@@ -1,7 +1,6 @@
 .feed-0 { --feed: #8ce7ea; }
 .feed-1 { --feed: #deb6ff; }
-.feed-2 { --feed: #d7eb96; }
-.feed-3 { --feed: #ffc996; }
+.feed-2 { --feed: #ffabd5; }
 
 .aperture-svg .feed-rim,
 .aperture-svg .feed-corners {
@@ -46,7 +45,6 @@
 }
 
 .capture-settings p { margin: 8px 0; }
-.capture-settings select { max-width: 100%; }
 .capture-slots fieldset {
   border: 1px solid var(--studio-border);
   margin: 0;

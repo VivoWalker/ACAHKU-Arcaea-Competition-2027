@@ -137,22 +137,6 @@ img { display: block; object-fit: cover; }
 .rank-row.cutline { box-shadow: 0 3px var(--gold); }
 .qwait p { color: white; background: var(--panel); padding: 20px 30px; grid-column: 1 / -1; }
 
-/* OBS cutouts. Keep all text outside the capture rectangles. */
-.qslot-bar, .qmatch-bottom-strip {
-  position: absolute; width: 672px; height: 56px; display: flex; align-items: center; gap: 22px;
-  padding: 0 26px; background: linear-gradient(105deg,#46395e,var(--night));
-  border-top: 3px solid var(--accent); clip-path: var(--slant);
-}
-.qslot-bar .title { flex: 1; font-size: 31px; }
-.qslot-bar span { color: var(--gold); }
-.qslot-bar .number { font-size: 36px; }
-.slot-0 { left: 220px; top: 76px; }
-.slot-1 { left: 1028px; top: 76px; border-color: #d9a1f2; }
-.slot-2 { left: 220px; top: 534px; border-color: #b2d783; }
-.slot-3 { left: 1028px; top: 534px; border-color: #ffe3a0; }
-.qmatch-bottom-strip { left: 220px; bottom: 16px; height: 72px; width: 1480px; justify-content: center; gap: 30px; }
-.qmatch-bottom-strip span { flex: none; font-size: 26px; }
-
 /* Link Play uses one fixed set of openings throughout all three tracks. */
 .link-match,.totals {
   --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
@@ -210,6 +194,29 @@ img { display: block; object-fit: cover; }
 }
 .link-player output::before {content:"";width:10px;height:10px;background:var(--accent);transform:rotate(45deg);margin:0 20px}
 .link-player.player-1 output {margin:0 auto 0 0;flex-direction:row-reverse}
+.lane {position:absolute;--edge:#96eaff;--hue:-70deg}
+.lane-1 {--edge:#c2abff;--hue:-28deg}
+.lane-2 {--edge:#ffabd5;--hue:15deg}
+.lane .link-player {width:100%;left:0;top:-119px;height:92px;padding-right:42px}
+.lane .link-player::before {filter:hue-rotate(var(--hue)) drop-shadow(0 2px 4px #24152e66)}
+.lane .link-player b {width:138px;height:138px;background-size:130px;margin-left:-10px}
+.lane-1 b {background-image:url(/assets/arcaea/player/rating_2.png);filter:hue-rotate(-28deg)}
+.lane-2 b {background-image:url(/assets/arcaea/player/rating_2.png);filter:hue-rotate(24deg)}
+.lane .link-player span {font-size:44px}
+.prior-total {
+  position:absolute;top:calc(100% + 22px);width:100%;height:92px;
+  display:flex;align-items:center;justify-content:center;gap:30px;
+  background:linear-gradient(90deg,transparent,#261733ed 21% 79%,transparent);text-shadow:0 1px 3px #231536;
+}
+.prior-total small {color:var(--edge);font:500 24px var(--arc-font-display);letter-spacing:2px}
+.prior-total output {font:400 58px var(--arc-font-score)}
+
+.trio:not(.frameless) .lane::before,.trio:not(.frameless) .lane::after {
+  content:"";position:absolute;inset:-7px 0 auto;height:5px;
+  background:linear-gradient(90deg,var(--edge),transparent 76%);
+}
+.trio:not(.frameless) .lane::after {inset:auto 0 -7px;transform:rotate(180deg)}
+
 .link-vs,.link-gap {position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;isolation:isolate}
 .link-vs {top:541px;width:100px;font:italic 48px/86px ArcaeaGeosans;filter:drop-shadow(0 2px 3px #30173499)}
 .link-vs::before {
