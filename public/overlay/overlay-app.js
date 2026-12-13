@@ -136,15 +136,15 @@
       </div>`;
   }
 
-  function duel(st, m, totals, winner) {
+  function duel(st, m, totals) {
     return `<div class="duel">${m.players.map((id, i) => {
       const p = player(st, id);
-      return `<div class="duelist ${side(i)}${winner === 'p' + (i + 1) ? ' winner' : ''}">
+      return `<div class="duelist ${side(i)}">
         ${portrait(p, i)}
         <span>Seed #${esc(m.seeds[i] || '—')}　${ptt(p)}</span>
         ${title(p?.name || 'TBD')}
         <div class="number">${score(totals[i])}</div>
-        <span>${winner === 'p' + (i + 1) ? 'Winner' : 'Match total'}</span>
+        <span>Match total</span>
       </div>`;
     }).join('')}<div class="versus"><b>VS</b></div></div>`;
   }
@@ -182,7 +182,7 @@
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
       '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong,.match-level b)'
+      '.match-track :is(.title,p,strong,.match-level b), .totals :is(.title,p)'
     )];
     for (const el of labels) el.style.removeProperty('font-size');
     const sizes = labels.map(el => {
@@ -341,16 +341,51 @@
     const status = ev.reason === 'aca-decision' ? 'ACA decision' : m.forfeitWinner ? 'Walkover'
       : ev.tiebreakRequired ? 'Tiebreak' : ev.reason === 'tiebreak' ? 'Tiebreak result'
       : final ? 'Grand Final totals' : 'Match result';
+    const values = [ev.p1Total, ev.p2Total];
+    const paired = m.scores[0].every((v, i) => (v == null) === (m.scores[1][i] == null));
+    const played = m.scores[0].filter(Number.isFinite).length;
+    const trackScore = value => {
+      const grade = value == null ? null : R.computeGrade(value);
+      return `<div class="track-score">
+        <div class="grade">${grade ? `<img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}">` : ''}</div>
+        <div class="number">${score(value)}</div>
+      </div>`;
+    };
     return `${top(st, status, m.title)}
       <section class="totals">
-        ${duel(st, m, [ev.p1Total, ev.p2Total], ev.winner)}
+        <div class="total-grid">
+          ${m.players.map((id, i) => {
+            const p = player(st, id);
+            const won = ev.winner === 'p' + (i + 1);
+            const diff = paired && played && !m.forfeitWinner ? R.formatScoreDiff(values[i] - values[1 - i]) : '—';
+            const label = won ? 'Winner' : m.forfeitWinner ? 'Forfeit' : ev.tiebreakRequired ? 'Tie' : ev.winner ? 'Defeat' : 'Pending';
+            return `<article class="result${won ? ' leading' : ''}">
+              <div class="total-player">
+                <b>${esc(p?.checkInNo ?? '—')}</b>
+                <div>${title(p?.name || 'TBD')}<p>Seed #${esc(m.seeds[i] || '—')}　${ptt(p)}</p></div>
+              </div>
+              <div class="result-line">
+                <div class="number">${score(m.scores[i].some(Number.isFinite) ? values[i] : null)}</div>
+                <div class="result-gap"><b>${label}</b>${diff}</div>
+              </div>
+            </article>`;
+          }).join('')}
+        </div>
+        <div class="total-versus">VS</div>
+        <div class="total-caption">Total Score</div>
         <div class="track-breakdown">
           ${m.songs.map((id, i) => {
             const s = songAt(st, m, i);
             return `<div>
-              <b class="number">${score(m.scores[0][i])}</b>
-              <span>${level(s)}${title(s?.title || (i === 2 ? 'Secret track' : 'Track ' + (i + 1)))}</span>
-              <b class="number">${score(m.scores[1][i])}</b>
+              ${trackScore(m.scores[0][i])}
+              <div class="track-info">
+                ${s ? art(s) : '<div class="secret">?</div>'}
+                <div><div class="track-meta">Track ${i + 1}${level(s)}</div>
+                  ${title(s?.title || (i === 2 ? 'Secret track' : 'Pending'))}
+                  <p>${esc(s?.artist || '')}</p>
+                </div>
+              </div>
+              ${trackScore(m.scores[1][i])}
             </div>`;
           }).join('')}
         </div>
@@ -544,7 +579,7 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
-      if (renderedScene === 'double-elimination-match') fitMatchLabels();
+      if (['double-elimination-match', 'result', 'grand-final-totals'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       renderedHtml = html;
     }
