@@ -28,7 +28,7 @@
     const lockedHost = locked || scored(2) || (final ? !picks.every(Boolean) : Boolean(sel.hostPick && candidates.length));
     const cue = state.broadcast.mediaCue;
     const playing = cue?.matchId === match.id;
-    const video = state.broadcast.media?.reveals?.find(c => c.songId === sel.hostPick);
+    const video = match.hasRevealVideo ?? state.broadcast.media?.reveals?.some(c => c.songId === sel.hostPick);
     const onAir = state.scene === (final ? 'grand-final-announcement' : 'song-selection') && state.tournament.currentMatchId === match.id;
     const hostField = `<form data-host-song class="selection-row">
         ${field('Host track', 'hostPick', charts, lockedHost)}
