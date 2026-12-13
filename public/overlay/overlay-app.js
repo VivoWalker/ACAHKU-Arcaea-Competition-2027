@@ -318,15 +318,20 @@
   function standings(st) {
     const { round, songs } = qualifierInfo(st);
     const q = st.qualifier;
-    const liveRanking = st.derived.qualifierRankings[round];
-    const all = liveRanking.rows;
     const board = st.broadcast.standings;
     const cue = board?.reveal;
+    const revealRoundValid = Boolean(cue?.round && st.derived.qualifierRankings[cue.round]);
     const revealTimeline = Array.isArray(cue?.ids) && Array.isArray(cue?.previous)
       ? R.standingsTimeline(!cue.previous.length, cue.ids.length)
       : null;
-    const inRevealWindow = !cfg.reducedMotion && cue?.round === round && cue.groupIndex === q.currentGroupIndex &&
+    const inRevealWindow = !cfg.reducedMotion && revealRoundValid &&
       Number.isFinite(cue.start) && revealTimeline && now() < cue.start + revealTimeline.end;
+    const displayRound = inRevealWindow ? cue.round : round;
+    const displaySongs = inRevealWindow
+      ? (['revival', 'groupB'].includes(displayRound) ? q.stage2Songs : q.stage1Songs).map(id => chart(st, id))
+      : songs;
+    const liveRanking = st.derived.qualifierRankings[displayRound];
+    const all = liveRanking.rows;
     const snap = inRevealWindow && Array.isArray(cue.snapshot?.rows) ? cue.snapshot : null;
     const liveCompleted = all.filter(r => !r.dq && r.songsPlayed === 3).map((r, i) => ({ ...r, rank: i + 1 }));
     const liveRows = board?.completedOnly ? liveCompleted : all;
@@ -335,7 +340,7 @@
     const finished = snap ? snap.rows.length : liveCompleted.length;
     const hasCutoffTie = snap ? snap.hasCutoffTie : liveRanking.hasCutoffTie;
     const tiedPlayerIds = snap ? snap.tiedPlayerIds : liveRanking.tiedPlayerIds;
-    const confirmedList = snap ? snap.confirmed : (round === 'stage1' ? (q.stage1Qualified || []) : q.seededTop8.map(e => e.playerId));
+    const confirmedList = snap ? snap.confirmed : (displayRound === 'stage1' ? (q.stage1Qualified || []) : q.seededTop8.map(e => e.playerId));
     const confirmed = new Set(confirmedList);
 
     const cutoff = rows[3];
@@ -371,13 +376,13 @@
       <div class="qs-cards">${cue.ids.map(id => row(batch.find(r => r.playerId === id))).join('')}</div>
       <div class="qs-positions">${cut}${rows.map(r => row(r, 'qs-place', batch.includes(r) ? batch.indexOf(r) : '')).join('')}</div>
     </div>` : '';
-    return `<div class="link-match qs" data-round="${round}" data-cue="${active ? cue.start : ''}" data-board-sig="${esc(sig)}">
-      ${top(st, 'Qualifiers　·　' + rounds[round], finished + ' / ' + eligibleCount + '　Completed')}
+    return `<div class="link-match qs" data-round="${displayRound}" data-cue="${active ? cue.start : ''}" data-board-sig="${esc(sig)}">
+      ${top(st, 'Qualifiers　·　' + rounds[displayRound], finished + ' / ' + eligibleCount + '　Completed')}
       <div class="qs-body">
         <div class="qs-head qs-grid">
           <h1>Live Standings</h1>
-          ${[0,1,2].map(i => `<div class="qs-track">${songs[i] ? art(songs[i]) : ''}
-            <div>${title(songs[i]?.title || 'Track 0' + (i + 1))}${matchLevel(songs[i])}</div></div>`).join('')}
+          ${[0,1,2].map(i => `<div class="qs-track">${displaySongs[i] ? art(displaySongs[i]) : ''}
+            <div>${title(displaySongs[i]?.title || 'Track 0' + (i + 1))}${matchLevel(displaySongs[i])}</div></div>`).join('')}
           <strong>Total</strong><div></div>
         </div>
         ${stage}
@@ -461,8 +466,9 @@
         revealFrame = 0;
         const cue = scroll.reveal;
         playBatch(board, cue, R.standingsTimeline(!cue.previous.length, cue.ids.length), () => {
-          const liveSig = standingsBoardSignature(currentState, board.dataset.round, Boolean(currentState.broadcast.standings?.completedOnly));
-          if (liveSig === board.dataset.boardSig) {
+          const liveRound = currentState.derived.activeRound;
+          const liveSig = standingsBoardSignature(currentState, liveRound, Boolean(currentState.broadcast.standings?.completedOnly));
+          if (board.dataset.round === liveRound && liveSig === board.dataset.boardSig) {
             renderedHtml = sceneHtml(currentState, renderedScene);
             animateStandings(false);
           } else {
@@ -1136,7 +1142,6 @@
         const board = activeStage.closest('.qs');
         const cue = currentState.broadcast?.standings?.reveal;
         if (cue && cue.round === board.dataset.round &&
-            cue.groupIndex === currentState.qualifier?.currentGroupIndex &&
             String(cue.start) === board.dataset.cue && !cfg.reducedMotion) {
           return;
         }

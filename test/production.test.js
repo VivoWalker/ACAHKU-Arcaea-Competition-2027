@@ -194,3 +194,36 @@ test('standings reveal freezes a sanitized public snapshot across later edits an
   assert.equal(freshSnap.eligible, 7);
   assert.equal(freshSnap.rows.find(r => r.playerId === firstPlayer.id).scores[0], 10000500);
 });
+
+test('pre-selecting the next qualifier batch mid-reveal preserves the on-air reveal and blocks paging until finished or skipped', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  const groups = buildOperatorState(s).derived.linkPlayGroups;
+  for (let gi = 0; gi < 3; gi++) {
+    s = applyAction(s, { type: 'set-qualifier-group', groupIndex: gi, songSlot: 2 });
+    for (const p of groups[gi].players) {
+      for (let slot = 0; slot < 3; slot++) {
+        s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+      }
+    }
+  }
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 10000 });
+  const revealBefore = structuredClone(buildPublicState(s).broadcast.standings.reveal);
+  assert.equal(revealBefore.groupIndex, 2);
+
+  // Director pre-selects Group 4 while Group 3 reveal is still playing (~3s in).
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 3, songSlot: 0 }, { now: 13000 });
+  assert.equal(s.qualifier.currentGroupIndex, 3);
+  const pubAfter = buildPublicState(s);
+  assert.deepEqual(pubAfter.broadcast.standings.reveal, revealBefore);
+  assert.throws(() => applyAction(s, { type: 'standings-page', command: 'next' }, { now: 13500 }), /batch reveal/);
+
+  const afterFinish = applyAction(s, { type: 'standings-page', command: 'pause' }, { now: pubAfter.broadcast.standings.startedAt });
+  assert.equal(afterFinish.broadcast.standings.startedAt, null);
+
+  const skipped = applyAction(s, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'skip' }, { now: 14000 });
+  assert.equal(skipped.broadcast.standings.reveal, undefined);
+  const paged = applyAction(skipped, { type: 'standings-page', command: 'next' }, { now: 14100 });
+  assert.equal(paged.broadcast.standings.startedAt, null);
+});

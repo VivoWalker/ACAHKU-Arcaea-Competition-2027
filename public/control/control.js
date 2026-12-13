@@ -582,16 +582,18 @@
       const playing = state.broadcast.standings?.startedAt != null;
       const board = state.broadcast.standings;
       const ready = players.some(p => !p.dq) && players.every(p => p.dq || p.scores[d.activeRound].every(Number.isFinite));
-      const replay = board?.reveal?.groupIndex === q.currentGroupIndex && board.reveal.round === d.activeRound;
-      const remaining = replay && Number.isFinite(board?.startedAt) ? board.startedAt - serverNow() : 0;
-      const snapshotRows = remaining > 0 && Array.isArray(board?.reveal?.snapshot?.rows) ? board.reveal.snapshot.rows : null;
+      const reveal = state.scene === 'qualifier-standings' ? board?.reveal : null;
+      const sameGroupReveal = Boolean(reveal && reveal.groupIndex === q.currentGroupIndex && reveal.round === d.activeRound);
+      const remaining = reveal && Number.isFinite(board?.startedAt) ? board.startedAt - serverNow() : 0;
+      const revealActive = remaining > 0;
+      const snapshotRows = revealActive && Array.isArray(reveal?.snapshot?.rows) ? reveal.snapshot.rows : null;
       const count = snapshotRows
         ? snapshotRows.length
         : d.qualifierRankings[d.activeRound].rows.filter(r => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
       const buttons = [
         '<button class="btn" data-cue="qualifier-standings">即時排名</button>',
-        `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${replay ? '重播本組' : '播放本組排名'}</button>`,
-        replay ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : '',
+        `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${sameGroupReveal ? '重播本組' : '播放本組排名'}</button>`,
+        reveal ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : '',
       ];
       if (state.scene === 'qualifier-standings' && count > 8) {
         buttons.push(
@@ -616,11 +618,11 @@
       controls.querySelectorAll('[data-rank-view]').forEach(button => {
         button.onclick = () => take({ scene: 'qualifier-standings', standingsView: button.dataset.rankView });
       });
-      if (replay) {
+      if (reveal) {
         const skip = controls.querySelector('[data-rank-view="skip"]');
         const pages = controls.querySelectorAll('[data-page]');
-        skip.hidden = !(remaining > 0);
-        if (remaining > 0) {
+        skip.hidden = !revealActive;
+        if (revealActive) {
           pages.forEach(button => { button.disabled = true; });
           standingsTimer = setTimeout(() => {
             standingsTimer = 0;
