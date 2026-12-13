@@ -67,6 +67,7 @@ test('OBS alpha windows fit the canvas without overlap and remain when frame dec
   ]) {
     const markup = window.StudioCapture.apertures({ qualifier: { currentGroupIndex: 0 }, derived: { linkPlayGroups: [{ players: Array(count) }] }, broadcast: { captureMode: { [scope]: mode }, showCaptureFrames: false } }, scope);
     const windows = [...markup.matchAll(/data-aperture-window="[^"]+" x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"/g)];
+    assert.equal(markup.includes('id="lane-tint"'), scope === 'qualifier');
     assert.equal(windows.length, count);
     assert.doesNotMatch(markup, /feed-rim/);
     const seen = [];
@@ -81,6 +82,8 @@ test('OBS alpha windows fit the canvas without overlap and remain when frame dec
     }
     if (count === 3) {
       assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[44, 293, 592, 444], [664, 293, 592, 444], [1284, 293, 592, 444]]);
+    } else if (scope === 'qualifier') {
+      assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[242, 251, 704, 528], [974, 251, 704, 528]]);
     } else {
       assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[48, 223, 848, 636], [1024, 223, 848, 636]]);
     }

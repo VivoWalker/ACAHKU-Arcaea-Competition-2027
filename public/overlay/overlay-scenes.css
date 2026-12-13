@@ -211,11 +211,11 @@ img { display: block; object-fit: cover; }
 .prior-total small {color:var(--edge);font:500 24px var(--arc-font-display);letter-spacing:2px}
 .prior-total output {font:400 58px var(--arc-font-score)}
 
-.trio:not(.frameless) .lane::before,.trio:not(.frameless) .lane::after {
+.qualifier-lanes:not(.frameless) .lane::before,.qualifier-lanes:not(.frameless) .lane::after {
   content:"";position:absolute;inset:-7px 0 auto;height:5px;
   background:linear-gradient(90deg,var(--edge),transparent 76%);
 }
-.trio:not(.frameless) .lane::after {inset:auto 0 -7px;transform:rotate(180deg)}
+.qualifier-lanes:not(.frameless) .lane::after {inset:auto 0 -7px;transform:rotate(180deg)}
 
 .link-vs,.link-gap {position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;isolation:isolate}
 .link-vs {top:541px;width:100px;font:italic 48px/86px ArcaeaGeosans;filter:drop-shadow(0 2px 3px #30173499)}

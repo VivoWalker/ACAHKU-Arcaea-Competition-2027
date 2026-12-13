@@ -124,24 +124,21 @@
 
   function qualifierMatch(st) {
     const { group, round, songs, slot } = qualifierInfo(st);
-    const pair = group.players.length === 2;
     const frames = st.broadcast.showCaptureFrames !== false;
-    const areas = window.StudioCapture.windows(pair ? 2 : 3);
+    const areas = window.StudioCapture.windows('qualifier', group.players.length);
     const players = areas.map(({ i, x, y, w, h }) => {
       const p = group.players[i];
       const total = R.previousTrackTotal(p?.scores?.[round] || [], slot, st.broadcast.liveScores?.[p?.id]);
       const value = p?.dq ? 'DQ' : score(total);
-      const nameplate = `<div class="link-player${pair ? ' player-' + i : ''}">
+      const nameplate = `<div class="link-player">
         <b><small>${esc(checkIn(p))}</small></b><span>${esc(p?.name || 'TBD')}</span>
-        ${pair && slot ? `<output>${value}</output>` : ''}
       </div>`;
-      if (pair) return nameplate;
       return `<div class="lane lane-${i}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">
         ${nameplate}
         ${slot ? `<div class="prior-total"><small>TOTAL</small><output>${value}</output></div>` : ''}
       </div>`;
     }).join('');
-    return `<div class="link-match ${pair ? 'webcam' : 'trio'} ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
+    return `<div class="link-match qualifier-lanes ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
       ${window.StudioCapture.apertures(st, 'qualifier')}
       ${matchHeader(st, 'Qualifiers　·　' + rounds[round] + '　·　' + group.label, slot)}
       ${players}

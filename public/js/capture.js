@@ -5,23 +5,31 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
   // These are the inside edges of the OBS openings on the 1920 × 1080 canvas.
-  function windows(count) {
-    return Array.from({ length: count }, (_, i) => count === 3
-      ? { i, x: 44 + 620 * i, y: 293, w: 592, h: 444 }
-      : { i, x: 48 + 976 * i, y: 223, w: 848, h: 636 });
+  function windows(scope, count) {
+    if (scope !== 'qualifier') {
+      return [48, 1024].map((x, i) => ({ i, x, y: 223, w: 848, h: 636 }));
+    }
+    const pair = count === 2;
+    const w = pair ? 704 : 592;
+    const h = w * 3 / 4;
+    const n = pair ? 2 : 3;
+    const gap = 28;
+    const left = (1920 - n * w - (n - 1) * gap) / 2;
+    return Array.from({ length: n }, (_, i) => ({
+      i, x: left + (w + gap) * i, y: 515 - h / 2, w, h,
+    }));
   }
 
   function apertures(state, scope) {
     const group = state.derived?.linkPlayGroups?.[state.qualifier?.currentGroupIndex];
-    const trio = scope === 'qualifier' && group?.players.length !== 2;
-    const areas = windows(trio ? 3 : 2);
+    const areas = windows(scope, group?.players.length);
     const mask = areas.map(({ i, x, y, w, h }) =>
       `<rect data-aperture-window="capture-${i + 1}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`).join('');
     const frames = state.broadcast?.showCaptureFrames === false ? '' : areas.map(({ i, x, y, w, h }) =>
       `<rect class="feed-rim feed-${i}" x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}"/>
        <path class="feed-corners feed-${i}" d="M${x - 2} ${y + 24}v-26h48 M${x + w + 2} ${y + h - 24}v26h-48"/>`).join('');
     // Mask both background images as one layer to keep the OBS windows transparent.
-    const backdrop = trio ? `
+    const backdrop = scope === 'qualifier' ? `
       <defs>
         <linearGradient id="lane-tint">
           <stop stop-color="#426793" stop-opacity=".19"/>
@@ -62,7 +70,7 @@
       slot.capture === draft.slots[i].capture.trim())) draft = null;
     const inputs = draft?.slots || slots;
     const qualifier = scope === 'qualifier';
-    const areas = windows(slots.length);
+    const areas = windows(scope, slots.length);
     const number = slot => slot.checkInNo == null ? '—' : '#' + esc(slot.checkInNo);
     const active = slots.filter((item) => item.playerId && !item.dq);
     const ready = active.length && active.every((item) => item.capture);
