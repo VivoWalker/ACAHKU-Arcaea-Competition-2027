@@ -89,13 +89,16 @@
     return prior.reduce((sum, value) => sum + value, 0);
   }
 
-  // All OBS clients and the director use the same server-time page boundary.
-  function standingsPage(board, count, now) {
-    const pages = Math.max(1, Math.ceil((count - 4) / 4));
-    const offset = Number.isSafeInteger(board?.page) && board.page >= 0 ? board.page : 0;
-    const elapsed = Number.isFinite(board?.startedAt) ? Math.max(0, now - board.startedAt) : 0;
-    const page = (offset + Math.floor(elapsed / 10000)) % pages;
-    return { page, pages, remaining: 10000 - elapsed % 10000 };
+  // Time is shared across OBS and the desk. Smoothstep starts and ends at rest.
+  function standingsScroll(board, count, now) {
+    const distance = Math.max(0, count - 8);
+    const duration = Math.max(6000, distance * 1600);
+    const hold = 5000;
+    const saved = Number.isFinite(board?.elapsed) ? board.elapsed : 0;
+    const running = Number.isFinite(board?.startedAt);
+    const elapsed = Math.min(hold + duration, Math.max(0, saved + (running ? now - board.startedAt : 0)));
+    const t = Math.max(0, (elapsed - hold) / duration);
+    return { elapsed, hold, duration, distance, offset: distance * t * t * (3 - 2 * t) };
   }
 
   function formatScore(n) {
@@ -311,7 +314,7 @@
     sumJudgements,
     computeScoreFromJudgements,
     previousTrackTotal,
-    standingsPage,
+    standingsScroll,
     formatScore,
     formatScoreDiff,
     computeGrade,

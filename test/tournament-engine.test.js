@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ScoreRules } from '../lib/load-umd.js';
 import assert from 'node:assert/strict';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
 import {
@@ -493,23 +494,37 @@ test('qualifier batches preserve call order without leaving a solo competitor', 
   assert.throws(() => applyAction(state, { type: 'set-qualifier-batch-size', size: 2 }), /before drawing/);
 });
 
-test('qualifier standings rotate below the top four and manual paging holds until resumed', () => {
+test('standings hold, accelerate and ease to a permanent stop at the last row', () => {
+  const position = (elapsed, count = 13) => ScoreRules.standingsScroll({ startedAt: 0 }, count, elapsed).offset;
+  assert.equal(position(5000), 0);
+  assert.ok(position(6000) > 0);
+  assert.ok(position(6000) < position(9000) - position(8000));
+  assert.equal(position(9000), 2.5);
+  assert.ok(position(13000) - position(12000) < position(10000) - position(9000));
+  assert.equal(position(13000), 5);
+  assert.equal(position(60000), 5);
+  assert.equal(position(60000, 8), 0);
+  assert.equal(position(60000, 9), 1);
+});
+
+test('standings pause and resume at the same offset, with bounded manual steps and replay', () => {
   let s = seedPlayers(createDefaultArcaeaState(), 13);
   const cue = (scene) => { s = applyAction(s, { type: 'set-scene', scene }, { now: 1000 }); };
   const page = (command, now) => { s = applyAction(s, { type: 'standings-page', command }, { now }); };
+  const position = now => ScoreRules.standingsScroll(buildPublicState(s).broadcast.standings, 13, now).offset;
   cue('qualifier-standings');
   const before = structuredClone(s.qualifier);
-  page('pause', 11000);
-  assert.deepEqual(buildPublicState(s).broadcast.standings, { page: 1, startedAt: null });
-  page('next', 44000);
-  assert.equal(s.broadcast.standings.page, 2);
-  page('next', 45000);
-  assert.equal(s.broadcast.standings.page, 0);
-  page('previous', 46000);
-  assert.equal(s.broadcast.standings.page, 2);
-  page('play', 48000);
-  page('pause', 58000);
-  assert.equal(s.broadcast.standings.page, 0);
+  page('pause', 10000);
+  assert.equal(position(44000), 2.5);
+  page('play', 45000);
+  assert.equal(position(45000), 2.5);
+  assert.equal(position(49000), 5);
+  page('next', 50000);
+  assert.equal(position(51000), 5);
+  page('previous', 52000);
+  assert.ok(Math.abs(position(53000) - 1) < 1e-8);
+  page('restart', 54000);
+  assert.equal(position(58000), 0);
   assert.deepEqual(s.qualifier, before);
   assert.throws(() => page('invalid', 59000), /Unknown standings/);
   cue('qualifier-match');

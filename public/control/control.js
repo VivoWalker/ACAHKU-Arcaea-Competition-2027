@@ -575,9 +575,10 @@
       const playing = state.broadcast.standings?.startedAt != null;
       controls.innerHTML = '<button class="btn" data-cue="qualifier-standings">即時排名</button>';
       if (state.scene === 'qualifier-standings' && d.qualifierRankings[d.activeRound].rows.length > 8) {
-        controls.innerHTML += `<button class="btn" data-page="previous">上一頁</button>
-          <button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停輪播' : '自動輪播'}</button>
-          <button class="btn" data-page="next">下一頁</button>`;
+        controls.innerHTML += `<button class="btn" data-page="previous">上移四名</button>
+          <button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停捲動' : '繼續捲動'}</button>
+          <button class="btn" data-page="next">下移四名</button>
+          <button class="btn" data-page="restart">從頭播放</button>`;
         controls.querySelectorAll('[data-page]').forEach(button => {
           button.onclick = () => postAction('standings-page', { command: button.dataset.page });
         });

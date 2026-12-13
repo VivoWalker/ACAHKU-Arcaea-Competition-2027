@@ -97,23 +97,16 @@
       <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
   }
 
-  let pageTimer;
+  let scrollFrame;
   let lastBoard;
   function standings(st) {
     const { round, songs } = qualifierInfo(st);
     const q = st.qualifier;
     const { rows, hasCutoffTie, tiedPlayerIds } = st.derived.qualifierRankings[round];
-    const board = st.broadcast.standings;
-    const { page, pages, remaining } = R.standingsPage(board, rows.length, now());
-    if (pages > 1 && Number.isFinite(board?.startedAt)) {
-      pageTimer = setTimeout(() => {
-        if (targetScene === 'qualifier-standings') paint();
-      }, remaining + 15);
-    }
     const eligible = rows.filter(r => !r.dq);
     const finished = eligible.filter(r => r.songsPlayed === 3).length;
     const confirmed = new Set(round === 'stage1' ? q.stage1Qualified : q.seededTop8.map(e => e.playerId));
-    const visible = rows.slice(0, 4).concat(rows.slice(4 + page * 4, 8 + page * 4));
+
     const cutoff = rows[3];
     function row(r) {
       const tie = hasCutoffTie && tiedPlayerIds.includes(r.playerId) && r.total === cutoff?.total;
@@ -123,14 +116,14 @@
         r.songsPlayed < 3 ? r.songsPlayed + ' / 3' : '';
       return `<div class="qs-row qs-grid ${r.dq ? 'dq' : tie ? 'tie' : r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
           data-id="${esc(r.playerId)}" data-rank="${r.rank}">
-        <i>${r.dq || !r.songsPlayed ? '–' : r.rank}</i>
+        <i>${r.dq || !r.songsPlayed ? '–' : String(r.rank).padStart(2, '0')}</i>
         <div class="qs-player"><b>${esc(checkIn(player(st, r.playerId)))}</b>${title(r.name)}</div>
         ${r.scores.map(value => `<div class="qs-score">${score(value)}</div>`).join('')}
         <output data-total="${r.songsPlayed && !r.dq ? r.total : ''}">${r.dq || !r.songsPlayed ? '—' : score(r.total)}</output>
         <small>${status}</small>
       </div>`;
     }
-    return `<div class="link-match qs" data-round="${round}" data-page="${page}">
+    return `<div class="link-match qs" data-round="${round}">
       ${top(st, 'Qualifiers　·　' + rounds[round], finished + ' / ' + eligible.length + '　Completed')}
       <div class="qs-body">
         <div class="qs-head qs-grid">
@@ -139,77 +132,117 @@
             <div>${title(songs[i]?.title || 'Track 0' + (i + 1))}${matchLevel(songs[i])}</div></div>`).join('')}
           <strong>Total</strong><div></div>
         </div>
-        ${visible.slice(0,4).map(row).join('')}
+        ${rows.slice(0,4).map(row).join('')}
         ${rows.length >= 4 ? '<div class="qs-cut"><b>Top 4</b></div>' : ''}
-        ${visible.slice(4).map(row).join('')}
+        <div class="qs-window"><div class="qs-roll">${rows.slice(4).map(row).join('')}</div></div>
         ${!rows.length ? '<p>Awaiting players</p>' : ''}
       </div>
-      <footer>${pages > 1 ? `Page　${page + 1} / ${pages}` : ''}</footer>
+
     </div>`;
   }
 
-  function animateStandings() {
+  function animateStandings(replaced) {
     const board = viewport.querySelector('.qs');
+    const roll = board.querySelector('.qs-roll');
+    const items = [...board.querySelectorAll('.qs-body > .qs-row, .qs-roll > .qs-row')];
     const key = JSON.stringify([currentState.eventId, currentState.qualifier.drawnAt, board.dataset.round]);
     const before = lastBoard?.key === key ? lastBoard : null;
-    const rows = new Map();
-    for (const el of board.querySelectorAll('.qs-row')) {
-      const output = el.querySelector('output');
-      rows.set(el.dataset.id, { el, output, y: el.offsetTop, rank: +el.dataset.rank, value: output.dataset.total });
-    }
-    // Retain only the last on-air positions and scores across a cut to gameplay.
-    lastBoard = { key, rows: new Map([...rows].map(([id, { y, rank, value }]) => [id, { y, rank, value }])) };
-    if (cfg.reducedMotion) return;
-    const ease = 'cubic-bezier(.22,.72,.2,1)';
-    for (const [id, { el, output, y, rank, value }] of rows) {
-      const old = before?.rows.get(id);
-      if (!old) {
-        el.animate([{ opacity: 0, transform: 'translateX(45px)' }, { opacity: 1, transform: 'none' }],
-          { duration: 490, delay: (rank - 1) % 4 * 70, easing: ease, fill: 'backwards' });
-        continue;
+    if (!before) replaced = true;
+    const rowHeight = items[0]?.offsetHeight || 0;
+    const scroll = currentState.broadcast.standings;
+    const start = performance.now();
+    const from = before?.offset ?? 0;
+    const initial = R.standingsScroll(scroll, items.length, now());
+    const seek = !cfg.reducedMotion && !replaced && Math.abs(initial.offset - from) > .08;
+    const smooth = t => t * t * (3 - 2 * t);
+    const moving = replaced ? [] : before.moving;
+    const motionStart = replaced ? start : before.motionStart;
+    const body = board.querySelector('.qs-body');
+    const edge = roll.parentElement.offsetTop;
+    const bottom = edge + rowHeight * 4;
+    const visibility = top => Math.max(0, Math.min(1, (top + rowHeight - edge) / rowHeight, (bottom - top) / rowHeight));
+    if (replaced) {
+      const rows = new Map();
+      // Keep inert templates for the previous on-air list, never a running animation.
+      for (const el of items) {
+        const rank = +el.dataset.rank;
+        const y = rank <= 4 ? el.offsetTop : edge + (rank - 5) * rowHeight;
+        rows.set(el.dataset.id, { rank, y, template: el.cloneNode(true) });
       }
-      if (old.y !== y) {
-        // Keep old rank and cutoff colours until the plates actually move.
-        const label = el.querySelector('i');
-        const status = el.querySelector('small');
-        const finalRank = label.textContent;
-        const above = el.classList.contains('above');
-        label.textContent = old.value ? old.rank : '–';
-        el.classList.toggle('above', old.rank <= 4 && !!old.value);
-        status.style.visibility = 'hidden';
-        setTimeout(() => {
-          label.textContent = finalRank;
-          el.classList.toggle('above', above);
-          status.style.visibility = '';
-        }, 2200);
-        if (rank > old.rank) {
-          el.animate([{ opacity: 1 }, { opacity: .22, offset: .3 }, { opacity: 1 }],
-            { delay: 1250, duration: 1450 });
+      lastBoard = { key, rows, offset: 0, moving, motionStart };
+      for (const el of cfg.reducedMotion ? [] : items) {
+        const old = before?.rows.get(el.dataset.id);
+        const current = rows.get(el.dataset.id);
+        if (!old) {
+          el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480 });
+          continue;
         }
-        el.animate([{ transform: 'translateY(' + (old.y - y) + 'px)' }, { transform: 'none' }],
-          { duration: 1150, delay: 1450, easing: ease, fill: 'backwards' });
-      }
-      if (old.value === value || !value) continue;
-      el.style.zIndex = '2';
-      el.classList.add('qs-moving');
-      el.querySelectorAll('.qs-score').forEach((cell, i) => {
-        cell.animate([{ opacity: .2 }, { opacity: 1 }], { delay: i * 210, duration: 410, fill: 'backwards' });
-      });
-      el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.45)', offset: .4 }, { filter: 'brightness(1)' }],
-        { duration: 3600, easing: 'ease-in-out' });
-      const start = performance.now();
-      function count(time) {
-        if (!el.isConnected) return;
-        const t = Math.min(1, Math.max(0, (time - start - 200) / 1150));
-        output.textContent = score(+old.value + (value - old.value) * (1 - (1 - t) ** 3));
-        if (t < 1) requestAnimationFrame(count);
-      }
-      count(start);
-      if (old.rank > 4 && rank <= 4) {
-        board.querySelector('.qs-cut')?.animate([{ opacity: 1 }, { opacity: .35 }, { opacity: 1 }],
-          { delay: 1900, duration: 780 });
+        if (old.template.isEqualNode(current.template)) continue;
+        const y = old.y - (old.rank > 4 ? from * rowHeight : 0);
+        const end = current.y - (current.rank > 4 ? initial.offset * rowHeight : 0);
+        if (Math.min(y, end) >= bottom) continue;
+        // Move outside the credits mask so a player can cross the cutoff intact.
+        const layer = document.createElement('div');
+        layer.className = 'qs-flight';
+        const prior = old.template;
+        const next = current.template.cloneNode(true);
+        const output = next.querySelector('output');
+        const prevOutput = prior.querySelector('output');
+        const climbing = current.rank < old.rank;
+        layer.style.zIndex = climbing ? 3 : 2;
+        layer.append(prior, next);
+        body.append(layer);
+        el.style.visibility = 'hidden';
+        moving.push({ el, layer, prior, next, output, prevOutput, current, y, climbing,
+          changedRank: old.rank !== current.rank, oldRank: old.rank });
       }
     }
+
+    cancelAnimationFrame(scrollFrame);
+    function frame(time) {
+      if (!board.isConnected) return;
+      const age = Math.max(0, time - motionStart);
+      const seekAge = Math.max(0, time - start);
+      const clock = R.standingsScroll(scroll, items.length, now());
+      let offset = clock.offset;
+      if (seek) offset = from + (offset - from) * smooth(Math.min(1, seekAge / 650));
+      if (cfg.reducedMotion && scroll?.startedAt != null) offset = Math.min(clock.distance, 4 * Math.floor(clock.elapsed / 8000));
+      lastBoard.offset = offset;
+      roll.style.transform = 'translate3d(0,' + (-offset * rowHeight) + 'px,0)';
+      // Fade the disappearing edge only while there are more rows to roll.
+      const fade = Math.max(0, Math.min(1, offset * 2, (clock.distance - offset) * 2));
+      roll.parentElement.style.setProperty('--fade', fade * rowHeight * .85 + 'px');
+      for (const item of moving) {
+        const { el, layer, prior, next, output, prevOutput, current, y, climbing, changedRank, oldRank } = item;
+        const progress = smooth(Math.min(1, Math.max(0, (age - 1150) / 1450)));
+        const mix = smooth(Math.min(1, Math.max(0, (age - (changedRank ? 1380 : 0)) / 900)));
+        const dest = current.y - (current.rank > 4 ? offset * rowHeight : 0);
+        const source = oldRank > 4 ? Math.min(bottom, Math.max(edge - rowHeight, y)) : y;
+        const pos = source + (dest - source) * progress;
+        layer.style.transform = 'translateY(' + pos + 'px)';
+        const dim = changedRank && !climbing ? 1 - .72 * Math.sin(Math.PI * progress) : 1;
+        const enter = oldRank > 4 ? visibility(y) : 1;
+        const exit = current.rank > 4 ? visibility(dest) : 1;
+        layer.style.opacity = dim * (enter + (exit - enter) * progress);
+        layer.style.backgroundColor = 'rgba(250,247,255,' + Math.sin(Math.PI * progress) + ')';
+        prior.style.opacity = 1 - mix;
+        next.style.opacity = mix;
+        if (output.dataset.total && output.dataset.total !== prevOutput.dataset.total) {
+          const a = +prevOutput.dataset.total;
+          const b = +output.dataset.total;
+          const value = score(a + (b - a) * smooth(Math.min(1, age / 1150)));
+          if (output.textContent !== value || prevOutput.textContent !== value) output.textContent = prevOutput.textContent = value;
+        }
+        if (age >= 2600) {
+          el.style.visibility = '';
+          layer.remove();
+        }
+      }
+      if (age >= 2600) moving.length = 0;
+      const playing = scroll?.startedAt != null && offset < clock.distance;
+      if (moving.length || (seek && seekAge < 650) || playing) scrollFrame = requestAnimationFrame(frame);
+    }
+    frame(start);
   }
 
   function qualifierWaiting(st) {
@@ -760,7 +793,7 @@
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
   function revealResults() {
-    if (renderedScene === 'qualifier-standings') animateStandings();
+
     if (renderedScene === 'bracket') window.BracketMap.resume(viewport);
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
@@ -799,7 +832,7 @@
   function paint() {
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
-    clearTimeout(pageTimer);
+
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
     // Capture only the already visible map, before rendering the confirmed draw.
@@ -811,6 +844,7 @@
       animateSelection();
       renderedHtml = html;
     }
+    if (renderedScene === 'qualifier-standings') animateStandings(replaced);
     const covered = transition.getState() === 'COVERED';
     if (renderedScene === 'bracket' && bracketCue) {
       // Measure and prepare the plates behind the shutter, before its first open frame.
