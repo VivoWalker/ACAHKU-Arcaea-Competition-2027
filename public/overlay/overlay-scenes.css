@@ -299,71 +299,106 @@ img { display: block; object-fit: cover; }
 .picks .song-row>div:not(.secret) {flex:none;width:100%}
 
 
-/* Eight drawn charts stay visible, including the last two roulette candidates. */
-.selection {display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:528px 1fr;gap:34px}
-.selection aside {display:grid;grid-template-rows:1fr 148px 148px 78px;gap:10px}
-.focus-chart,.decision,.host-track {background:var(--panel);padding:15px 26px;clip-path:var(--edge)}
-.focus-chart {text-align:center}
+/* Song selection uses the same native 1920 × 1080 stage as gameplay. */
+:is([data-scene="song-selection"],[data-scene="grand-final-announcement"]) #sceneBg {
+  background:linear-gradient(105deg,#ded7ff22,#fff7fcaa 34%,#fffafdde 48%,#f8f6ffea 88%,#eee5ffad),
+    url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+}
+#sceneViewport .selection {
+  inset:62px 0 0;font:400 30px/1.2 var(--arc-font-ui);color:#382143;
+}
+.selection .title {font:inherit}
+.draw-main {height:836px;background:linear-gradient(transparent 55%,#fff9 75%,#f8f2ffce);display:grid;grid-template-columns:800px 1fr;align-items:center;padding-right:56px}
+.focus-chart {text-align:center;padding:0 54px;text-shadow:0 1px 6px white}
 .jacket-frame {
-  width:312px; height:312px; margin:0 auto 6px; padding:15px;
-  background:url('/assets/arcaea/song-select/song_jacket_back_dark.png') center/contain no-repeat;
+  width:502px;height:502px;margin:0 auto 20px;padding:22px;
+  background:url('/assets/arcaea/song-select/song_jacket_back_light.png') center/contain no-repeat;
 }
-[data-theme="light"] .jacket-frame {background-image:url('/assets/arcaea/song-select/song_jacket_back_light.png')}
-.jacket-frame .jacket {width:100%; transform:rotate(-4deg); border:1px solid white}
-.decision {border-left:6px solid var(--accent)}
-.decision+.decision {border-color:#dcafff}
-.host-track,.entry-head {display:flex;gap:12px;align-items:center;justify-content:space-between}
-.host-track {color:var(--gold)}
-.selection p {font-size:25px;margin-top:4px}
-#poolGrid {display:grid;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:14px}
-.draw-card {
-  --stripe:#392e4a; position:relative; isolation:isolate; display:flex; align-items:center;
-  padding:0 24px 0 0; color:var(--ink); background:#f5f0fa; border:0; box-shadow:inset 0 -3px #957799,inset 0 3px #957799;
-  font:inherit; text-align:left; cursor:pointer;
-  clip-path:polygon(58px 0,100% 0,100% 100%,58px 100%,0 50%);
-}
-.draw-card::before {
-  content:""; position:absolute; inset:0; z-index:-1; opacity:.32;
-  background:url('/assets/arcaea/song-select/song_cell_right.png') right center/auto 100% no-repeat;
-}
-.draw-card>div {flex:1}
-.draw-card .jacket {
-  height:100%; aspect-ratio:auto; width:238px; margin-right:8px;
-  clip-path:polygon(0 0,100% 0,calc(100% - 58px) 50%,100% 100%,0 100%);
-}
-.draw-card .entry-head {justify-content:flex-end}
-.draw-card .entry-head span {background:var(--stripe);color:white;padding:4px 24px;clip-path:var(--slant)}
-.draw-card .level {
-  position:absolute; top:0; left:0; width:167px; height:50%; padding:0; display:grid; place-items:center;
-  text-align:center; text-shadow:0 1px 4px #20132c,0 0 2px #20132c;
-  background:var(--corner,url('/assets/arcaea/song-select/song_cell_corner_2.png')) left center/100% 100% no-repeat;
-  clip-path:none;
-}
-.draw-card .PST {--corner:url('/assets/arcaea/song-select/song_cell_corner_0.png')}
-.draw-card .PRS {--corner:url('/assets/arcaea/song-select/song_cell_corner_1.png')}
-.draw-card .BYD {--corner:url('/assets/arcaea/song-select/song_cell_corner_3.png')}
-.draw-card .ETR {--corner:url('/assets/arcaea/song-select/song_cell_corner_4.png')}
-.draw-card .INS {--corner:linear-gradient(135deg,#83556e,#281937 58%,#634a69);clip-path:polygon(0 0,100% 0,65% 100%,0 100%)}
-.draw-card .title {margin-top:10px;font-size:31px}
-#sceneViewport :is(.focus-chart,.draw-card) .title {
-  line-height:1.3;white-space:normal;overflow-wrap:anywhere;
+.jacket-frame .jacket {width:100%;transform:rotate(-4deg);box-shadow:0 5px 18px #25183280;border:3px solid white}
+#sceneViewport .focus-chart .title {
+  font-size:60px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
 }
-.draw-card p {color:#534160}
-.draw-card.banned {--stripe:#883451}
-.banned .jacket {opacity:.45}
-.draw-card.picked {--stripe:#16646e}
-.draw-card.active,.draw-card:hover:not(:disabled),.draw-card:focus-visible {background:#aff3f8}
-.draw-card.winner {background:var(--gold);color:var(--ink)}
-.spinning {grid-template-columns:1fr;grid-template-rows:68px 1fr}
-.spinning .title {font-size:38px}
+.focus-chart p {font-size:36px;color:#674f73;margin:6px 0 16px}
+.draw-spec {
+  position:relative;display:flex;justify-content:center;align-items:center;gap:36px;
+  border-top:1px solid #66346788;padding-top:16px;font:500 24px/1.3 var(--arc-font-display);
+}
+.draw-spec span {color:#392346}
+.draw-lineup .match-level {margin:8px auto 0}
+.draw-spec::before {content:"";position:absolute;left:50%;top:-6px;width:10px;height:10px;transform:rotate(45deg);background:white;border:1px solid #693973}
+.draw-wait {font-size:54px;padding:84px 0;background:linear-gradient(90deg,transparent,#ffffffbf,transparent)}
+#poolGrid {display:grid;grid-template-rows:repeat(8,98px)}
+.draw-card {
+  display:grid;grid-template-columns:68px 92px 1fr 144px 192px;align-items:center;
+  position:relative;overflow:hidden;border:0;border-bottom:1px solid #5c3c6959;
+  background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;
+}
+.draw-card:disabled {opacity:1;cursor:default}
+.draw-card:is(.active,.winner,.focused,:enabled:hover) {
+  background:linear-gradient(100deg,transparent,#f6edff99 24%,#e8caffb8 83%,#f6e4ff99);
+  box-shadow:inset 0 -3px #9f56c9;
+}
+.draw-card:is(.active,.winner,.focused)::after {content:"✦";position:absolute;right:0;bottom:-12px;color:#a634de;text-shadow:0 0 8px white}
+.draw-card i {font:400 38px var(--arc-font-score);color:#72657c;text-align:center}
+.draw-art {width:86px;height:86px;position:relative;display:grid;place-items:center;box-shadow:0 2px 6px #38214252;background:#f3edf5}
+.draw-art img {width:100%;height:100%;border:1px solid white}
+.draw-card.banned .draw-art img {filter:grayscale(1);opacity:.78}
+.banned .draw-art::after {content:"";position:absolute;left:0;bottom:0;width:141%;height:3px;background:#b21443;transform-origin:0 100%;transform:rotate(-45deg)}
+.draw-card .title {font-size:36px}
+.draw-card p {font-size:22px;color:#675873}
+.draw-card>div:nth-child(3) {padding:0 18px}
+/* Scale the entire gameplay badge so its level and texture stay aligned. */
+.draw-level {display:grid;place-content:center;height:94px}
+.draw-level .match-level {transform:scale(.73)}
+.draw-spec .draw-level {width:146px}
+.side-0 {--tone:#106183;--shine:#86efff}
+.side-1 {--tone:#72298c;--shine:#f2acff}
+.draw-status {display:flex;align-items:center;justify-content:center;gap:24px;color:var(--tone);font:500 26px var(--arc-font-display);letter-spacing:3px}
+.banned .draw-status {color:#a3184a}
+.draw-status b {position:relative;display:grid;place-items:center;width:44px;height:44px;font:400 32px var(--arc-font-score);letter-spacing:0}
+.draw-status b::before,.draw-lock b::before {content:"";position:absolute;inset:0;transform:rotate(45deg);border:2px solid}
+.draw-blank {width:72px;height:1px;background:#665076;justify-self:center}
+.draw-reel {position:absolute;inset:0;pointer-events:none}
+.draw-reel>div {display:flex;align-items:center;gap:24px;height:100%;padding-left:68px;background:#f8f5fc;border-bottom:1px solid #dacde2}
+.draw-reel img {width:86px}
+.draw-footer {
+  height:182px;display:grid;grid-template-columns:1fr 252px 1fr;align-items:center;padding:0 32px;
+  color:white;background:linear-gradient(100deg,#222548b0,#38223ebe,#372341cf),url('/assets/arcaea/bg/bg_select_dark.jpg') center 71%/cover;
+  border-top:3px solid white;box-shadow:0 -2px 12px #a567c5,inset 0 2px 8px #dbb9ff;
+}
+.draw-player {display:grid;grid-template-columns:108px 1fr 134px;gap:20px;align-items:center;padding:0 16px}
+.draw-player.side-1 {grid-template-columns:134px 1fr 108px}
+.draw-player.side-1 b {grid-column:3;grid-row:1}
+.draw-player.side-1>div:nth-child(2) {grid-column:2;grid-row:1}
+.draw-player b {justify-self:center;text-shadow:0 2px 4px #190e21}
+.draw-player b span {max-width:72px}
+.draw-lock b::before {border-color:white;box-shadow:0 0 12px var(--shine),inset 0 0 14px var(--shine)}
+.draw-player .title {font-size:38px;border-bottom:1px solid #ffffff6e;margin-bottom:7px;padding-bottom:4px}
+.draw-player>div>div {display:flex;align-items:center;gap:12px;font-size:24px;line-height:1.4}
+.draw-player span {color:white}
+.draw-player small {flex:none;width:62px;color:var(--shine);font:500 20px var(--arc-font-display);letter-spacing:1px}
+.draw-player img,.empty-pick {width:134px;height:134px;border:2px solid #fff9}
+.empty-pick {display:grid;place-items:center;color:#ffffff88}
+.draw-lock {--shine:#eca6ff;text-align:center}
+.draw-lock b {display:block;position:relative;width:68px;height:68px;margin:12px auto 26px;background:url('/assets/arcaea/song-select/song_cell_lock.png') center/contain no-repeat}
+.reveal-emblem {position:absolute;left:calc(50% - 34px);bottom:38px;color:white;pointer-events:none}
+.draw-lock img {width:98px;margin:0 auto 10px}
+#sceneViewport .draw-lock span {display:block;color:white;font-size:26px;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
+.draw-lineup {
+  position:absolute;inset:0 0 182px;display:grid;grid-template-columns:repeat(3,550px);gap:48px;justify-content:center;
+  align-items:center;text-align:center;background:linear-gradient(#fff9,#f7f3ffdf),url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+}
+.draw-lineup .jacket {width:470px;margin:28px auto;border:3px solid white;box-shadow:0 4px 14px #42285766}
+.draw-lineup .title {font-size:40px}
+.draw-lineup p {color:#594263;font-size:26px;margin:6px auto 18px}
 
 /* Result scenes share the same backdrop and mirrored score ribbons. */
 :is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) #sceneBg {
   background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;
 }
-:is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar {font:400 28px var(--arc-font-ui)}
-:is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong {font-weight:400}
+:is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar {font:400 28px var(--arc-font-ui)}
+:is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong {font-weight:400}
 #sceneViewport :is(.results,.totals) {
   inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
   background:
@@ -435,13 +470,13 @@ img { display: block; object-fit: cover; }
   display:flex;align-items:center;justify-content:center;gap:14px;height:178px;padding-top:12px;
   color:white;text-align:left;text-shadow:0 2px 4px #190e21;
 }
-.total-player b {
+.total-player b,.draw-player b {
   flex:none;width:120px;height:120px;display:grid;place-items:center;
   background:url('/assets/arcaea/player/rating_0.png') center/contain no-repeat;
   font:500 36px var(--arc-font-display);
 }
 .result:last-child .total-player {flex-direction:row-reverse;text-align:right}
-.result:last-child .total-player b {background-image:url('/assets/arcaea/player/rating_2.png')}
+.result:last-child .total-player b,.draw-player.side-1 b {background-image:url('/assets/arcaea/player/rating_2.png')}
 .total-player .title {font:400 52px/1.2 var(--arc-font-ui)}
 .total-player p {font-size:26px}
 .total-grid .result-line {height:178px;overflow:hidden}

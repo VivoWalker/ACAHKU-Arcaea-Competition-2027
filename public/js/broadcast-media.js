@@ -236,26 +236,6 @@
     source(loop, 0.23, true).start(start + (full?.duration || 0));
   }
 
-  function previews() {
-    const media = state.broadcast.media;
-    if (!media?.songs?.length) return [];
-    const q = state.qualifier;
-    const match = state.tournament.matches.find((m) => m.id === state.tournament.currentMatchId);
-    const selection = match?.songSelection;
-    let ids = [];
-    if (scene === 'qualifier-waiting') {
-      const second = ['revival', 'groupB'].includes(state.derived.activeRound);
-      ids.push((second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot]);
-    } else if (scene === 'double-elimination-waiting' && match) {
-      const slot = state.tournament.currentSongSlot;
-      if (slot !== 2 || selection.hostRevealed) ids.push(match.songs[slot]);
-    } else if ((scene === 'song-selection' || scene === 'grand-final-announcement') && selection) {
-      ids = match.songs.slice(0, 2);
-      if (!ids.some(Boolean)) ids = [selection.p2Ban || selection.p1Ban];
-    }
-    return ids.filter(Boolean).map((id) => media.songs.find((s) => s.songId === id)).filter(Boolean);
-  }
-
   function currentClip(now) {
     if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline')) return;
     const { mediaCue, media, previewStartedAt } = state.broadcast;
@@ -268,16 +248,31 @@
       return;
     }
     if (scene.endsWith('-match')) return;
-    const clips = previews();
-    if (clips.length) {
-      const duration = clips.reduce((sum, clip) => sum + clip.duration, 0);
-      let offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % duration;
-      for (const clip of clips) {
-        if (offset < clip.duration) {
-          if (clips.length > 1) nextClip = setTimeout(refresh, Math.ceil((clip.duration - offset) * 1000) + 1);
-          return { ...clip, offset, loop: clips.length === 1, startedAt: previewStartedAt };
+    if (scene === 'song-selection' || scene === 'grand-final-announcement') {
+      const id = scene === 'grand-final-announcement' ? 'GF' : state.tournament.currentMatchId;
+      const cue = state.tournament.matches.find(m => m.id === id)?.songSelection.preview;
+      let start = cue?.startedAt;
+      if (Array.isArray(cue?.ids) && !state.broadcast.roulette.active) {
+        for (const songId of cue.ids) {
+          const clip = media?.songs?.find(c => c.songId === songId);
+          if (!clip) continue;
+          const end = start + clip.duration * 1000;
+          if (now < end) {
+            nextClip = setTimeout(refresh, Math.ceil(end - now) + 1);
+            return { ...clip, offset: Math.max(0, now - start) / 1000, startedAt: start, loop: false };
+          }
+          start = end;
         }
-        offset -= clip.duration;
+      }
+    }
+    if (scene === 'qualifier-waiting') {
+      const q = state.qualifier;
+      const second = ['revival', 'groupB'].includes(state.derived.activeRound);
+      const id = (second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot];
+      const clip = id && media?.songs?.find(c => c.songId === id);
+      if (clip) {
+        const offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % clip.duration;
+        return { ...clip, offset, loop: true, startedAt: previewStartedAt };
       }
     }
     if (scene === 'song-result' && music) return;

@@ -399,3 +399,31 @@ test('a four-person field with a withdrawal waits for an arbiter draw', () => {
   assert.deepEqual([...match(secondId).players, match(firstId).winnerId].sort(), ['pl-2', 'pl-3', 'pl-4']);
   assert.ok(match(secondId).seeds[0] < match(secondId).seeds[1]);
 });
+
+test('match draft restricts bans to the draw and cues each confirmed chart once before reveal', () => {
+  let state = applyAction(seedBracket(), { type: 'draw-match-pool', seed: 'draft' }, { now: 1000 });
+  const selection = () => state.tournament.matches[0].songSelection;
+  const choose = (payload, now) => applyAction(state, { type: 'ban-pick-action', payload }, { now });
+  const [a, b, c, d] = selection().drawnPool;
+  const outside = state.library.find(s => s.pool === 'de-pool' && !selection().drawnPool.includes(s.id));
+  assert.equal(selection().drawStartedAt, 1000);
+  assert.equal(selection().preview, null);
+  state = applyAction(state, { type: 'skip-song-draw' });
+  assert.equal(selection().drawStartedAt, undefined);
+  assert.throws(() => choose({ p1Ban: outside.id }), /drawn/);
+  assert.throws(() => choose({ p2Ban: b }), /P1 bans/);
+  state = choose({ p1Ban: a }, 1200);
+  assert.deepEqual(selection().preview, { ids: [a], startedAt: 1200 });
+  assert.throws(() => choose({ p2Ban: a }), /already banned/);
+  state = choose({ p2Ban: null }, 1300);
+  assert.equal(selection().preview, null);
+  assert.throws(() => choose({ p2Pick: d }), /P1 picks/);
+  state = choose({ p1Pick: c }, 1400);
+  assert.throws(() => choose({ revealHostPick: true }), /all three/);
+  state = choose({ p2Pick: d }, 1500);
+  assert.equal(buildPublicState(state).tournament.matches[0].songs[2], null);
+  state = choose({ revealHostPick: true }, 1600);
+  assert.equal(selection().revealedAt, 1600);
+  assert.deepEqual(selection().preview, { ids: [d], startedAt: 1500 });
+  assert.equal(buildPublicState(state).tournament.matches[0].songs[2], selection().hostPick);
+});
