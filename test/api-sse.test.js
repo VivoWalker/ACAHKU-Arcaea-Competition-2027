@@ -72,7 +72,7 @@ test('HTTP routes, static assets, security traversal, SSE live push, and disk pe
   const scoring = await (await fetch(base + '/api/state?role=scorekeeper', { headers: scorekeeper })).json();
   const opM1 = opInit.tournament.matches.find((m) => m.id === 'W-R1-M1');
   const pubM1 = pubInit.tournament.matches.find((m) => m.id === 'W-R1-M1');
-  assert.equal(opM1.songSelection.hostPick, 'de-12');
+  assert.equal(opM1.songSelection.hostPick, 'host-1');
   assert.equal(pubM1.songSelection.hostPick, null);
   assert.equal(pubM1.hostPickStatus, 'designated-hidden');
   assert.equal(scoring.tournament.matches.find((m) => m.id === 'W-R1-M1').songs[2], null);

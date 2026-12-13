@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
+import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
+import { applyAction, buildPublicState } from '../lib/tournament-engine.js';
+import { validateImport } from '../lib/recovery.js';
+
+test('event library preserves chart order, separate appearances and playable media references', () => {
+  const state = createDefaultArcaeaState();
+  validateImport(state);
+  const { library, qualifier, broadcast } = state;
+  const charts = new Map(library.map(s => [s.id, s]));
+  assert.equal(charts.size, 96);
+  assert.equal(new Set(library.map(s => s.art)).size, 84);
+  assert.equal(library.filter(s => s.difficulty === 'INS').length, 4);
+  assert.equal(library.filter(s => s.full).length, 3);
+  assert.equal(library.filter(s => s.pool === 'de-pool').length, 68);
+  assert.equal(library.filter(s => s.pool === 'gf-pool').length, 8);
+  assert.equal(charts.get('de-2').bpm, '170?');
+  assert.deepEqual([...qualifier.stage1Songs, ...qualifier.stage2Songs].map(id => charts.get(id).title),
+    ['Vindication', 'Lost Desire', 'Sheriruth', 'Antagonism', 'Swan Song', 'PRAGMATISM']);
+  const previews = new Map(broadcast.media.songs.map(c => [c.songId, c.path]));
+  assert.equal(new Set(previews.values()).size, 83);
+  for (const song of library) {
+    assert.ok(song.totalNotes > 0 && previews.has(song.id));
+    for (const file of [song.art, previews.get(song.id), song.full].filter(Boolean)) {
+      assert.ok(statSync(new URL('../public' + file, import.meta.url)).size > 0, file);
+    }
+  }
+});
+
+test('applying the event preset updates existing idle events and preserves unrelated settings', () => {
+  const previous = createDefaultArcaeaState({ library: [], broadcast: { audioVolume: 0.4 } });
+  const state = applyAction(previous, { type: 'apply-library-preset' });
+  assert.equal(state.broadcast.audioVolume, 0.4);
+  assert.equal(state.broadcast.media.songs.length, 96);
+  assert.equal(state.qualifier.stage2Songs.length, 3);
+  const publicState = buildPublicState(state);
+  for (const m of state.tournament.matches) {
+    const host = m.isGrandFinal ? null : 'host-' + m.order;
+    assert.equal(m.songSelection.hostPick, host);
+    assert.equal(m.songs[2], host);
+    assert.equal(publicState.tournament.matches.find(row => row.id === m.id).songs[2], null);
+    const drawn = applyAction(state, { type: 'draw-match-pool', matchId: m.id, seed: 'preset' });
+    const ids = drawn.tournament.matches.find(row => row.id === m.id).songSelection.drawnPool;
+    assert.equal(new Set(ids).size, 8);
+    assert.ok(ids.every(id => id.startsWith(m.isGrandFinal ? 'gf-' : 'de-')));
+    assert.throws(() => applyAction(drawn, { type: 'apply-library-preset' }), /before the draw/);
+  }
+  assert.ok(!publicState.library.some(s => s.pool === 'host'));
+  assert.ok(!publicState.broadcast.media.songs.some(s => s.songId.startsWith('host-')));
+  assert.throws(() => applyAction(state, { type: 'add-match-tiebreak' }), /Choose an eligible/);
+  assert.throws(() => applyAction(state, { type: 'add-qualifier-tiebreak' }), /Choose an eligible/);
+});

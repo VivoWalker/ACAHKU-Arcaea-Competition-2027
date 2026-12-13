@@ -59,12 +59,12 @@ test('a stale cue cannot expose the third song and the intended cue changes slot
   s = advance(s);
   assert.equal(s.scene,'double-elimination-waiting');
   assert.equal(s.tournament.currentSongSlot,2);
-  assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'de-12');
-  assert.throws(() => applyAction(s, { type:'upsert-song', song:s.library.find(song => song.id === 'de-12') }), /in use/);
+  assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'host-1');
+  assert.throws(() => applyAction(s, { type:'upsert-song', song:s.library.find(song => song.id === 'host-1') }), /in use/);
 });
 
 test('only control may confirm tiebreak scores and both results are required', () => {
-  let s = applyAction(createRehearsalDemoState(), { type:'add-match-tiebreak' });
+  let s = applyAction(createRehearsalDemoState(), { type:'add-match-tiebreak', songId:'de-2' });
   const tb = s.tournament.matches[0].tiebreaks[0];
   const action = { type:'record-match-tiebreak-score', tiebreakId:tb.id, confirmed:true };
   assert.equal(mayAct(s,'scorekeeper',action),false);

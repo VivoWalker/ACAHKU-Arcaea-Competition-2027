@@ -38,10 +38,9 @@ function seedBracket() {
 
 function prepareMatch(state, matchId) {
   const choose = (s, picks) => applyAction(s, { type: 'ban-pick-action', matchId, ...picks });
-  let next = matchId === 'GF' ? state : choose(state, { hostPick: 'tb-1' });
-  next = applyAction(next, { type: 'draw-match-pool', matchId, seed: 'test-pool' });
+  const next = applyAction(state, { type: 'draw-match-pool', matchId, seed: 'test-pool' });
   const [first, second] = next.tournament.matches.find((m) => m.id === matchId).songSelection.drawnPool;
-  return choose(next, matchId === 'GF' ? { audiencePick1: first, audiencePick2: second, audienceMethod: 'vote', hostPick: 'tb-1', revealHostPick: true } :
+  return choose(next, matchId === 'GF' ? { audiencePick1: first, audiencePick2: second, audienceMethod: 'vote', hostPick: 'reserve-1', revealHostPick: true } :
     { p1Ban: null, p2Ban: null, p1Pick: first, p2Pick: second, revealHostPick: true });
 }
 
@@ -133,7 +132,7 @@ test('Qualifier cutoff tie detection and tiebreaker resolution', () => {
   assert.equal(tiedRank.hasCutoffTie, true);
   assert.deepEqual(tiedRank.tiedPlayerIds, ['pl-4', 'pl-5']);
 
-  state = applyAction(state, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: 'tb-1', playerIds: ['pl-4', 'pl-5'] });
+  state = applyAction(state, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: 'reserve-1', playerIds: ['pl-4', 'pl-5'] });
   const tbId = state.qualifier.tiebreaks[0].id;
   state = applyAction(state, {
     type: 'record-qualifier-tiebreak-score',
@@ -269,7 +268,7 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
   }
   assert.throws(() => applyAction(state, { type: 'complete-match', matchId: 'GF' }), /tiebreak/i);
 
-  state = applyAction(state, { type: 'add-match-tiebreak', matchId: 'GF', songId: 'tb-2' });
+  state = applyAction(state, { type: 'add-match-tiebreak', matchId: 'GF', songId: 'de-2' });
   state = applyAction(state, {
     type: 'record-match-tiebreak-score',
     matchId: 'GF',
@@ -289,6 +288,7 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
 
 test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redaction', () => {
   let state = seedBracket();
+  state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', hostPick: null });
   assert.throws(() => applyAction(state, { type: 'draw-match-pool', matchId: 'W-R1-M1' }), /designate the host song/i);
   state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', hostPick: 'de-12' });
   state = applyAction(state, { type: 'draw-match-pool', matchId: 'W-R1-M1', seed: 'test-seed-1' });

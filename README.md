@@ -41,6 +41,10 @@ Environment variables:
 
 The three six-digit staff PINs and the session key stay in `DATA_DIR`. Keep that folder private. Optional overrides are `CONTROL_PIN`, `SCOREKEEPER_PIN` and `HOST_PIN`. Use different PINs for each desk.
 
+New events load the 2027 song pool automatically. To update an existing event before drawing or scoring, export a backup and use **Event & library → Apply event preset**. This replaces the chart library, song previews, both qualifier sets and host assignments. Starting the server preserves existing events.
+
+The preset contains 96 entries, including repeat appearances. All entries have a jacket and a selection preview. Three charts also have a **Full audio** link in the library. The qualifier sheet supplies levels only, so their chart constants are left blank. The preset and media are public in the repository. The on-air view still hides the third pick until the reveal.
+
 1. In **Event & library** check the event, chart data and both pools. In **Qualifiers** paste one competitor per line, save both three-chart sets and draw numbers or lock the saved order. Auto selects Plan A or B.
 2. In **Live production** choose a batch or match. Use the suggested action beside the on-air scene. The director or scorekeeper can save scores. The director controls when results appear.
 3. Under **其他播出設定** select the capture layout, save OBS source names and verify the preview whenever players or layouts change. Align sources manually in OBS using the displayed coordinates. This section also contains manual cues, theme, transition and referee tools. The two-player layout now uses webcams only. For this layout, resize both OBS feeds to **848 × 636** and move their top-left corners to **(48, 223)** and **(1024, 223)**. Recheck the preview after upgrading. Positions stay fixed across all three tracks. Scores appear from track 2 and include completed tracks only.
@@ -61,8 +65,9 @@ Use the media upload controls or put local files in `public/assets/{intermission
   - Record any ACA ruling on a tied qualifying or seed position and on vacant slots before advancing.
 - **Double Elimination Stage (14 Matches, R1–R6)**.
   - Seeded highest vs. lowest Qualifier seed in **every round** (`W-R1` 1v8/2v7/3v6/4v5, dynamic seed re-pairing in `W-R2`, `L-R1`, `L-R2`, `W-F`, `L-R3`, `L-F`, and single `GF`).
-  - **R1–R5**. Designate the host song privately in advance, draw eight distinct candidates from the announced double-elimination pool and record each competitor’s ban or pass and pick. The three-song total determines the winner. The public stream shows the host chart after the reveal.
-  - **Grand Final (`GF`)**. The eight candidates can come from a separate Grand Final pool. Record two audience choices by vote or MC decision and a third song from the host. A single final determines Champion and First Runner-up. The Losers’ Final loser places third.
+  - **R1–R5**. The preset assigns host tracks 1–13 in bracket order. Check the assignment before drawing eight different songs from the 68 entries. Record each competitor’s ban or pass and pick. The three-song total determines the winner. The public stream shows the host chart after the reveal.
+  - **Grand Final (`GF`)**. The preset draws all eight Final entries. Record two audience choices by vote or MC decision and a third song from the host. A single final determines Champion and First Runner-up. The Losers’ Final loser places third.
+  - Choose tiebreak charts manually in **Qualifiers** or **Bracket**. The Reserve entry is available for manual selection and stays out of both draws.
   - Confirm match results before advancing. Record an ACA ruling for a tied result. An entered score locks its track slot. To correct a chart later, first clear the affected score entries while the match is open.
 - **Attendance**. Main control can start a ten-minute wait for a called competitor and mark them present on arrival. The server disqualifies an absent competitor at expiry. When a four-person field has a vacancy before calling its matches, use **Draw byes**. For an assigned match after the field has started, the eligible opponent advances by walkover.
 

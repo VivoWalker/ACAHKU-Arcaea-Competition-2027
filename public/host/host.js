@@ -55,7 +55,7 @@
         return `<div class="host-track${slot === state.tournament.currentSongSlot ? ' current' : ''}">
           <div><small>${slot + 1} · ${source}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
             <strong>${esc(chart?.title || 'Pending')}</strong>
-            ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''} · CC ${Number(chart.constant).toFixed(1)}
+            ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''}${chart.constant == null ? '' : ' · CC ' + Number(chart.constant).toFixed(1)}
             · ${esc(chart.bpm)} BPM · ${esc(chart.totalNotes)} notes</small>` : ''}
           </div>
           <div class="host-score">${R.formatScore(match.scores[0][slot])}<br>${R.formatScore(match.scores[1][slot])}</div>

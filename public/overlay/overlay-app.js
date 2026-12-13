@@ -165,6 +165,7 @@
     if (!s) return '';
     const index = R.DIFFICULTIES.indexOf(s.difficulty);
     const rating = String(s.level) + (s.plus && !String(s.level).endsWith('+') ? '+' : '');
+    if (s.difficulty === 'INS') return `<div class="match-level inscribed"><b>${esc(rating)}</b><small>INSCRIBED</small></div>`;
     return index < 0 ? level(s) : `<div class="match-level">
       <img src="/assets/arcaea/difficulty/difficulty_selector_${index}_selected.png" alt="${esc(s.difficulty)}">
       <b>${esc(rating)}</b></div>`;
@@ -187,10 +188,12 @@
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
       '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong), .match-level b, .totals :is(.title,p)'
+      '.match-track :is(.title,p,strong), .match-level b, .totals :is(.title,p), ' +
+      '.selection :is(.title,p)'
     )];
     for (const el of labels) el.style.removeProperty('font-size');
     const sizes = labels.map(el => {
+      if (el.matches('.draw-card .title,.focus-chart .title')) return el.scrollHeight > el.clientHeight + 5 ? 23 : null;
       if (el.scrollWidth <= el.clientWidth) return null;
       const css = getComputedStyle(el);
       const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
@@ -293,7 +296,7 @@
         ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : '';
       return `<b>${esc(j[key])}</b>${shiny}`;
     };
-    const difficulty = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal' };
+    const difficulty = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
     const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
     const rating = s ? `${difficulty[s.difficulty] || s.difficulty} ${s.level}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}` : '';
     return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
@@ -585,7 +588,7 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
-      if (['double-elimination-match', 'result', 'grand-final-totals'].includes(renderedScene)) fitMatchLabels();
+      if (['double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       renderedHtml = html;
     }

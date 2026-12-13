@@ -64,6 +64,7 @@ img { display: block; object-fit: cover; }
   padding: 5px 22px; font-size: 24px; clip-path: polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);
   white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 185px;
 }
+.level.INS {background:#473862}
 .level.PST { background: #187ba1; }
 .level.PRS { background: #56781a; }
 .level.BYD { background: var(--arc-diff-byd); }
@@ -257,6 +258,15 @@ img { display: block; object-fit: cover; }
 .match-track aside strong {display:block;font:400 49px/1.12 var(--arc-font-score);letter-spacing:0;color:white}
 .match-track aside>div:last-child {margin-left:25px}
 .match-level {isolation:isolate;overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
+.match-level.inscribed::before {
+  content:"";position:absolute;z-index:-1;left:60px;top:18px;width:82px;height:82px;
+  transform:rotate(45deg);background:linear-gradient(135deg,#83556e,#281937 58%,#634a69);
+  border:3px solid #ffedca;box-shadow:0 0 0 3px #64435b,0 0 9px #422644;
+}
+.match-level.inscribed small {
+  position:absolute;top:76px;left:9px;width:184px;color:#fff5d8;text-shadow:0 1px 3px #251027,0 0 5px #251027;
+  font:700 21px/26px var(--arc-font-display);letter-spacing:0;
+}
 .match-level img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
 /* The 293px Past sprite has a 75px extension on the left. Align its right edge. */
 .match-level img[alt="PST"] {width:134.4%;left:auto}
@@ -295,7 +305,7 @@ img { display: block; object-fit: cover; }
 .focus-chart,.decision,.host-track {background:var(--panel);padding:15px 26px;clip-path:var(--edge)}
 .focus-chart {text-align:center}
 .jacket-frame {
-  width:334px; height:334px; margin:0 auto 6px; padding:15px;
+  width:312px; height:312px; margin:0 auto 6px; padding:15px;
   background:url('/assets/arcaea/song-select/song_jacket_back_dark.png') center/contain no-repeat;
 }
 [data-theme="light"] .jacket-frame {background-image:url('/assets/arcaea/song-select/song_jacket_back_light.png')}
@@ -333,7 +343,12 @@ img { display: block; object-fit: cover; }
 .draw-card .PRS {--corner:url('/assets/arcaea/song-select/song_cell_corner_1.png')}
 .draw-card .BYD {--corner:url('/assets/arcaea/song-select/song_cell_corner_3.png')}
 .draw-card .ETR {--corner:url('/assets/arcaea/song-select/song_cell_corner_4.png')}
-.draw-card .title {margin-top:12px;font-size:31px}
+.draw-card .INS {--corner:linear-gradient(135deg,#83556e,#281937 58%,#634a69);clip-path:polygon(0 0,100% 0,65% 100%,0 100%)}
+.draw-card .title {margin-top:10px;font-size:31px}
+#sceneViewport :is(.focus-chart,.draw-card) .title {
+  line-height:1.3;white-space:normal;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
 .draw-card p {color:#534160}
 .draw-card.banned {--stripe:#883451}
 .banned .jacket {opacity:.45}

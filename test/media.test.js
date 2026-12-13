@@ -36,7 +36,7 @@ test('media paths stay local, settings persist independently of on-air playback 
   assert.equal(stop.broadcast.mediaCue, undefined);
   const previews = save({ key: 'songs', songId: 'de-1', path: '/assets/song-preview/x.mp3', duration: 2 });
   const cleared = applyAction(previews, { type: 'set-media', key: 'songs', songId: 'de-1', path: '' });
-  assert.deepEqual(cleared.broadcast.media.songs, []);
+  assert.deepEqual(cleared.broadcast.media.songs, initial.broadcast.media.songs.filter(s => s.songId !== 'de-1'));
 });
 
 test('only main control can upload; HTTP media supports seeking, suffixes and partial responses', async (t) => {
