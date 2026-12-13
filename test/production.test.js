@@ -59,16 +59,63 @@ test('a stale cue cannot expose the third song and the intended cue changes slot
   s = advance(s);
   assert.equal(s.scene,'double-elimination-waiting');
   assert.equal(s.tournament.currentSongSlot,2);
-  assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'de-12');
-  assert.throws(() => applyAction(s, { type:'upsert-song', song:s.library.find(song => song.id === 'de-12') }), /in use/);
+  assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'host-1');
+  assert.throws(() => applyAction(s, { type:'upsert-song', song:s.library.find(song => song.id === 'host-1') }), /in use/);
 });
 
 test('only control may confirm tiebreak scores and both results are required', () => {
-  let s = applyAction(createRehearsalDemoState(), { type:'add-match-tiebreak' });
+  let s = applyAction(createRehearsalDemoState(), { type:'add-match-tiebreak', songId:'de-2' });
   const tb = s.tournament.matches[0].tiebreaks[0];
   const action = { type:'record-match-tiebreak-score', tiebreakId:tb.id, confirmed:true };
   assert.equal(mayAct(s,'scorekeeper',action),false);
   assert.throws(() => applyAction(s, action), /both/);
   s = applyAction(s, {...action, entries:[{score:0},{score:1}]});
   assert.throws(() => applyAction(s, action), /already confirmed/);
+});
+
+test('host desk refreshes the reveal button when a video starts, is cancelled and retries', () => {
+  let receive;
+  const panel = { parentElement: { dataset: {} }, querySelector: () => null };
+  const sibling = { replaceWith() {} };
+  const root = {
+    querySelector: selector => selector === '#hostSelection' ? panel : sibling,
+    lastElementChild: sibling,
+  };
+  const context = {
+    document: { getElementById: () => root, createElement: () => ({ content: root }) },
+    window: {
+      ArcaeaScoreRules: { formatScore: String },
+      StudioStaff: { connect(role, el, label, callback) { receive = callback; } },
+    },
+  };
+  for (const file of ['js/song-selection', 'host/host']) {
+    vm.runInNewContext(readFileSync(new URL('../public/' + file + '.js', import.meta.url), 'utf8'), context);
+  }
+  let state = createRehearsalDemoState();
+  const match = state.tournament.matches[0];
+  match.called = true;
+  match.scores = [[null, null, null], [null, null, null]];
+  match.judgements = structuredClone(match.scores);
+  const matchId = match.id;
+  let revision = 0;
+  function send(action) {
+    state = applyAction(state, action, { now: 1000 + ++revision });
+    const snapshot = buildPublicState(state, { hostMatchId: matchId });
+    assert.equal(snapshot.broadcast.media.reveals, undefined);
+    receive({ ...snapshot, revision });
+  }
+  send({ type: 'set-scene', scene: 'song-selection' });
+  send({ type: 'set-media', key: 'reveals', songId: match.songSelection.hostPick, path: '/assets/finale/test.webm', duration: 20 });
+  assert.match(root.innerHTML, /Reveal with video/);
+  const play = { type: 'ban-pick-action', matchId, revealHostPick: true };
+  send(play);
+  assert.match(root.innerHTML, /data-reveal-start="1003"/);
+  assert.match(root.innerHTML, /Skip video/);
+  send({ type: 'set-scene', scene: 'bracket' });
+  assert.match(root.innerHTML, /data-reveal-start=""/);
+  assert.match(root.innerHTML, /Reveal on air/);
+  send({ type: 'set-scene', scene: 'song-selection' });
+  assert.match(root.innerHTML, /Reveal with video/);
+  send(play);
+  assert.match(root.innerHTML, /data-reveal-start="1006"/);
 });

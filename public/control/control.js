@@ -63,6 +63,17 @@
     }
   }
 
+  function tiebreakPicker(id, label) {
+    const charts = state.library.filter(s => s.eligible !== false);
+    return `<form id="${id}" class="inline-form">
+      <label class="field">Tiebreak chart<select required name="songId">
+        <option value="">Choose a chart</option>
+        ${charts.map(s => `<option value="${esc(s.id)}">${esc(s.title)} · ${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} · ${esc(s.pool)}</option>`).join('')}
+      </select></label>
+      <button type="submit" class="btn warn">${label}</button>
+    </form>`;
+  }
+
   function renderQualifierTab() {
     const pane = document.getElementById('tabQualifier');
     const q = state.qualifier;
@@ -130,7 +141,7 @@
       ${rank.tiedPlayerIds?.length ? `
         <div class="badge-warn">
           <strong>Tied competitors</strong> · ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
-          <button type="button" class="btn warn" id="btnAddQTiebreak" style="margin-left:10px;">Draw Qualifier Tiebreaker</button>
+          ${tiebreakPicker('qualifierTie', 'Add Qualifier Tiebreaker')}
         </div>
       ` : ''}
 
@@ -187,8 +198,8 @@
     pane.querySelectorAll('[data-qround]').forEach((b) => b.addEventListener('click', () => postAction('set-qualifier-round', { round: b.dataset.qround })));
     pane.querySelector('#qGroupSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value), songSlot: 0 }));
     pane.querySelector('#qSlotSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { songSlot: Number(e.target.value) }));
-    const tbBtn = pane.querySelector('#btnAddQTiebreak');
-    if (tbBtn) tbBtn.addEventListener('click', () => postAction('add-qualifier-tiebreak', { round, playerIds: rank.tiedPlayerIds }));
+    const tie = pane.querySelector('#qualifierTie');
+    if (tie) tie.onsubmit = saveForm('add-qualifier-tiebreak', { round, playerIds: rank.tiedPlayerIds });
 
     $('roster')?.addEventListener('submit', async event => {
       event.preventDefault();
@@ -318,9 +329,9 @@
         <button class="btn">Confirm tie ruling</button></form>` : ''}
       ${m.decisionReason ? `<p>ACA ruling · ${esc(m.decisionReason)}</p>` : ''}
 
+      ${ev.tiebreakRequired && m.status !== 'completed' ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
         <button type="button" class="btn success" id="btnCompleteMatch"${m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
-        <button type="button" class="btn warn" id="btnAddMatchTiebreak"${ev.tiebreakRequired && m.status !== 'completed' ? '' : ' disabled'}>Draw Match Tiebreaker</button>
         <button type="button" class="btn" id="btnForfeitP1"${p1 && m.status !== 'completed' ? '' : ' disabled'}>Advance P1 (Forfeit/BYE)</button>
         <button type="button" class="btn" id="btnForfeitP2"${p2 && m.status !== 'completed' ? '' : ' disabled'}>Advance P2 (Forfeit/BYE)</button>
       </div>
@@ -346,10 +357,8 @@
       if (res) showToast(`${m.id} completed and Double Elimination bracket advanced.`);
     });
 
-    pane.querySelector('#btnAddMatchTiebreak').addEventListener('click', async () => {
-      const res = await postAction('add-match-tiebreak', { matchId: m.id });
-      if (res) showToast(`Added tiebreaker track to ${m.id}.`);
-    });
+    const tie = pane.querySelector('#matchTie');
+    if (tie) tie.onsubmit = saveForm('add-match-tiebreak', { matchId: m.id });
 
     pane.querySelector('#btnForfeitP1').addEventListener('click', () => confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p1', reason: 'bye-or-forfeit' }));
     pane.querySelector('#btnForfeitP2').addEventListener('click', () => confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p2', reason: 'bye-or-forfeit' }));
@@ -394,10 +403,10 @@
           <div class="inline-form">
             <label class="field">Difficulty<select name="difficulty">${options(R.DIFFICULTIES, song?.difficulty || 'FTR')}</select></label>
             ${field('Level','level',level,'required')}
-            ${field('Constant','constant',song?.constant ?? 10,'type="number" min="0" step="0.1"')}
+            ${field('Constant','constant',song?.constant ?? '','type="number" min="0" step="0.1"')}
             ${field('BPM','bpm',song?.bpm ?? 180)}
             ${field('Total notes','totalNotes',song?.totalNotes,'type="number" min="1" required')}
-            <label class="field">Pool<select name="pool">${options(['qualifier-s1','qualifier-s2','de-pool','gf-pool','tiebreak'],song?.pool || 'de-pool')}</select></label>
+            <label class="field">Pool<select name="pool">${options(['qualifier-s1','qualifier-s2','de-pool','gf-pool','host','reserve','tiebreak'],song?.pool || 'de-pool')}</select></label>
           </div>
           ${field('Jacket path','art',song?.art,'placeholder="/assets/…"')}
           <button class="btn primary">${song ? 'Save chart' : 'Add chart'}</button>
@@ -408,8 +417,9 @@
         <button class="btn" id="preset">Apply event preset</button></div>
       <div class="table-wrap"><table class="studio-table">
         <thead><tr><th>Chart</th><th>Difficulty</th><th>Notes</th><th>Pool</th><th>Actions</th></tr></thead>
-        <tbody>${state.library.map(s => `<tr><td>${esc(s.title)} <small>${esc(s.artist)}</small></td>
-          <td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} (${Number(s.constant).toFixed(1)})</td>
+        <tbody>${state.library.map(s => `<tr><td>${esc(s.title)} <small>${esc(s.artist)}</small>
+            ${/^\/assets\/song-preview\/event\/full\/[\w-]+\.ogg$/.test(s.full) ? `<a href="${esc(s.full)}" target="_blank" rel="noopener">Full audio</a>` : ''}</td>
+          <td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''}${s.constant == null ? '' : ' (' + Number(s.constant).toFixed(1) + ')'}</td>
           <td>${esc(s.totalNotes)}</td><td>${esc(s.pool)}</td>
           <td><div class="actions"><button class="btn" data-edit="${esc(s.id)}">Edit</button>
           <button class="btn danger" data-delete="${esc(s.id)}">Delete</button></div></td></tr>`).join('')}</tbody>
@@ -431,7 +441,7 @@
       const id = b.dataset.delete;
       if (confirm('Delete ' + songById(id).title + '?')) postAction('delete-song', { id });
     });
-    $('preset').onclick = () => replaceEvent('apply-library-preset','Replace the song library and both qualifier sets with the bundled charts?');
+    $('preset').onclick = () => replaceEvent('apply-library-preset','Replace the library, song previews, qualifier sets and host assignments with the event preset?');
     $('btnLoadDemo').onclick = () => replaceEvent('load-demo-data','Replace the current tournament with rehearsal data?');
     $('btnResetClean').onclick = () => replaceEvent('reset-tournament','Clear the roster, scores and bracket? Export a backup first.');
   }
@@ -468,7 +478,7 @@
       ${matchSelect(m)}${StudioSongSelection.render(state, m)}
       <div class="actions"><button class="btn" id="spin">Spin song roulette</button>
         <button class="btn" id="stopSpin">Stop roulette</button></div>
-      ${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
+      ${StudioMedia.render(state, 'reveals')}${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
     pane.querySelector('[data-live-match-select]').onchange = e => postAction('select-match', { matchId:e.target.value, songSlot:0 });
     $('showSelection').disabled = !m.players.every(Boolean) || m.status === 'completed';
     $('showSelection').onclick = () => callMatch(m.id);

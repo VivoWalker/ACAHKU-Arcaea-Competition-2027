@@ -11,13 +11,14 @@
 
   const MAX_BASE_SCORE = 10000000;
   const DEFAULT_SHINY_CAP = 10000;
-  const DIFFICULTIES = Object.freeze(['PST', 'PRS', 'FTR', 'BYD', 'ETR']);
+  const DIFFICULTIES = Object.freeze(['PST', 'PRS', 'FTR', 'BYD', 'ETR', 'INS']);
 
   const DIFFICULTY_META = Object.freeze({
     PST: { index: 0, label: 'PAST', cornerAsset: 'song_cell_corner_0.png', maxRecallAsset: 'max-recall-pst.png' },
     PRS: { index: 1, label: 'PRESENT', cornerAsset: 'song_cell_corner_1.png', maxRecallAsset: 'max-recall-prs.png' },
     FTR: { index: 2, label: 'FUTURE', cornerAsset: 'song_cell_corner_2.png', maxRecallAsset: 'max-recall-ftr.png' },
     BYD: { index: 3, label: 'BEYOND', cornerAsset: 'song_cell_corner_3.png', maxRecallAsset: 'max-recall-byd.png' },
+    INS: { index: 5, label: 'INSCRIBED' },
     ETR: { index: 4, label: 'ETERNAL', cornerAsset: 'song_cell_corner_4.png', maxRecallAsset: 'max-recall-etr.png' },
   });
 

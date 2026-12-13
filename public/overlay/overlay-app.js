@@ -24,7 +24,7 @@
   const art = (s) => `<img class="jacket" alt="" src="${esc(s?.art || '/assets/placeholders/jacket-conflict.svg')}">`;
   const portrait = (p, i) => `<img class="portrait" alt="" src="${esc(p?.portrait || '/assets/placeholders/partner-' + side(i) + '.svg')}">`;
   const ptt = (p) => p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2);
-  const level = (s) => s ? `<b class="level ${esc(s.difficulty)}">${esc(s.difficulty)} ${esc(s.level)}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}</b>` : '';
+  const difficultyNames = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
   const songAt = (st, m, i) => i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]);
   const source = (m, i) => i === 2 ? 'Host' : (m.isGrandFinal ? 'Audience ' : 'Player ') + (i + 1);
 
@@ -60,7 +60,7 @@
       <section class="feature">
         ${song ? art(song) : '<div class="orb"><i></i></div>'}
         <div class="feature-copy">
-          ${song ? level(song) : ''}
+          ${song ? matchLevel(song) : ''}
           ${title(headline)}
           <div class="rule"></div>
           <p>${esc(note)}</p>
@@ -90,7 +90,7 @@
 
   function songRow(s, label, placeholder = 'Pending') {
     return `<div class="song-row">${s ? art(s) : '<div class="secret">?</div>'}
-      <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${level(s)}</div>`;
+      <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
   }
 
   function qualifierWaiting(st) {
@@ -131,7 +131,7 @@
           <b class="number">${p?.dq ? 'DQ' : score(value)}</b></div>`;
       }).join('')}
       <div class="qmatch-bottom-strip"><span>Track ${slot + 1} / 3</span>
-        ${title(s?.title || 'Pending')}${level(s)}
+        ${title(s?.title || 'Pending')}${matchLevel(s)}
         ${s ? '<span>' + esc(s.totalNotes) + ' notes</span>' : ''}
       </div>`;
   }
@@ -163,11 +163,10 @@
 
   function matchLevel(s) {
     if (!s) return '';
-    const index = R.DIFFICULTIES.indexOf(s.difficulty);
-    const rating = String(s.level) + (s.plus && !String(s.level).endsWith('+') ? '+' : '');
-    return index < 0 ? level(s) : `<div class="match-level">
-      <img src="/assets/arcaea/difficulty/difficulty_selector_${index}_selected.png" alt="${esc(s.difficulty)}">
-      <b>${esc(rating)}</b></div>`;
+    const name = difficultyNames[s.difficulty] || s.difficulty;
+    const rating = String(s.level).replace(/\+$/, '');
+    const plus = s.plus || String(s.level).endsWith('+');
+    return `<span class="match-level" data-difficulty="${esc(s.difficulty)}"><em>${esc(name)}</em><b>${esc(rating)}${plus ? '<sup>+</sup>' : ''}</b></span>`;
   }
 
   function matchTrack(s, slot) {
@@ -187,15 +186,17 @@
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
       '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong), .match-level b, .totals :is(.title,p)'
+      '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
+      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
     for (const el of labels) el.style.removeProperty('font-size');
     const sizes = labels.map(el => {
+      if (el.matches('.focus-chart .title')) return el.scrollHeight > el.clientHeight + 6 ? 40 : el.clientHeight > 100 ? 50 : null;
       if (el.scrollWidth <= el.clientWidth) return null;
       const css = getComputedStyle(el);
       const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
       const ratio = (el.clientWidth - padding - 2) / (el.scrollWidth - padding);
-      return Math.max(el.closest('.link-gap') ? 14 : 22, Math.floor(parseFloat(css.fontSize) * ratio));
+      return Math.max(el.closest('.link-gap') ? 14 : el.closest('.draw-player') ? 18 : 22, Math.floor(parseFloat(css.fontSize) * ratio));
     });
     labels.forEach((el, i) => {
       if (sizes[i]) el.style.fontSize = sizes[i] + 'px';
@@ -231,53 +232,135 @@
 
   let selectedSongId = null;
 
+  const compactLevel = s => `<div class="draw-level">${matchLevel(s)}</div>`;
+  function focusChart(song) {
+    return `<div class="jacket-frame">${art(song)}</div>${title(song.title)}<p>${esc(song.artist)}</p>
+      <div class="draw-spec">${compactLevel(song)}
+      <span>BPM ${esc(song.bpm)}</span><span>${esc(song.totalNotes)} NOTES</span></div>`;
+  }
+
   function selection(st, final = false) {
     const m = match(st, final ? 'GF' : undefined);
     const sel = m.songSelection;
     const spin = !final && st.broadcast.roulette?.active ? st.broadcast.roulette : null;
-    const pool = st.library.filter((s) => s.eligible !== false && s.pool === (m.isGrandFinal ? 'gf-pool' : 'de-pool'));
-    const ids = spin?.poolSongIds || (sel.drawnPool.length ? sel.drawnPool : pool.map(s => s.id));
-    const start = spin || sel.drawnPool.length ? 0 : Math.max(0, Number(query.get('poolPage')) || 0) * 4;
-    const songs = ids.slice(start, start + 8).map(id => chart(st, id)).filter(Boolean);
-    const preview = window.StudioMedia?.previewSongId?.();
-    const active = chart(st, preview) || songs.find(s => s.id === selectedSongId)
-      || songAt(st, m, st.tournament.currentSongSlot) || songs[0];
+    const ids = spin?.poolSongIds || sel.drawnPool;
+    const songs = ids.slice(0, 8).map(id => chart(st, id));
+    const bans = [sel.p1Ban, sel.p2Ban];
+    const picks = m.songs.slice(0, 2);
+    const secret = songAt(st, m, 2);
+    const playing = window.StudioMedia?.previewSongId?.();
+    const preview = sel.preview?.ids;
+    const latest = (preview?.includes(playing) ? playing : preview?.at(-1)) || picks[1] || picks[0] || bans[1] || bans[0];
+    const active = songs.find(s => s && s.id === (selectedSongId || latest)) || songs[0];
     const card = (s, i) => {
-      const bans = [sel.p1Ban, sel.p2Ban].map((id, j) => id === s.id ? 'P' + (j + 1) : null).filter(Boolean);
-      const pick = m.songs.slice(0, 2).indexOf(s.id);
-      const flag = bans.length ? 'Ban ' + bans.join(' + ') : pick >= 0 ? 'Pick ' + (pick + 1) : '0' + (i + 1);
-      const state = bans.length ? 'banned' : pick >= 0 ? 'picked' : '';
-      return `<button class="draw-card ${spin ? '' : state}" data-song-id="${esc(s.id)}"${spin ? ' disabled' : ''}>
-        ${art(s)}
-        <div><div class="entry-head">${level(s)}<span>${spin ? '0' + (i + 1) : flag}</span></div>
-          ${title(s.title)}<p>${esc(s.artist)}</p>
-        </div>
+      const ban = s ? bans.indexOf(s.id) : -1;
+      const pick = s ? picks.indexOf(s.id) : -1;
+      const side = ban >= 0 ? ban : pick;
+      const status = ban >= 0 ? 'BAN' : pick >= 0 ? 'PICK' : '';
+      const focused = s && !spin && active === s;
+      return `<button class="draw-card ${ban >= 0 ? 'banned' : ''} ${focused ? 'focused' : ''}"
+        data-song-id="${esc(s?.id || '')}" ${spin || !s ? 'disabled' : ''}>
+        <i>0${i + 1}</i>
+        <div class="draw-art">${s ? art(s) : '◇'}</div>
+        <div>${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p></div>
+        ${compactLevel(s)}
+        ${status ? `<div class="draw-status side-${side}"><b>${side + 1}</b>${status}</div>` : '<div class="draw-blank"></div>'}
       </button>`;
     };
-    const heading = spin ? 'Song draw' : m.isGrandFinal ? 'Audience selection' : 'Song selection';
-    const summary = m.players.map((id, i) => {
-      const banId = i ? sel.p2Ban : sel.p1Ban;
-      const ban = chart(st, banId)?.title || (sel.banDecided?.[i] ? 'Pass' : '—');
-      return `<div class="decision">
-        ${title(m.isGrandFinal ? source(m, i) : (player(st, id)?.name || source(m, i)))}
-        ${m.isGrandFinal ? '' : '<p>Ban　' + esc(ban) + '</p>'}
-        <p>Pick　${esc(songAt(st, m, i)?.title || '—')}</p>
+    const playerPanel = (id, i) => {
+      const p = player(st, id);
+      const picked = chart(st, picks[i]);
+      const ban = chart(st, bans[i])?.title || (sel.banDecided?.[i] ? 'Pass' : '—');
+      return `<div class="draw-player side-${i}">
+        <b><span>${esc(p?.checkInNo ?? i + 1)}</span></b>
+        <div>${title(p?.name || 'Player ' + (i + 1))}
+          ${m.isGrandFinal ? '' : `<div><small>BAN</small><span>${esc(ban)}</span></div>`}
+          <div><small>${m.isGrandFinal ? 'VOTE' : 'PICK'}</small><span>${esc(picked?.title || '—')}</span></div>
+        </div>${picked ? art(picked) : '<div class="empty-pick">◇</div>'}
       </div>`;
-    }).join('');
+    };
+    const heading = spin ? spin.label : m.isGrandFinal ? 'Audience Selection' : 'Song Selection';
+    const lineup = secret && picks.every(Boolean) && !spin;
     return `${top(st, heading, m.title)}
-      <section class="selection ${spin ? 'spinning' : ''}">
-        ${spin ? `<h2>${esc(spin.label || heading)}</h2>` : `
-          <aside>
-            <div class="focus-chart">
-              ${active ? `<div class="jacket-frame">${art(active)}</div>` + level(active) : ''}
-              ${title(active?.title || 'Awaiting draw')}
-              <p>${esc([active?.artist, active?.bpm && 'BPM ' + active.bpm, active?.totalNotes && active.totalNotes + ' notes'].filter(Boolean).join('  ·  '))}</p>
-            </div>
-            ${summary}
-            <div class="host-track">Host　${title(songAt(st, m, 2)?.title || 'Secret track')}</div>
-          </aside>`}
-        <div id="poolGrid">${songs.map(card).join('')}</div>
+      <section class="selection" data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
+        <div class="draw-main">
+          <aside class="focus-chart">${active ? focusChart(active) : '<div class="draw-wait">Awaiting draw</div>'}</aside>
+          <div id="poolGrid">${Array.from({ length: 8 }, (_, i) => card(songs[i], i)).join('')}</div>
+        </div>
+        <footer class="draw-footer">
+          ${playerPanel(m.players[0], 0)}
+          <div class="draw-lock">${secret ? art(secret) : '<b></b>'}<span>${esc(secret?.title || 'Secret Track')}</span></div>
+          ${playerPanel(m.players[1], 1)}
+        </footer>
+        ${lineup ? `<div class="draw-lineup">${m.songs.map((id, i) => {
+          const s = chart(st, id);
+          return `<div><small>Track 0${i + 1}　·　${source(m, i)}</small>${art(s)}
+            ${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p>${matchLevel(s)}</div>`;
+        }).join('')}</div>` : ''}
       </section>`;
+  }
+
+  // Start at the server's elapsed time so reconnecting monitors don't replay a draw.
+  function animateSelection() {
+    const root = viewport.querySelector('.selection');
+    if (!root || cfg.reducedMotion) return;
+    const m = match(currentState, renderedScene === 'grand-final-announcement' ? 'GF' : undefined);
+    const sel = m.songSelection;
+    const elapsed = now() - sel.drawStartedAt;
+    const animate = (el, frames, duration, delay) => el.animate(frames,
+      { duration, delay, easing: 'cubic-bezier(.32,0,.16,1)', fill: 'backwards' });
+    const fade = [{ opacity: 0 }, { opacity: 1 }];
+    const lineup = root.querySelector('.draw-lineup');
+    if (lineup) {
+      const t = now() - sel.revealedAt;
+      if (!sel.revealedAt || t >= 2400) return;
+      const emblem = document.createElement('div');
+      emblem.className = 'draw-lock reveal-emblem';
+      emblem.innerHTML = '<b></b>';
+      if (t < 1150) root.append(emblem);
+      animate(root.querySelector('.draw-lock'), fade, 450, 1250 - t);
+      animate(lineup, fade, 740, -t);
+      const lift = animate(emblem, [
+        { transform: 'none' },
+        { transform: 'translateY(-548px) scale(2.6)', opacity: 1, offset: .75 },
+        { transform: 'translateY(-548px) scale(3)', opacity: 0 },
+      ], 1150, -t);
+      lift.onfinish = () => emblem.remove();
+      [...lineup.children].forEach((el, i) => animate(el, i === 2 ? [
+        { transform: 'translateX(-598px) scale(.45)', opacity: 0 },
+        { transform: 'translateX(-598px)', opacity: 1, offset: .4 },
+        { transform: 'translateX(-598px)', opacity: 1, offset: .7 },
+        { transform: 'none', opacity: 1 },
+      ] : [{ opacity: 0, transform: 'translateY(40px)' }, { opacity: 1, transform: 'none' }],
+      i === 2 ? 1560 : 560, (i === 2 ? 820 : 1810) - t));
+      return;
+    }
+    if (currentState.broadcast.roulette.active) return;
+    const hero = root.querySelector('.focus-chart');
+    if (sel.drawStartedAt && elapsed < 3800) {
+      const pool = currentState.library.filter(s => s.eligible !== false && s.pool === (m.isGrandFinal ? 'gf-pool' : 'de-pool'));
+      if (!pool.length) return;
+      animate(hero, fade, 500, 3300 - elapsed);
+      root.querySelectorAll('.draw-card').forEach((row, i) => {
+        const duration = 850 + 350 * i;
+        if (elapsed >= duration) return;
+        const reel = document.createElement('div');
+        reel.className = 'draw-reel';
+        reel.setAttribute('aria-hidden', 'true');
+        reel.innerHTML = Array.from({ length: 6 + i * 2 }, (_, j) => {
+          const s = pool[(i * 7 + j) % pool.length];
+          return `<div>${art(s)}${title(s.title)}</div>`;
+        }).join('');
+        row.append(reel);
+        const roll = animate(reel, [{transform:'translateY(0)'}, {transform:`translateY(-${reel.children.length * 100}%)`}], duration, -elapsed);
+        roll.onfinish = () => reel.remove();
+      });
+    } else if (sel.preview && now() - sel.preview.startedAt < 550) {
+      const delay = sel.preview.startedAt - now();
+      animate(hero, fade, 500, delay);
+      const row = root.querySelector('.focused');
+      if (row) animate(row, [{transform:'translateX(16px)'},{transform:'none'}], 500, delay);
+    }
   }
 
   function trackResult(st) {
@@ -293,14 +376,12 @@
         ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : '';
       return `<b>${esc(j[key])}</b>${shiny}`;
     };
-    const difficulty = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal' };
     const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
-    const rating = s ? `${difficulty[s.difficulty] || s.difficulty} ${s.level}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}` : '';
     return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
       <section class="results">
         <div class="result-song">${title(track)}<p>${esc(s?.artist || '')}</p></div>
         <div class="result-art">
-          <p>${esc(rating)}</p>
+          <p>${matchLevel(s)}</p>
           ${s ? art(s) : '<div class="secret">?</div>'}
           <div class="judgements">
             ${['pure', 'far', 'lost'].map(key => `
@@ -502,6 +583,12 @@
       card.classList.toggle('active', i === active);
       card.classList.toggle('winner', step === last && i === winner);
     });
+    const hero = viewport.querySelector('.focus-chart');
+    const song = chart(currentState, cards[active].dataset.songId);
+    if (hero && song) {
+      hero.innerHTML = focusChart(song);
+      fitMatchLabels();
+    }
     if (step !== last) rouletteTimer = setTimeout(updateSpin, spinTimes[step + 1] - elapsed);
   }
 
@@ -585,8 +672,9 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
-      if (['double-elimination-match', 'result', 'grand-final-totals'].includes(renderedScene)) fitMatchLabels();
+      if (['double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
+      animateSelection();
       renderedHtml = html;
     }
     const covered = transition.getState() === 'COVERED';
@@ -629,7 +717,9 @@
     }
     canvas.classList.remove('is-offline');
     const manual = previous && st.broadcast.transitionSeq !== previous.broadcast.transitionSeq;
-    if (changed || previous?.tournament.currentMatchId !== st.tournament.currentMatchId) selectedSongId = null;
+    const current = match(st);
+    if (changed || previous?.tournament.currentMatchId !== current?.id ||
+        (previous && match(previous)?.songSelection.preview?.startedAt !== current?.songSelection.preview?.startedAt)) selectedSongId = null;
     targetScene = scene;
     document.documentElement.dataset.theme = query.get('theme') || st.event.theme || 'conflict';
     const type = st.broadcast.transition;

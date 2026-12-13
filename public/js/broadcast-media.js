@@ -5,6 +5,7 @@
     trailer: ['Arcaea trailer', 'arcaea-trailer', 'assets/intermission/trailer.mp4'],
     intermission: ['Intermission loop', 'intermission', 'assets/intermission/loop.webm'],
     final: ['Grand Final reveal', 'grand-final-video', 'assets/finale/reveal.mp4'],
+    reveals: ['Secret Track video', null, 'assets/finale/secret-01.webm'],
     songs: ['Song preview', null, 'assets/song-preview/clip.ogg'],
     bgm: ['Background music', null, 'assets/bgm/theme.ogg'],
   };
@@ -12,28 +13,30 @@
   const localPath = /^\/(?:media\/[a-f0-9-]{36}|assets\/(?:intermission|finale|song-preview|bgm)\/(?:[\w-]+\/)*[\w-][\w.-]*)\.(mp4|webm|mp3|wav|ogg|m4a)$/;
   const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const drafts = new Map();
-  let selectedSong;
+  const selectedSongs = {};
 
   function render(state, key) {
     const [title, scene, placeholder] = slots[key];
     const { media = {}, mediaCue } = state.broadcast;
-    const songs = key === 'songs' ? state.library : [];
-    const song = songs.find((s) => s.id === selectedSong) || songs[0];
-    const clip = song ? media.songs?.find((c) => c.songId === song.id) : media[key];
+    const songs = key === 'songs' || key === 'reveals' ? state.library : [];
+    const host = key === 'reveals' && state.tournament.matches.find(m => m.id === state.tournament.currentMatchId)?.songSelection.hostPick;
+    const selectionKey = key === 'reveals' ? key + ':' + state.tournament.currentMatchId + ':' + host : key;
+    const song = songs.find(s => s.id === (selectedSongs[selectionKey] || host)) || songs[0];
+    const clip = song ? media[key]?.find((c) => c.songId === song.id) : media[key];
     const onAir = scene && mediaCue?.scene === scene && state.scene === scene;
     const draft = drafts.get(song ? key + ':' + song.id : key);
     const options = songs.map((s) => {
-      const saved = media.songs?.find((c) => c.songId === s.id);
+      const saved = media[key]?.find((c) => c.songId === s.id);
       return `<option value="${escape(s.id)}" data-path="${escape(saved?.path)}"${song === s ? ' selected' : ''}>${escape(s.title)} · ${escape(s.difficulty)}${saved ? ' ✓' : ''}</option>`;
     }).join('');
-    return `<form class="media-editor" data-media="${key}">
+    return `<form class="media-editor" data-media="${key}" data-selection-key="${escape(selectionKey)}">
       <h3>${title}${clip && !song ? ' · ' + Number(clip.duration).toFixed(1) + ' s' : ''}</h3>
       ${song ? `<label class="field">Chart<select name="songId">${options}</select></label>` : ''}
       <label class="field">Local path<input name="path" maxlength="240" spellcheck="false" placeholder="${placeholder}" value="${escape(draft ?? clip?.path)}"></label>
       <div class="media-actions">
         <button class="btn" type="submit">Save path</button>
         <button type="button" class="btn" data-upload>Upload &amp; save</button>
-        <input hidden type="file" name="file" accept="${scene ? '.mp4,.webm' : '.mp3,.wav,.ogg,.m4a'}">
+        <input hidden type="file" name="file" accept="${scene || key === 'reveals' ? '.mp4,.webm' : '.mp3,.wav,.ogg,.m4a'}">
         ${scene ? `<button type="button" class="btn primary" data-media-play="${scene}"${clip ? '' : ' disabled'}>${onAir ? 'Replay' : 'Play on air'}</button>` : ''}
         ${onAir ? `<button type="button" class="btn" data-media-stop>${key === 'trailer' ? 'Back to intermission' : 'Stop video'}</button>` : ''}
       </div>
@@ -80,15 +83,15 @@
   function bind(root, post, toast) {
     for (const form of root.querySelectorAll('form[data-media]')) {
       const key = form.dataset.media;
-      const video = Boolean(slots[key][1]);
+      const video = key === 'reveals' || Boolean(slots[key][1]);
       const { path, file, songId } = form.elements;
 
       if (songId) songId.onchange = () => {
-        selectedSong = songId.value;
+        selectedSongs[form.dataset.selectionKey] = songId.value;
         const option = songId.selectedOptions[0];
         const current = option.dataset.path || '';
         // The form can be recreated on any server push. Keep an unsaved path per chart.
-        path.value = drafts.get(key + ':' + selectedSong) ?? current;
+        path.value = drafts.get(key + ':' + songId.value) ?? current;
       };
       path.oninput = () => drafts.set(songId ? key + ':' + songId.value : key, path.value);
       async function save(uploaded) {
@@ -236,26 +239,6 @@
     source(loop, 0.23, true).start(start + (full?.duration || 0));
   }
 
-  function previews() {
-    const media = state.broadcast.media;
-    if (!media?.songs?.length) return [];
-    const q = state.qualifier;
-    const match = state.tournament.matches.find((m) => m.id === state.tournament.currentMatchId);
-    const selection = match?.songSelection;
-    let ids = [];
-    if (scene === 'qualifier-waiting') {
-      const second = ['revival', 'groupB'].includes(state.derived.activeRound);
-      ids.push((second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot]);
-    } else if (scene === 'double-elimination-waiting' && match) {
-      const slot = state.tournament.currentSongSlot;
-      if (slot !== 2 || selection.hostRevealed) ids.push(match.songs[slot]);
-    } else if ((scene === 'song-selection' || scene === 'grand-final-announcement') && selection) {
-      ids = match.songs.slice(0, 2);
-      if (!ids.some(Boolean)) ids = [selection.p2Ban || selection.p1Ban];
-    }
-    return ids.filter(Boolean).map((id) => media.songs.find((s) => s.songId === id)).filter(Boolean);
-  }
-
   function currentClip(now) {
     if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline')) return;
     const { mediaCue, media, previewStartedAt } = state.broadcast;
@@ -268,16 +251,31 @@
       return;
     }
     if (scene.endsWith('-match')) return;
-    const clips = previews();
-    if (clips.length) {
-      const duration = clips.reduce((sum, clip) => sum + clip.duration, 0);
-      let offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % duration;
-      for (const clip of clips) {
-        if (offset < clip.duration) {
-          if (clips.length > 1) nextClip = setTimeout(refresh, Math.ceil((clip.duration - offset) * 1000) + 1);
-          return { ...clip, offset, loop: clips.length === 1, startedAt: previewStartedAt };
+    if (scene === 'song-selection' || scene === 'grand-final-announcement') {
+      const id = scene === 'grand-final-announcement' ? 'GF' : state.tournament.currentMatchId;
+      const cue = state.tournament.matches.find(m => m.id === id)?.songSelection.preview;
+      let start = cue?.startedAt;
+      if (Array.isArray(cue?.ids) && !state.broadcast.roulette.active) {
+        for (const songId of cue.ids) {
+          const clip = media?.songs?.find(c => c.songId === songId);
+          if (!clip) continue;
+          const end = start + clip.duration * 1000;
+          if (now < end) {
+            nextClip = setTimeout(refresh, Math.ceil(end - now) + 1);
+            return { ...clip, offset: Math.max(0, now - start) / 1000, startedAt: start, loop: false };
+          }
+          start = end;
         }
-        offset -= clip.duration;
+      }
+    }
+    if (scene === 'qualifier-waiting') {
+      const q = state.qualifier;
+      const second = ['revival', 'groupB'].includes(state.derived.activeRound);
+      const id = (second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot];
+      const clip = id && media?.songs?.find(c => c.songId === id);
+      if (clip) {
+        const offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % clip.duration;
+        return { ...clip, offset, loop: true, startedAt: previewStartedAt };
       }
     }
     if (scene === 'song-result' && music) return;

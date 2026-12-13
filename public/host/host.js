@@ -22,7 +22,12 @@
     try {
       const next = await window.StudioStaff.post('host', type, { ...payload, expectedRevision: state.revision });
       receive(next);
-      notice(type === 'draw-match-pool' ? 'Eight songs drawn.' : payload.revealHostPick ? 'Host track revealed.' : 'Selection saved.');
+      let message = 'Selection saved.';
+      if (type === 'draw-match-pool') message = 'Eight songs drawn.';
+      if (payload.revealHostPick || type === 'skip-reveal-video') {
+        message = next.broadcast.mediaCue?.matchId === payload.matchId ? 'Reveal video playing.' : 'Host track revealed.';
+      }
+      notice(message);
       return next;
     } catch (error) {
       notice(error.message, true);
@@ -55,7 +60,7 @@
         return `<div class="host-track${slot === state.tournament.currentSongSlot ? ' current' : ''}">
           <div><small>${slot + 1} · ${source}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
             <strong>${esc(chart?.title || 'Pending')}</strong>
-            ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''} · CC ${Number(chart.constant).toFixed(1)}
+            ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''}${chart.constant == null ? '' : ' · CC ' + Number(chart.constant).toFixed(1)}
             · ${esc(chart.bpm)} BPM · ${esc(chart.totalNotes)} notes</small>` : ''}
           </div>
           <div class="host-score">${R.formatScore(match.scores[0][slot])}<br>${R.formatScore(match.scores[1][slot])}</div>
@@ -108,7 +113,8 @@
     // Keep open selectors intact during unrelated updates (volume, scores, etc.).
     const old = root.querySelector('#hostSelection');
     const signature = JSON.stringify([state.eventId, match.id, match.players, selectionActive, match.songSelection,
-      match.scores, match.tiebreaks.length, state.library]);
+      match.scores, match.tiebreaks.length, state.library, state.scene, match.hasRevealVideo,
+      state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt]);
     const preserve = old && old.selectionSignature === signature;
     const markup = `<div class="host-cue"><strong>${esc(cue)}</strong><span>${esc(active)}</span></div>
       <div class="host-col">${qualifier ? summary : selection}${qualifier ? selection : ''}</div>

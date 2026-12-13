@@ -42,7 +42,7 @@ test('backup preview is private, read-only and tied to the exact file and live r
   await get('?download=current', 'host', 401);
   await get('?download=..%2Ftournament-state.json', 'control', 400);
   const original = await get('?download=current');
-  assert.equal(original.tournament.matches[0].songSelection.hostPick, 'de-12');
+  assert.equal(original.tournament.matches[0].songSelection.hostPick, 'host-1');
   store.mutate((s) => { s.event.title = 'New show'; });
   const { backups } = await get();
   const id = backups.find((b) => b.revision === 0).id;
