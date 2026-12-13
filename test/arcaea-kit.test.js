@@ -175,3 +175,15 @@ test('Tournament Schema, ASSET_MAP integrity, and sample-media licensing guard',
   assert.equal(fs.existsSync(path.join(REPO_ROOT, 'public', 'assets', 'sample-media')), false);
   assert.equal(fs.existsSync(path.join(REPO_ROOT, 'public', 'assets', 'arcaea', 'sample-media')), false);
 });
+
+test('Match overlay totals exclude current and future scores, and distinguish missing scores from zero', () => {
+  const { previousTrackTotal } = ScoreRules;
+  const scores = [9993450, 9990442, 10001000];
+  assert.equal(previousTrackTotal(scores, 0, 9993450), null);
+  assert.equal(previousTrackTotal(scores, 1), 9993450);
+  assert.equal(previousTrackTotal(scores, 2), 19983892);
+  assert.equal(previousTrackTotal([0, null], 1), 0);
+  assert.equal(previousTrackTotal([0, null], 2), null);
+  assert.equal(previousTrackTotal([0], 2), null);
+  assert.equal(previousTrackTotal(scores, 1, 9800000), 9800000);
+});

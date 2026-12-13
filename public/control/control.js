@@ -553,6 +553,20 @@
       <div class="actions"><button class="btn" data-jump="${qualifier ? 'qualifiers' : 'bracket'}">${qualifier ? 'Qualifiers' : 'Bracket'}</button>
       ${qualifier ? '' : '<button class="btn" data-jump="songs">Song selection</button>'}
       <button class="btn" data-cue="${qualifier ? 'qualifier-waiting' : 'double-elimination-waiting'}">準備畫面</button></div>`;
+    if (!qualifier || state.scene === 'bracket') {
+      const controls = document.createElement('div');
+      controls.className = 'actions';
+      const latest = state.tournament.matches.find(item => item.id === state.broadcast.bracketLatest && item.winnerId);
+      controls.innerHTML = `<button class="btn" data-view="overview">對陣全景</button>
+        <button class="btn" data-view="replay"${latest ? '' : ' disabled'}>重播晉級 ${esc(latest?.id || '')}</button>
+        ${state.scene === 'bracket' ? '<button class="btn" data-view="skip">跳過動畫</button>' : ''}`;
+      controls.querySelectorAll('button').forEach(button => {
+        button.onclick = () => postAction('set-scene', {
+          scene: 'bracket', stage: 'double-elimination', bracketView: button.dataset.view,
+        });
+      });
+      ctx.append(controls);
+    }
     $('stage').onchange = e => postAction('update-event',{stage:e.target.value});
     if (qualifier) $('liveGroup').onchange = e => postAction('set-qualifier-group',{groupIndex:Number(e.target.value),songSlot:0});
     else ctx.querySelector('[data-live-match-select]').onchange = e => postAction('select-match',{matchId:e.target.value,songSlot:0});

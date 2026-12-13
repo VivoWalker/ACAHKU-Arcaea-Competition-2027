@@ -79,6 +79,15 @@
     return Math.floor((MAX_BASE_SCORE * (n.pure + 0.5 * n.far)) / notes) + n.shinyPure;
   }
 
+  // Match overlay only. Judges may have entered the current song before the reveal.
+  function previousTrackTotal(scores, slot, override) {
+    if (!slot) return null;
+    if (Number.isSafeInteger(override) && override >= 0 && override < 100000000) return override;
+    const prior = scores.slice(0, slot);
+    if (prior.length !== slot || !prior.every(Number.isFinite)) return null;
+    return prior.reduce((sum, value) => sum + value, 0);
+  }
+
   function formatScore(n) {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
     const clamped = Math.max(0, Math.round(Number(n)));
@@ -291,6 +300,7 @@
     normaliseJudgements,
     sumJudgements,
     computeScoreFromJudgements,
+    previousTrackTotal,
     formatScore,
     formatScoreDiff,
     computeGrade,

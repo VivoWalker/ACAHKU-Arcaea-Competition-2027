@@ -1,0 +1,133 @@
+.bm {
+  --ray:#91f8ff;
+  --glass:#263551;
+  --jewel:url('/assets/arcaea/player/rating_0.png');
+  --sky:linear-gradient(130deg,#effaff99,#938aba55),url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+  --dusk:linear-gradient(120deg,#201b43bb,#5f386688),url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover;
+  position:absolute;inset:0;background:var(--sky);font:400 28px var(--arc-font-ui);
+}
+.bm-purple {--ray:#efb5ff;--glass:#472757;--jewel:url('/assets/arcaea/player/rating_2.png')}
+.bm-map,.bm-detail,.bm-route,.bm svg {position:absolute;inset:0}
+.bm-outgoing {position:absolute;inset:0;z-index:2;pointer-events:none}
+.bm-map::before {
+  content:"";position:absolute;inset:0;background:var(--dusk);
+  mask-image:linear-gradient(175deg,transparent 51%,black 64%);
+}
+.bm-heading {
+  position:absolute;left:0;top:77px;width:373px;height:50px;
+  background:url('/assets/arcaea/song-select/scorelist_header.png') center/100% 100% no-repeat;
+  color:#37263f;padding-left:89px;font:400 32px/48px var(--arc-font-ui);
+  filter:drop-shadow(0 2px 4px #24143140);
+}
+.bm-heading::before {
+  content:"";position:absolute;left:22px;top:-10px;width:70px;height:70px;
+  background:var(--jewel) center/contain no-repeat;
+}
+.bm-heading::after {
+  content:"";position:absolute;left:53px;top:21px;width:8px;height:8px;
+  background:var(--ray);transform:rotate(45deg);box-shadow:0 0 10px var(--ray);
+}
+.bm-lower {top:668px;--jewel:url('/assets/arcaea/player/rating_2.png');--ray:#f1baed}
+.bm-running .bm-map path[data-to] {stroke-dasharray:1}
+.bm-node {position:absolute;transform:translateY(-50%);width:310px}
+.bm em {position:absolute;bottom:100%;left:24px;font:400 20px/26px var(--arc-font-ui);color:#33253f;white-space:nowrap;text-shadow:0 0 4px white,0 0 8px white}
+.bm-node.bm-purple em,.bm-final em {color:white;text-shadow:0 2px 5px #20122f;background:#352746da;padding:0 20px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.bm-plate {
+  display:flex;align-items:center;position:relative;height:48px;isolation:isolate;
+  font-size:27px;text-shadow:0 1px 3px #150e26;padding-right:22px;
+}
+.bm-plate::before,.bm-plate::after {
+  content:"";position:absolute;inset:1px 0 1px 2px;z-index:-1;background:#fff;
+  clip-path:polygon(22px 0,94% 0,100% 50%,94% 100%,22px 100%,0 50%);
+}
+.bm-plate::after {
+  inset:3px 3px 3px 4px;
+  background:linear-gradient(100deg,var(--glass),#211d3f88),url('/assets/arcaea/player/roomplayer-basic.png') center/100% 150%,var(--glass);
+}
+.bm-plate b,.bm-flight {
+  display:grid;place-items:center;flex:none;width:64px;height:64px;margin:0 3px 0 -7px;
+  background:var(--jewel) center/contain no-repeat;font:500 23px var(--arc-font-display);
+}
+.bm-plate span {flex:1;margin-right:8px}
+.bm-plate output {flex:none;margin-left:auto;font:400 21px var(--arc-font-score)}
+.bm-empty {opacity:.54}
+.bm-out {--land-filter:grayscale(.85);filter:var(--land-filter);opacity:.86}
+.bm-win::before,.bm-active .bm-plate::before {--edge-color:var(--ray);background:var(--edge-color)}
+.bm-win {--land-filter:drop-shadow(0 0 4px var(--ray));filter:var(--land-filter)}
+.bm-active em {font-weight:700}
+.bm-pool .bm-plate {margin:12px 0}
+.bm-final::before {
+  content:"";position:absolute;z-index:-1;left:20px;top:-95px;width:270px;height:270px;
+  background:url('/assets/arcaea/player/rating_2.png') center/cover;
+  transform:scale(1.52);filter:drop-shadow(0 0 15px #efe4ff);
+}
+.bm-final em {font-size:34px;line-height:52px;left:22px;width:270px;text-align:center}
+.bm path {stroke:var(--ray);stroke-width:5;fill:none;filter:drop-shadow(0 1px 3px #382855)}
+.bm path.bm-guide {stroke:#fff;opacity:.72;stroke-width:2}
+.bm-running .bm-map::after {
+  content:"";position:absolute;inset:0;background:#190f323d;animation:bm-shade 7.2s both;
+}
+.bm-running .bm-map .bm-node {z-index:1}
+.bm-moving {transform-origin:0 0}
+.bm-moving.bm-out,.bm-moving.bm-win {animation:bm-neutral 7.2s both}
+.bm-moving::before {animation:bm-border 7.2s both}
+.bm-focus-text {position:absolute;inset:0;z-index:2;opacity:0;will-change:opacity}
+.bm-total {
+  position:absolute;left:836px;transform:translate(-100%,-50%);
+  font:400 52px/1 var(--arc-font-score);white-space:nowrap;text-shadow:0 2px 6px #150e26;
+}
+.bm-source,.bm-arrival {position:absolute;top:430px;left:90px;width:800px}
+.bm-detail em {
+  left:45px;bottom:calc(100% + 14px);padding:0 18px 6px 0;
+  font:400 37px/1.22 var(--arc-font-ui);color:#35243e;
+  text-shadow:0 0 6px #fff,0 0 14px #fff;
+}
+.bm-detail em::before {
+  content:"";position:absolute;left:-24px;bottom:-5px;width:12px;height:12px;
+  background:var(--ray);border:2px solid white;transform:rotate(45deg);box-shadow:0 0 6px #402b59;
+}
+.bm-detail em::after {
+  content:"";position:absolute;left:-14px;right:0;bottom:0;height:2px;
+  background:linear-gradient(90deg,#fff, currentColor 32%,transparent);
+}
+.bm-route {--delay:1.95s;--trail:#56dcff;pointer-events:none}
+.bm-second {--delay:3.4s;--trail:#ff6389}
+.bm-arrival {left:1290px;top:249px;width:560px;animation:bm-arrive 7.2s ease-in-out both}
+.bm-second .bm-arrival {top:759px;animation-name:bm-arrive-late}
+.bm-second em {color:white;text-shadow:0 1px 5px #21172c,0 0 12px #21172c}
+.bm-target b {animation:bm-number .15s 3.19s both}
+.bm-later b {animation-delay:4.64s}
+.bm-champion .bm-plate {transform-origin:0 0;transform:scale(1.8);width:310px}
+.bm-champion b {animation:bm-number .15s 3.19s both}
+.bm-trail {animation:bm-hide .38s 5.16s both}
+.bm-trail path {
+  stroke:var(--trail);stroke-width:6;stroke-linecap:round;stroke-dasharray:1;
+  filter:drop-shadow(0 0 5px var(--trail));
+  animation:bm-draw 1.34s var(--delay) both;
+}
+.bm-flight {
+  position:absolute;width:100px;height:100px;offset-rotate:0deg;margin:0;filter:drop-shadow(0 0 9px var(--ray));
+  animation:bm-travel 1.34s var(--delay) both;
+}
+.bm-place {position:absolute;left:157px;top:694px;font:400 78px var(--arc-font-score);border-bottom:1px solid;animation:bm-place 7.2s both}
+.bm-place small {font:400 40px var(--arc-font-ui)}
+.bm-route i {
+  position:absolute;left:850px;top:var(--row);width:22px;height:33px;clip-path:polygon(0 0,100% 36%,30% 100%);
+  background:linear-gradient(45deg,#9054b5,#fff);animation:bm-shards 1.55s 3.4s both;
+}
+.bm-running :is(.bm-flight,.bm-place,.bm-trail path) {animation-timing-function:cubic-bezier(.48,.04,.18,1)}
+@keyframes bm-arrive {0%,42%,78%,100% {opacity:0} 50%,70% {opacity:1}}
+@keyframes bm-arrive-late {0%,62%,78%,100% {opacity:0} 69%,71% {opacity:1}}
+@keyframes bm-shade {0%,92%,100% {opacity:0} 18%,78% {opacity:1}}
+@keyframes bm-neutral {0%,28% {filter:none} 53%,100% {filter:var(--land-filter)}}
+@keyframes bm-border {0%,28% {background-color:white} 53%,100% {background-color:var(--edge-color,white)}}
+@keyframes bm-draw {0% {stroke-dashoffset:1;opacity:0} 15% {opacity:1} 92%,100% {stroke-dashoffset:0;opacity:1}}
+@keyframes bm-hide {from {opacity:1} to {opacity:0}}
+@keyframes bm-number {from {opacity:0} to {opacity:1}}
+@keyframes bm-travel {0% {offset-distance:0%;opacity:0} 15% {opacity:1} 92% {offset-distance:100%;opacity:1} 100% {offset-distance:100%;opacity:0}}
+@keyframes bm-place {
+  0%,51% {opacity:0;transform:translateX(-36px)}
+  61%,72% {opacity:1;transform:none}
+  77%,100% {opacity:0;transform:none}
+}
+@keyframes bm-shards {0%,100% {opacity:0} 12% {opacity:1} 100% {transform:translate(var(--dx),var(--dy)) rotate(var(--spin))}}

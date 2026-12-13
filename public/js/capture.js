@@ -4,7 +4,7 @@
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
-  const modes = { wide: '單畫面 · 擷取卡 16:9', single: '單畫面 · Webcam 4:3', dual: '雙畫面 · 擷取卡及手元' };
+  const modes = { wide: '單畫面 · 擷取卡 16:9', single: '單畫面 · Webcam 4:3' };
 
   // Coordinates refer to the inside edge of the OBS opening. Both the scaling
   // diagram and the actual alpha mask use these exact rectangles.
@@ -18,26 +18,36 @@
       if (qualifier) {
         const y = 138 + 458 * row;
         items.push({ i, x: (single ? 304 : 220) + 808 * right, y, w: single ? 504 : 672, h: 378 });
-        if (mode === 'dual') items.push({ i, cam: true, x: right ? 1716 : 12, y: y + 135, w: 192, h: 108 });
       } else {
-        items.push({ i, x: (single ? 148 : 64) + 920 * right, y: 210, w: single ? 704 : 872, h: single ? 528 : 491 });
-        if (mode === 'dual') items.push({ i, cam: true, x: right ? 1600 : 64, y: 738, w: 256, h: 144 });
+        items.push({ i, x: 48 + 976 * right, y: 223, w: 848, h: 636 });
       }
     }
     return items;
   }
 
   function apertures(state, scope) {
-    const mode = state.broadcast?.captureMode?.[scope] || (scope === 'qualifier' ? 'wide' : 'dual');
+    const mode = state.broadcast?.captureMode?.[scope] || (scope === 'qualifier' ? 'wide' : 'single');
     const areas = windows(scope, mode);
-    const mask = areas.map(({ i, cam, x, y, w, h }) =>
-      `<rect data-aperture-window="${cam ? 'handcam' : 'capture'}-${i + 1}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`).join('');
+    const mask = areas.map(({ i, x, y, w, h }) =>
+      `<rect data-aperture-window="capture-${i + 1}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`).join('');
     const frames = state.broadcast?.showCaptureFrames === false ? '' : areas.map(({ i, x, y, w, h }) =>
       `<rect class="feed-rim feed-${i}" x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}"/>
        <path class="feed-corners feed-${i}" d="M${x - 2} ${y + 24}v-26h48 M${x + w + 2} ${y + h - 24}v26h-48"/>`).join('');
+    // Mask both background images as one layer to keep the OBS windows transparent.
+    const backdrop = scope !== 'bracket' ? '' : `
+      <defs>
+        <linearGradient id="side-blend" gradientUnits="userSpaceOnUse" x1="841" y1="489" x2="1079" y2="591">
+          <stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/>
+        </linearGradient>
+        <mask id="dark-side"><rect width="1920" height="1080" fill="url(#side-blend)"/></mask>
+      </defs>
+      <image width="1920" height="1440" y="-252" href="/assets/arcaea/bg/bg_select_light.jpg"/>
+      <image width="1920" height="1440" y="-252" href="/assets/arcaea/bg/bg_select_dark.jpg" mask="url(#dark-side)"/>`;
     return `<svg class="aperture-svg" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs><mask id="capture-mask"><rect width="1920" height="1080" fill="white"/>${mask}</mask></defs>
-      <rect width="1920" height="1080" fill="var(--game-bg, #271d3d)" mask="url(#capture-mask)"/>${frames}
+      <g mask="url(#capture-mask)">
+        <rect width="1920" height="1080" fill="var(--game-bg, #271d3d)"/>${backdrop}
+      </g>${frames}
     </svg>`;
   }
 
@@ -48,17 +58,16 @@
     if (!status) return '';
     const { signature, scope, mode, slots, confirmedAt } = status;
     if (draft?.signature !== signature || slots.every((slot, i) =>
-      slot.capture === draft.slots[i].capture.trim() && slot.handcam === draft.slots[i].handcam.trim())) draft = null;
+      slot.capture === draft.slots[i].capture.trim())) draft = null;
     const inputs = draft?.slots || slots;
     const qualifier = scope === 'qualifier';
     const areas = windows(scope, mode);
     const active = slots.filter((item) => item.playerId && !item.dq);
-    const ready = active.length && active.every((item) => item.capture && (mode !== 'dual' || item.handcam));
+    const ready = active.length && active.every((item) => item.capture);
     const scene = qualifier ? 'qualifier-match' : 'double-elimination-match';
-    const field = ({ i, cam, x, y, w, h }) => {
-      const key = cam ? 'handcam' : 'capture';
-      return `<label class="field">${cam ? '手元' : mode === 'single' ? 'Webcam' : '擷取卡'}來源名稱
-        <input name="${key}-${i}" value="${esc(inputs[i][key])}" maxlength="80" placeholder="OBS 來源名稱">
+    const field = ({ i, x, y, w, h }) => {
+      return `<label class="field">${mode === 'single' ? 'Webcam' : '擷取卡'}來源名稱
+        <input name="capture-${i}" value="${esc(inputs[i].capture)}" maxlength="80" placeholder="OBS 來源名稱">
         <small>X ${x} · Y ${y}　${w} × ${h}</small></label>`;
     };
     return `<section class="studio-card capture-panel">
@@ -68,23 +77,22 @@
       <form id="source-form" data-signature="${signature}">
         <div class="capture-settings">
           <svg class="capture-map" viewBox="0 0 1920 1080" aria-label="OBS 1920 × 1080">
-            ${areas.map(({ i, cam, x, y, w, h }) => `
+            ${areas.map(({ i, x, y, w, h }) => `
               <rect class="feed-${i}" x="${x}" y="${y}" width="${w}" height="${h}"/>
-              <text x="${x + w / 2}" y="${y + h / 2}" font-size="${cam ? 82 : 124}">${i + 1}</text>`).join('')}
+              <text x="${x + w / 2}" y="${y + h / 2}" font-size="124">${i + 1}</text>`).join('')}
           </svg>
           <div>
-            <label class="field">${qualifier ? '預選賽' : '雙淘汰賽'}畫面顯示
-              <select name="mode">${Object.entries(modes).filter(([key]) => qualifier || key !== 'wide').map(([key, label]) =>
+            ${qualifier ? `<label class="field">預選賽畫面顯示
+              <select name="mode">${Object.entries(modes).map(([key, label]) =>
                 `<option value="${key}"${key === mode ? ' selected' : ''}>${label}</option>`).join('')}</select>
-            </label>
-            <p>切換模式即時生效。請在 OBS 的 1920 × 1080 畫布內，按下方座標手動放置來源並核對實際畫面。</p>
+            </label>` : `<strong>雙淘汰賽 · ${modes.single}</strong>`}
+            <p>${qualifier ? '切換模式即時生效。' : ''}請在 OBS 的 1920 × 1080 畫布內，按下方座標手動放置來源並核對實際畫面。</p>
             <a href="/overlay/live.html?scene=${scene}&amp;bg=checker&amp;audio=0" target="_blank" rel="noopener">預覽透明視窗 ↗</a>
           </div>
         </div>
         <div class="capture-slots">${slots.map((item, i) => `
           <fieldset><legend>${i + 1} · ${esc(item.playerName || '空位')}${item.dq ? ' (DQ)' : ''}</legend>
-            ${areas.filter((area) => area.i === i).map(field).join('')}
-            ${mode === 'dual' ? '' : `<input type="hidden" name="handcam-${i}" value="${esc(inputs[i].handcam)}">`}
+            ${field(areas[i])}
           </fieldset>`).join('')}
         </div>
         <div class="btn-group">
@@ -103,7 +111,6 @@
     const select = form.elements.mode;
     const readSlots = () => [...form.querySelectorAll('fieldset')].map((_, i) => ({
       capture: form.elements['capture-' + i].value,
-      handcam: form.elements['handcam-' + i].value,
     }));
 
     form.addEventListener('input', (event) => {
@@ -111,13 +118,13 @@
       const slots = readSlots();
       draft = { signature, slots };
       confirm.disabled = true;
-      select.disabled = true;
+      if (select) select.disabled = true;
       const status = form.closest('.capture-panel').querySelector('[data-check-status]');
       status.dataset.checkStatus = 'false';
       status.textContent = '來源尚未保存';
     });
-    select.disabled = Boolean(draft);
-    select.addEventListener('change', async () => {
+    if (select) select.disabled = Boolean(draft);
+    select?.addEventListener('change', async () => {
       select.disabled = true;
       const result = await postAction('set-capture-mode', { signature, mode: select.value });
       if (!result) {

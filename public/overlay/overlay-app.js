@@ -161,30 +161,67 @@
       </section>`;
   }
 
+  function matchTrack(s, slot) {
+    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret track' : 'Pending track'}</footer>`;
+    const index = R.DIFFICULTIES.indexOf(s.difficulty);
+    const rating = String(s.level) + (s.plus && !String(s.level).endsWith('+') ? '+' : '');
+    return `<footer class="match-track">
+      <div>${title(s.title)}<p>${esc(s.artist)}</p></div>
+      ${art(s)}
+      <aside>
+        ${index < 0 ? level(s) : `<div class="match-level">
+          <img src="/assets/arcaea/difficulty/difficulty_selector_${index}_selected.png" alt="${esc(s.difficulty)}">
+          <b>${esc(rating)}</b></div>`}
+        <div>BPM<strong>${esc(s.bpm || '—')}</strong></div>
+        <div>NOTES<strong>${esc(s.totalNotes || '—')}</strong></div>
+      </aside>
+    </footer>`;
+  }
+
+  // Measure at the native canvas size, also after OBS finishes loading the fonts.
+  function fitMatchLabels() {
+    const labels = [...viewport.querySelectorAll(
+      '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.match-track :is(.title,p,strong,.match-level b)'
+    )];
+    for (const el of labels) el.style.removeProperty('font-size');
+    const sizes = labels.map(el => {
+      if (el.scrollWidth <= el.clientWidth) return null;
+      const css = getComputedStyle(el);
+      const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+      const ratio = (el.clientWidth - padding - 2) / (el.scrollWidth - padding);
+      return Math.max(el.closest('.link-gap') ? 14 : 22, Math.floor(parseFloat(css.fontSize) * ratio));
+    });
+    labels.forEach((el, i) => {
+      if (sizes[i]) el.style.fontSize = sizes[i] + 'px';
+    });
+  }
+  document.fonts.addEventListener('loadingdone', fitMatchLabels);
+
   function gameplay(st) {
     const m = match(st);
     const slot = st.tournament.currentSongSlot;
-    const s = songAt(st, m, slot);
-    const ev = st.derived.matchEvaluations[m.id];
-    const totals = m.players.map((id, i) => st.broadcast.liveScores?.[id] ?? (i === 0 ? ev.p1Total : ev.p2Total));
-    return `${window.StudioCapture.apertures(st, 'bracket')}
-      ${top(st, m.title, 'Track ' + (slot + 1) + ' / 3')}
-      <div class="scoreboard">
-        ${m.players.map((id, i) => {
-          const p = player(st, id);
-          return `<div class="scorebar ${side(i)}">
-            ${portrait(p, i)}
-            <div>${title(p?.name || 'Player ' + (i + 1))}
-            <span>Seed #${esc(m.seeds[i] || '—')}　${ptt(p)}</span></div>
-            <b class="number">${score(totals[i])}</b></div>`;
-        }).join('')}
-        <div class="gap"><span>Difference</span><b class="number">${R.formatScoreDiff(totals[0] - totals[1])}</b></div>
-      </div>
-      <div class="now-playing">${s ? art(s) : ''}
-        <div><span>${source(m, slot)}　${level(s)}</span>
-        ${title(s?.title || (slot === 2 ? 'Secret track' : 'Pending track'))}
-        ${s ? '<p>' + esc([s.artist, s.bpm && 'BPM ' + s.bpm].filter(Boolean).join('   ·   ')) + '</p>' : ''}</div>
-      </div>`;
+    const players = m.players.map(id => player(st, id));
+    const numbers = players.map((p, i) => p?.checkInNo == null ? 'P' + (i + 1) : '#' + p.checkInNo);
+    const totals = m.scores.map((row, i) =>
+      R.previousTrackTotal(row, slot, st.broadcast.liveScores?.[m.players[i]]));
+    const ready = slot > 0 && totals.every(Number.isFinite);
+    const diff = totals[0] - totals[1];
+    const leader = diff > 0 ? '‹ ' + numbers[0] : numbers[1] + ' ›';
+    const gap = Math.abs(diff).toLocaleString('en-US').replaceAll(',', "'");
+    return `<div class="link-match webcam ${slot ? 'scored' : ''} ${st.broadcast.showCaptureFrames === false ? 'frameless' : ''}">
+      ${window.StudioCapture.apertures(st, 'bracket')}
+      <header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(m.title)}</strong>
+        <span>Track <b>${slot + 1} / 3</b></span></header>
+      ${players.map((p, i) => `<div class="link-player player-${i}">
+        <b><small>${esc(numbers[i])}</small></b><span>${esc(p?.name || 'Player ' + (i + 1))}</span>
+        ${slot ? `<output>${score(totals[i])}</output>` : ''}
+      </div>`).join('')}
+      <div class="link-vs">VS</div>
+      ${ready ? `<div class="link-gap ${diff < 0 ? 'right-lead' : ''}">
+        <b>${diff ? esc(leader) : 'Tie'}</b><output>+${gap}</output></div>` : ''}
+      ${matchTrack(songAt(st, m, slot), slot)}
+    </div>`;
   }
 
   let selectedSongId = null;
@@ -320,26 +357,10 @@
       </section>`;
   }
 
-  function bracket(st) {
-    function node(m) {
-      const ev = st.derived.matchEvaluations[m.id];
-      const current = m.id === st.tournament.currentMatchId;
-      const label = m.round === 'R4' || m.round === 'R5' || m.round === 'R6' ? m.round + '  ·  ' + m.roundLabel : m.id;
-      return `<article class="bnode ${esc(m.bracket)}${current ? ' active' : ''}">
-        <div><b>${esc(label)}</b><span>${current ? 'Selected' : esc(m.status)}</span></div>
-        ${m.players.map((id, i) => `<div class="${id && m.winnerId === id ? 'winner' : ''}">
-          ${title((m.seeds[i] ? '#' + m.seeds[i] + '  ' : '') + (player(st, id)?.name || 'TBD'))}
-          <b class="number">${m.scores[i].some(x => x != null) ? score(i ? ev.p2Total : ev.p1Total) : '—'}</b>
-        </div>`).join('')}
-      </article>`;
-    }
-    return `${top(st, 'Double Elimination', 'Top 8  /  14 matches')}
-      <section class="bracket">
-        ${['Round 1', 'Round 2', 'Round 3', 'Finals'].map((label, i) => `<div><h2>${label}</h2>
-          ${st.tournament.matches.filter(m => Math.min(4, Number(m.round.slice(1))) === i + 1).map(node).join('')}
-        </div>`).join('')}
-      </section>`;
-  }
+  let bracketCue = null;
+  document.fonts.addEventListener('loadingdone', () => {
+    if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
+  });
 
   function podium(st) {
     const standings = st.derived.finalStandings;
@@ -383,7 +404,7 @@
       case 'song-selection': return selection(st);
       case 'song-result': return trackResult(st);
       case 'result': return totals(st);
-      case 'bracket': return bracket(st);
+      case 'bracket': return window.BracketMap.render(st, top(st, 'Double Elimination', 'Top 8'));
       case 'grand-final-announcement': return selection(st, true);
       case 'grand-final-totals': return totals(st, true);
       case 'grand-final-video': {
@@ -479,6 +500,7 @@
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
   function revealResults() {
+    if (renderedScene === 'bracket') window.BracketMap.resume(viewport);
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
     const key = JSON.stringify([currentMatchId, currentSongSlot]);
@@ -514,12 +536,25 @@
   }
 
   function paint() {
+    // Selecting the next match must not replace a running reveal with its final map.
+    if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
     const html = sceneHtml(currentState, renderedScene);
-    if (html !== renderedHtml) {
+    const replaced = html !== renderedHtml;
+    // Capture only the already visible map, before rendering the confirmed draw.
+    const previousMap = bracketCue && viewport.querySelector('.bm-map');
+    if (replaced) {
       viewport.innerHTML = html;
+      if (renderedScene === 'double-elimination-match') fitMatchLabels();
+      if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       renderedHtml = html;
-      if (transition.getState() !== 'COVERED') revealResults();
     }
+    const covered = transition.getState() === 'COVERED';
+    if (renderedScene === 'bracket' && bracketCue) {
+      // Measure and prepare the plates behind the shutter, before its first open frame.
+      window.BracketMap.play(viewport, currentState, bracketCue, covered, paint, previousMap);
+      bracketCue = null;
+    }
+    if (!covered && replaced) revealResults();
     updateSpin();
   }
 
@@ -543,9 +578,15 @@
     }
     currentState = st;
     clockOffset = (st.serverNow || Date.now()) - Date.now();
-    canvas.classList.remove('is-offline');
+
     const scene = pinnedScene || st.scene || 'start';
     const changed = scene !== targetScene;
+    if (changed || previous?.broadcast.cueSeq !== st.broadcast.cueSeq) {
+      if (scene === 'bracket') window.BracketMap.stop(viewport);
+      bracketCue = previous && scene === 'bracket' && st.scene === scene && !cfg.reducedMotion &&
+        !canvas.classList.contains('is-offline') ? st.broadcast.bracketPlay : null;
+    }
+    canvas.classList.remove('is-offline');
     const manual = previous && st.broadcast.transitionSeq !== previous.broadcast.transitionSeq;
     if (changed || previous?.tournament.currentMatchId !== st.tournament.currentMatchId) selectedSongId = null;
     targetScene = scene;
