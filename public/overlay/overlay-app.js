@@ -111,6 +111,9 @@
     const insertions = order.filter(el => el.dataset.step !== '').reverse();
     const cut = layer.querySelector('.qs-cut');
     const count = cue.previous.length;
+    const adjudicated = new Set(cue.snapshot?.adjudicated || currentState?.qualifier?.adjudications?.[cue.round]?.order || []);
+    const totalOf = el => Number(el.querySelector('output')?.dataset.total || 0);
+    const tbOf = el => el.dataset.tb === '' ? null : Number(el.dataset.tb);
     function ease(value) {
       const t = Math.max(0, Math.min(1, value));
       return t * t * (3 - 2 * t);
@@ -122,8 +125,25 @@
       const visible = order.filter(el => !el.dataset.step || +el.dataset.step < index);
       const target = visible.indexOf(active);
       const offset = Math.max(0, Math.min(target - 5, visible.length - 8));
-      return { active, visible, target, offset };
+      const r4 = visible[3];
+      const r5 = visible[4];
+      const cutoffTotal = r4 ? totalOf(r4) : 0;
+      const cutoffTb = r4 ? tbOf(r4) : null;
+      const cutoffTied = Boolean(r5 && cutoffTotal === totalOf(r5) && cutoffTb === tbOf(r5) &&
+        !(adjudicated.has(r4.dataset.id) && adjudicated.has(r5.dataset.id)));
+      const meta = new Map();
+      visible.forEach((el, i) => {
+        const qualified = i < 4 ? 1 : 0;
+        const scoreTotal = totalOf(el);
+        const tied = cutoffTied && scoreTotal === cutoffTotal && tbOf(el) === cutoffTb ? 1 : 0;
+        const hasGap = i === 4 && r4 && cutoffTotal > scoreTotal;
+        const status = el.dataset.confirmed === '1' ? 'Qualified' : tied ? 'Tiebreak' :
+          hasGap ? '−' + (cutoffTotal - scoreTotal).toLocaleString('en-US').replaceAll(',', "'") : '';
+        meta.set(el, { qualified, tied, status });
+      });
+      return { active, visible, target, offset, meta };
     });
+    const lastOffset = count ? stages.at(-1).offset : 0;
     const endLabel = counter.textContent;
     const totalPlayers = endLabel.slice(endLabel.indexOf('/'));
     function frame() {
@@ -144,7 +164,11 @@
       const age = time - timeline.cards;
       const showCards = (!count ? 1 : ease(age / 330)) * (1 - ease((time - timeline.insert + 400) / 400));
       const stageTime = time - timeline.insert;
-      const finish = ease((time - timeline.end + 750) / 750);
+      const tailTime = time - (timeline.end - 900);
+      const tailReturn = count > 0 && lastOffset > 0 && tailTime > 0;
+      const finish = tailReturn
+        ? (tailTime <= 620 ? 0 : ease((tailTime - 620) / 280))
+        : ease((time - timeline.end + 750) / 750);
       const label = showCards > .5 ? 'Group ' + (cue.groupIndex + 1) : 'Live Standings';
       if (heading.textContent !== label) heading.textContent = label;
       heading.style.opacity = Math.abs(showCards * 2 - 1);
@@ -153,9 +177,9 @@
       const index = Math.min(group.length - 1, Math.max(0, Math.floor(stageTime / timeline.step)));
       const phase = stageTime - index * timeline.step;
       const progress = ease((phase - 150) / 520);
-      const inserted = count ? (stageTime < 0 ? 0 : index + Number(progress > .6)) : (age > 3000 ? group.length : 0);
+      const inserted = count ? (stageTime < 0 ? 0 : tailTime >= 0 ? group.length : index + Number(progress > .6)) : (age > 3000 ? group.length : 0);
       const completed = (count + inserted) + ' ' + totalPlayers;
-      counter.style.opacity = count && stageTime >= 0 ? 1 - .85 * ease(1 - Math.abs(phase - 445) / 180) : 1;
+      counter.style.opacity = count && stageTime >= 0 && tailTime < 0 ? 1 - .85 * ease(1 - Math.abs(phase - 445) / 180) : 1;
       if (counter.textContent !== completed) counter.textContent = completed;
       if (showCards) group.forEach((card, i) => {
         const entry = ease((age - 220 * i) / 450);
@@ -171,29 +195,80 @@
       });
       const list = cut.parentElement;
       list.style.opacity = !count ? 0 : (stageTime < 0 ? 1 - ease((age + 350) / 350) : ease(stageTime / 300)) * (1 - finish);
-      if (count && (time < timeline.cards || stageTime >= 0)) {
+      if (tailReturn) {
+        const currentOffset = tailTime <= 620 ? lastOffset * (1 - ease(tailTime / 620)) : 0;
+        const finalMeta = stages.at(-1).meta;
+        cut.style.opacity = order.length >= 4 ? 1 : 0;
+        order.forEach((el, i) => {
+          const m = finalMeta.get(el);
+          el.style.setProperty('--qualified', m.qualified);
+          el.style.setProperty('--tied', m.tied);
+          el.classList.toggle('above', m.qualified === 1);
+          el.classList.toggle('tie', m.tied === 1);
+          const rank = el.querySelector('i');
+          rank.style.opacity = 1;
+          const number = String(i + 1).padStart(2, '0');
+          if (rank.textContent !== number) rank.textContent = number;
+          const badge = el.querySelector('small');
+          badge.style.opacity = 1;
+          if (badge.textContent !== m.status) badge.textContent = m.status;
+          if (i < 4) {
+            el.style.transform = 'translate(0px,' + y(i) + 'px)';
+            el.style.opacity = 1;
+            el.style.clipPath = '';
+            return;
+          }
+          const pos = y(4) + (i - 4 - currentOffset) * height;
+          if (pos + height <= y(4) || pos >= y(8)) {
+            el.style.opacity = 0;
+            el.style.clipPath = '';
+            return;
+          }
+          const topClip = Math.max(0, y(4) - pos);
+          const bottomClip = Math.max(0, pos + height - y(8));
+          el.style.transform = 'translate(0px,' + pos + 'px)';
+          el.style.opacity = 1;
+          el.style.clipPath = topClip || bottomClip ? 'inset(' + topClip + 'px 0 ' + bottomClip + 'px 0)' : '';
+        });
+      } else if (count && (time < timeline.cards || stageTime >= 0)) {
         const frameIndex = stageTime < 0 ? 0 : index + 1;
-        const { active, visible, target, offset } = stages[frameIndex];
+        const { active, visible, target, offset, meta } = stages[frameIndex];
+        const prevMeta = frameIndex > 0 ? stages[frameIndex - 1].meta : meta;
         const changeIn = frameIndex > 1 && stages[frameIndex - 1].offset !== offset;
         const changeOut = stages[frameIndex + 1] && stages[frameIndex + 1].offset !== offset;
         const lower = (changeIn ? ease(phase / 220) : 1) * (changeOut ? ease((timeline.step - phase) / 220) : 1);
         cut.style.opacity = visible.length < 4 ? 0 : visible.length === 4 && active ? progress : 1;
-        for (const el of order) el.style.opacity = 0;
+        for (const el of order) {
+          el.style.opacity = 0;
+          el.style.clipPath = '';
+        }
         visible.forEach((el, i) => {
           const slot = i < 4 ? i : i - offset;
-          if ((i >= 4 && slot < 4) || slot >= 8) return;
           const shift = active && i > target;
+          const leaving = slot === 8 && shift;
+          if ((i >= 4 && slot < 4) || slot > 8 || (slot === 8 && !leaving)) return;
           const prior = shift && !(slot === 4 && offset) ? slot - 1 : slot;
           const pos = y(prior) + (y(slot) - y(prior)) * progress;
           const arrived = el === active ? ease((phase - 670) / 350) : 1;
+          const curr = meta.get(el);
+          const prev = (el !== active && prevMeta.get(el)) || curr;
           el.style.transform = 'translate(' + (1 - arrived) * 100 + 'px,' + pos + 'px)';
-          el.style.opacity = arrived * (i >= 4 ? lower : 1);
-          el.style.setProperty('--qualified', i < 4 ? 1 : shift && i === 4 ? 1 - progress : 0);
+          el.style.opacity = arrived * (i >= 4 ? lower : 1) * (leaving ? 1 - progress : 1);
+          const bottomClip = leaving ? Math.max(0, pos + height - y(8)) : 0;
+          el.style.clipPath = bottomClip ? 'inset(0 0 ' + bottomClip + 'px 0)' : '';
+          el.style.setProperty('--qualified', prev.qualified + (curr.qualified - prev.qualified) * progress);
+          el.style.setProperty('--tied', prev.tied + (curr.tied - prev.tied) * progress);
           const rank = el.querySelector('i');
           rank.style.opacity = shift ? Math.abs(1 - 2 * progress) : 1;
           const number = String(i + (shift && progress < .5 ? 0 : 1)).padStart(2, '0');
           if (rank.textContent !== number) rank.textContent = number;
-          el.classList.toggle('above', i < 4);
+          const badge = el.querySelector('small');
+          const statusChanged = prev.status !== curr.status;
+          badge.style.opacity = statusChanged ? Math.abs(1 - 2 * progress) : 1;
+          const statusText = statusChanged && progress < .5 ? prev.status : curr.status;
+          if (badge.textContent !== statusText) badge.textContent = statusText;
+          el.classList.toggle('above', curr.qualified === 1);
+          el.classList.toggle('tie', curr.tied === 1);
         });
       }
       revealFrame = requestAnimationFrame(frame);
@@ -263,7 +338,8 @@
         gap ? '−' + (cutoff.total - r.total).toLocaleString('en-US').replaceAll(',', "'") :
         r.songsPlayed < 3 ? r.songsPlayed + ' / 3' : '';
       return `<div class="qs-row qs-grid ${kind} ${r.dq ? 'dq' : tie ? 'tie' : r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
-          data-id="${esc(r.playerId)}" data-rank="${r.rank}" data-step="${step}">
+          data-id="${esc(r.playerId)}" data-rank="${r.rank}" data-step="${step}"
+          data-tb="${r.tiebreakScore ?? ''}" data-confirmed="${confirmed.has(r.playerId) ? '1' : ''}">
         <i>${r.dq || !r.songsPlayed ? '–' : String(r.rank).padStart(2, '0')}</i>
         <div class="qs-player"><b>${esc(r.checkInNo != null ? '#' + r.checkInNo : checkIn(player(st, r.playerId)))}</b>${title(r.name)}</div>
         ${r.scores.map(value => `<div class="qs-score">${score(value)}</div>`).join('')}

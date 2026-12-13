@@ -52,16 +52,15 @@
 .qs-stage,.qs-positions,.qs-cards {position:absolute;inset:0;overflow:hidden}
 .qs-stage {top:130px}
 .qs-cards {display:grid;align-content:center;gap:18px;padding-bottom:84px}
-.qs-stage small,.qs-cards i {visibility:hidden}
+.qs-cards small,.qs-cards i {visibility:hidden}
 .qs-cards .qs-row {background:linear-gradient(95deg,#fffc,#ecd5ffde,#fff9)}
 .qs-positions .qs-cut {position:absolute;top:384px;width:100%}
 .qs-positions .qs-place {
+  --c1:color-mix(in srgb,#f6edffad calc(var(--qualified,0) * 100%),#fffb);
+  --c2:color-mix(in srgb,#e8caffad calc(var(--qualified,0) * 100%),#fffb);
+  --c3:color-mix(in srgb,#f6e4ff99 calc(var(--qualified,0) * 100%),#f7f4ffbc);
+  --tone:color-mix(in srgb,#a3184a calc(var(--tied,0) * 100%),color-mix(in srgb,#106183 calc(var(--qualified,0) * 100%),#745388));
   position:absolute;inset:0 0 auto;opacity:0;isolation:isolate;
-  background:linear-gradient(100deg,#fff9,#fffb 35%,#f7f4ffbc);
-  --tone:color-mix(in srgb,#106183 calc(var(--qualified,0) * 100%),#745388);
-}
-.qs-place::before {
-  content:"";position:absolute;inset:0;z-index:-1;opacity:var(--qualified,0);
-  background:linear-gradient(100deg,transparent,#f6edffad 24%,#e8caffad 83%,#f6e4ff99);
+  background-image:linear-gradient(100deg,#fff9,color-mix(in srgb,#ffdaebbf calc(var(--tied,0) * 100%),var(--c1)) 24%,color-mix(in srgb,#ffdaebbf calc(var(--tied,0) * 100%),var(--c2)) 83%,color-mix(in srgb,#ffdaebbf calc(var(--tied,0) * 100%),var(--c3)));
 }
 .qs-place[data-step]:not([data-step=""]) {box-shadow:inset 5px 0 #9256bc;background-color:#ead5ff}
