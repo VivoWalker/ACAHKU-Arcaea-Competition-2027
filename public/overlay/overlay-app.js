@@ -24,7 +24,7 @@
   const art = (s) => `<img class="jacket" alt="" src="${esc(s?.art || '/assets/placeholders/jacket-conflict.svg')}">`;
   const portrait = (p, i) => `<img class="portrait" alt="" src="${esc(p?.portrait || '/assets/placeholders/partner-' + side(i) + '.svg')}">`;
   const ptt = (p) => p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2);
-  const level = (s) => s ? `<b class="level ${esc(s.difficulty)}">${esc(s.difficulty)} ${esc(s.level)}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}</b>` : '';
+  const difficultyNames = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
   const songAt = (st, m, i) => i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]);
   const source = (m, i) => i === 2 ? 'Host' : (m.isGrandFinal ? 'Audience ' : 'Player ') + (i + 1);
 
@@ -60,7 +60,7 @@
       <section class="feature">
         ${song ? art(song) : '<div class="orb"><i></i></div>'}
         <div class="feature-copy">
-          ${song ? level(song) : ''}
+          ${song ? matchLevel(song) : ''}
           ${title(headline)}
           <div class="rule"></div>
           <p>${esc(note)}</p>
@@ -90,7 +90,7 @@
 
   function songRow(s, label, placeholder = 'Pending') {
     return `<div class="song-row">${s ? art(s) : '<div class="secret">?</div>'}
-      <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${level(s)}</div>`;
+      <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
   }
 
   function qualifierWaiting(st) {
@@ -131,7 +131,7 @@
           <b class="number">${p?.dq ? 'DQ' : score(value)}</b></div>`;
       }).join('')}
       <div class="qmatch-bottom-strip"><span>Track ${slot + 1} / 3</span>
-        ${title(s?.title || 'Pending')}${level(s)}
+        ${title(s?.title || 'Pending')}${matchLevel(s)}
         ${s ? '<span>' + esc(s.totalNotes) + ' notes</span>' : ''}
       </div>`;
   }
@@ -163,12 +163,10 @@
 
   function matchLevel(s) {
     if (!s) return '';
-    const index = R.DIFFICULTIES.indexOf(s.difficulty);
-    const rating = String(s.level) + (s.plus && !String(s.level).endsWith('+') ? '+' : '');
-    if (s.difficulty === 'INS') return `<div class="match-level inscribed"><b>${esc(rating)}</b><small>INSCRIBED</small></div>`;
-    return index < 0 ? level(s) : `<div class="match-level">
-      <img src="/assets/arcaea/difficulty/difficulty_selector_${index}_selected.png" alt="${esc(s.difficulty)}">
-      <b>${esc(rating)}</b></div>`;
+    const name = difficultyNames[s.difficulty] || s.difficulty;
+    const rating = String(s.level).replace(/\+$/, '');
+    const plus = s.plus || String(s.level).endsWith('+');
+    return `<span class="match-level" data-difficulty="${esc(s.difficulty)}"><em>${esc(name)}</em><b>${esc(rating)}${plus ? '<sup>+</sup>' : ''}</b></span>`;
   }
 
   function matchTrack(s, slot) {
@@ -188,8 +186,8 @@
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
       '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong), .match-level b, .totals :is(.title,p), ' +
-      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec span)'
+      '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
+      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
     for (const el of labels) el.style.removeProperty('font-size');
     const sizes = labels.map(el => {
@@ -378,14 +376,12 @@
         ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : '';
       return `<b>${esc(j[key])}</b>${shiny}`;
     };
-    const difficulty = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
     const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
-    const rating = s ? `${difficulty[s.difficulty] || s.difficulty} ${s.level}${s.plus && !String(s.level).endsWith('+') ? '+' : ''}` : '';
     return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
       <section class="results">
         <div class="result-song">${title(track)}<p>${esc(s?.artist || '')}</p></div>
         <div class="result-art">
-          <p>${esc(rating)}</p>
+          <p>${matchLevel(s)}</p>
           ${s ? art(s) : '<div class="secret">?</div>'}
           <div class="judgements">
             ${['pure', 'far', 'lost'].map(key => `

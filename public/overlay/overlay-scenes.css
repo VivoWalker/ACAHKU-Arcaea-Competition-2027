@@ -42,7 +42,7 @@ body.bg-checker { background: repeating-conic-gradient(#514b58 0 25%, #38313f 0 
 .offline-notice { display: none; position: absolute; z-index: 30; bottom: 24px; right: 48px; padding: 10px 24px; background: #6b2440; }
 .is-offline .offline-notice { display: block; }
 #sceneViewport section { position: absolute; inset: 112px 80px 64px; }
-#sceneViewport .title, #sceneViewport p, #sceneViewport h2, #sceneViewport span, .arc-topbar > *, .number {
+#sceneViewport .title, #sceneViewport p, #sceneViewport h2, #sceneViewport span:not(.match-level), .arc-topbar > *, .number {
   display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 p, h1, h2 { margin: 0; }
@@ -59,16 +59,6 @@ span, p { color: #e5dff1; }
 img { display: block; object-fit: cover; }
 .jacket, .portrait { aspect-ratio: 1; flex: none; }
 .portrait { clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); }
-.level {
-  color: white; display: inline-block; background: var(--arc-diff-ftr);
-  padding: 5px 22px; font-size: 24px; clip-path: polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);
-  white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 185px;
-}
-.level.INS {background:#473862}
-.level.PST { background: #187ba1; }
-.level.PRS { background: #56781a; }
-.level.BYD { background: var(--arc-diff-byd); }
-.level.ETR { background: var(--arc-diff-etr); }
 .arc-topbar {
   position: absolute; inset: 0 0 auto; height: 62px; display: grid;
   grid-template-columns: 1fr 720px 1fr; align-items: center; background: var(--paper) url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;
@@ -162,7 +152,6 @@ img { display: block; object-fit: cover; }
 .slot-3 { left: 1028px; top: 534px; border-color: #ffe3a0; }
 .qmatch-bottom-strip { left: 220px; bottom: 16px; height: 72px; width: 1480px; justify-content: center; gap: 30px; }
 .qmatch-bottom-strip span { flex: none; font-size: 26px; }
-.qmatch-bottom-strip .level { flex: none; }
 
 /* Link Play uses one fixed set of openings throughout all three tracks. */
 .link-match,.totals {
@@ -257,29 +246,41 @@ img { display: block; object-fit: cover; }
 .match-track aside {display:flex;align-items:center;gap:14px;font:400 25px var(--arc-font-display);color:#e7e0ed;letter-spacing:2px}
 .match-track aside strong {display:block;font:400 49px/1.12 var(--arc-font-score);letter-spacing:0;color:white}
 .match-track aside>div:last-child {margin-left:25px}
-.match-level {isolation:isolate;overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
-.match-level.inscribed::before {
-  content:"";position:absolute;z-index:-1;left:60px;top:18px;width:82px;height:82px;
-  transform:rotate(45deg);background:linear-gradient(135deg,#83556e,#281937 58%,#634a69);
-  border:3px solid #ffedca;box-shadow:0 0 0 3px #64435b,0 0 9px #422644;
+/* Shared across light and dark scenes. The white halo keeps the same ink readable. */
+.match-level[data-difficulty] {
+  --difficulty-ink:#972486;
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:8px;
+  width:193px;height:52px;vertical-align:middle;white-space:nowrap;letter-spacing:0;
+  color:var(--difficulty-ink);font:500 26px/1 var(--arc-font-ui);
+  text-shadow:0 0 2px white,0 0 4px white,0 0 8px white;
+  -webkit-text-stroke:2px white;paint-order:stroke fill;
 }
-.match-level.inscribed small {
-  position:absolute;top:76px;left:9px;width:184px;color:#fff5d8;text-shadow:0 1px 3px #251027,0 0 5px #251027;
-  font:700 21px/26px var(--arc-font-display);letter-spacing:0;
+.match-level[data-difficulty="PST"] {--difficulty-ink:#127a9e}
+.match-level[data-difficulty="PRS"] {--difficulty-ink:#547419}
+.match-level[data-difficulty="BYD"] {--difficulty-ink:#bf192d}
+.match-level[data-difficulty="ETR"] {--difficulty-ink:#584399}
+.match-level[data-difficulty="INS"] {--difficulty-ink:#49324b;font-size:23px}
+.match-level::before {
+  content:"";width:15px;height:15px;flex:none;margin:0 6px;transform:rotate(45deg);
+  background:currentColor;box-shadow:0 0 0 1px white,0 0 5px 2px white;
 }
-.match-level img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
-/* The 293px Past sprite has a 75px extension on the left. Align its right edge. */
-.match-level img[alt="PST"] {width:134.4%;left:auto}
-/* Fit the glyphs inside the sloped edges around (101, 59), above the baked-in label. */
-.match-level b {display:block;white-space:nowrap;width:46px;margin-left:78px;letter-spacing:0;font:500 36px/112px var(--arc-font-display)}
-.link-player small,.link-gap > *,.match-track aside :is(strong,b) {
+.match-level[data-difficulty="BYD"]::before {
+  box-shadow:0 0 0 3px white,0 0 0 5px currentColor,0 0 0 6px white,0 0 6px 7px white;
+}
+.match-level em {font:inherit}
+.match-level:has(sup) {gap:7px}
+.match-level:has(sup) em {font-size:.9em}
+.match-level sup {font-size:.58em;vertical-align:top;line-height:1.2}
+.match-level b {font:500 40px/1 var(--arc-font-display);color:#32243f}
+.match-track .match-level,.track-info .match-level,.draw-lineup .match-level {height:127px}
+.link-player small,.link-gap > *,.match-track aside strong {
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .link-player small {width:94px;text-align:center;font:inherit}
 .link-player.player-1 span {text-align:right}
 .link-gap output {width:104px;line-height:34px}
 .match-track aside {min-width:0;padding-right:120px}
-.match-track aside>div:not(.match-level) {min-width:0}
+.match-track aside>div {min-width:0}
 
 
 /* Match lobby */
@@ -324,7 +325,7 @@ img { display: block; object-fit: cover; }
   position:relative;display:flex;justify-content:center;align-items:center;gap:36px;
   border-top:1px solid #66346788;padding-top:16px;font:500 24px/1.3 var(--arc-font-display);
 }
-.draw-spec span {color:#392346}
+.draw-spec > span {color:#392346}
 .draw-lineup .match-level {margin:8px auto 0}
 .draw-spec::before {content:"";position:absolute;left:50%;top:-6px;width:10px;height:10px;transform:rotate(45deg);background:white;border:1px solid #693973}
 .draw-wait {font-size:54px;padding:84px 0;background:linear-gradient(90deg,transparent,#ffffffbf,transparent)}
@@ -348,7 +349,7 @@ img { display: block; object-fit: cover; }
 .draw-card .title {font-size:36px}
 .draw-card p {font-size:22px;color:#675873}
 .draw-card>div:nth-child(3) {padding:0 18px}
-/* Scale the entire gameplay badge so its level and texture stay aligned. */
+/* Keep the same proportions in the compact eight-song list. */
 .draw-level {display:grid;place-content:center;height:94px}
 .draw-level .match-level {transform:scale(.73)}
 .draw-spec .draw-level {width:146px}
