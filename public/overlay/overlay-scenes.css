@@ -260,7 +260,8 @@ img { display: block; object-fit: cover; }
 .match-level img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
 /* The 293px Past sprite has a 75px extension on the left. Align its right edge. */
 .match-level img[alt="PST"] {width:134.4%;left:auto}
-.match-level b {display:block;white-space:nowrap;width:100px;margin-left:55px;letter-spacing:0;font:500 43px/101px var(--arc-font-display)}
+/* Fit the glyphs inside the sloped edges around (101, 59), above the baked-in label. */
+.match-level b {display:block;white-space:nowrap;width:46px;margin-left:78px;letter-spacing:0;font:500 36px/112px var(--arc-font-display)}
 .link-player small,.link-gap > *,.match-track aside :is(strong,b) {
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
