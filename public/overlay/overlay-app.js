@@ -540,6 +540,8 @@
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
+    // Capture only the already visible map, before rendering the confirmed draw.
+    const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
       if (renderedScene === 'double-elimination-match') fitMatchLabels();
@@ -549,7 +551,7 @@
     const covered = transition.getState() === 'COVERED';
     if (renderedScene === 'bracket' && bracketCue) {
       // Measure and prepare the plates behind the shutter, before its first open frame.
-      window.BracketMap.play(viewport, currentState, bracketCue, covered, paint);
+      window.BracketMap.play(viewport, currentState, bracketCue, covered, paint, previousMap);
       bracketCue = null;
     }
     if (!covered && replaced) revealResults();

@@ -111,7 +111,7 @@
       <svg width="1920" height="1080">${paths.join('')}</svg>${nodes.join('')}</div></div>${header}`;
   }
 
-  function play(viewport, st, matchId, covered, onFinish) {
+  function play(viewport, st, matchId, covered, onFinish, previousMap) {
     const root = viewport.querySelector('.bm');
     const m = st.tournament.matches.find(item => item.id === matchId);
     if (!root || !m?.winnerId || m.status !== 'completed' || !Object.hasOwn(positions, matchId)) return;
@@ -159,6 +159,9 @@
     const detail = root.lastElementChild;
     fit(detail);
     const map = root.querySelector('.bm-map');
+    // On replay the old map is still mounted. A normal cue has already
+    // detached it, so we can reuse it without copying the updated results.
+    const outgoing = previousMap === map ? map.cloneNode(true) : previousMap;
     const origin = root.getBoundingClientRect();
     const scale = origin.width / root.offsetWidth;
     const easing = 'cubic-bezier(.36,0,.18,1)';
@@ -197,8 +200,9 @@
         { ...expanded, opacity: 0, offset: landing },
         { ...expanded, opacity: 1, offset: landing + .05 },
       ] : [
-        { ...normal, opacity: 1, easing },
-        { ...expanded, opacity: 1, offset: .21 },
+        { ...normal, opacity: 0 },
+        { ...normal, opacity: 1, offset: outgoing ? .04 : .025, easing },
+        { ...expanded, opacity: 1, offset: .22 },
       ];
       animate(el, [
         ...enter, { ...expanded, opacity: 1, offset: .78, easing },
@@ -215,7 +219,7 @@
         const home = { maxWidth: nameWidth + 'px', fontSize: fontSize + 'px' };
         const wide = { maxWidth: '177px', fontSize: Math.min(24, fontSize * 177 / nameWidth) + 'px' };
         animate(name, [
-          { ...home, easing }, { ...wide, offset: .21 },
+          home, { ...home, offset: outgoing ? .04 : .025, easing }, { ...wide, offset: .22 },
           { ...wide, offset: .78, easing }, { ...home, offset: .915 }, home,
         ]);
       }
@@ -225,6 +229,19 @@
       if (child.querySelector('.bm-moving')) {
         for (const sibling of child.children) if (!sibling.classList.contains('bm-moving')) reveal(sibling);
       } else reveal(child);
+    }
+    if (outgoing) {
+      outgoing.className = 'bm-outgoing';
+      outgoing.setAttribute('aria-hidden', 'true');
+      root.append(outgoing);
+      // The original rows stay still until their replacements are opaque.
+      // Release them before motion starts, then let the surrounding map recede.
+      const oldSource = outgoing.querySelector(`[data-match="${matchId}"]`);
+      oldSource?.animate([{ opacity: 1 }, { opacity: 0 }],
+        { delay: 180, duration: 108, fill: 'both' });
+      const fade = outgoing.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: 540, easing: 'ease-in-out', fill: 'both' });
+      fade.onfinish = () => outgoing.remove();
     }
     // Focus trails move with the jewels. Bracket connectors wait for the overview.
     const lines = map.querySelector('svg');
@@ -282,6 +299,7 @@
       el.querySelector('.bm-total')?.remove();
     }
     root.querySelector('.bm-detail')?.remove();
+    root.querySelector('.bm-outgoing')?.remove();
   }
 
   window.BracketMap = { render, play, resume, fit, stop };
