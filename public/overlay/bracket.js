@@ -121,7 +121,7 @@
     const source = root.querySelector(`[data-match="${matchId}"]`);
     const destinations = [];
     if (!source) return;
-    const rows = [];
+    const scores = [];
     const ends = [];
     for (const [i, id] of [m.winnerId, m.loserId].entries()) {
       if (!id) continue;
@@ -131,9 +131,7 @@
       const place = st.derived.finalStandings.find(r => r.playerId === id)?.place;
       const purple = m.id.startsWith('L') || route?.field.id.startsWith('L');
       const tone = purple ? 'bm-purple' : '';
-      // Keep seating order even when the second player wins.
-      rows[side] = plate(st, id, (m.id.startsWith('L') ? 'bm-purple ' : '') +
-        (i && !route ? 'bm-fade' : ''), total);
+      scores[side] = total;
       if (route) {
         const { to, field } = route;
         const pool = allLinks.filter(r => !r.to && r.field === field);
@@ -147,71 +145,88 @@
       const title = route ? (route.to?.title || label(route.field.id) + ' · Pairing') :
         place === '1st' ? 'Champion' : place ? 'Eliminated' : 'Withdrawn';
       ends.push(`<div style="--row:${startY}px" class="bm-route ${tone} ${i ? 'bm-second' : ''}">
-        ${route || !i ? `<b class="bm-flight" style="offset-path:path('${d}')">${esc(number)}</b>
-          <div class="bm-arrival${route ? '' : ' bm-champion'}"><em>${esc(title)}</em>${plate(st,id,'bm-win')}</div>` :
+        ${route || !i ? `<svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
+            <path pathLength="1" d="${d}"/>
+          </svg>
+          <b class="bm-flight" style="offset-path:path('${d}')">${esc(number)}</b>
+          <div class="bm-arrival${route ? '' : ' bm-champion'}"><em>${esc(title)}</em>${route ? '' : plate(st,id,'bm-win')}</div>` :
           `<div class="bm-place">${esc(place || '')} <small>${place === '2nd' ? 'Overall' : esc(title)}</small></div>
            ${Array.from({length:12},(_, n) => `<i style="--dx:${40+n*14}px;--dy:${(n*67)%230-72}px;--spin:${n*47}deg"></i>`).join('')}`}
       </div>`);
     }
-    root.insertAdjacentHTML('beforeend', `<div class="bm-detail"><div class="bm-shade"></div>
-      <div class="bm-source"><em>${esc(m.title)}</em>${[0, 1].map(side => rows[side] || plate(st, null, 'bm-empty')).join('')}</div>${ends.join('')}</div>`);
+    root.insertAdjacentHTML('beforeend', `<div class="bm-detail">
+      <div class="bm-source"><em>${esc(m.title)}</em></div>${ends.join('')}</div>`);
     const detail = root.lastElementChild;
     fit(detail);
-    const focus = detail.querySelector('.bm-source');
-    const arrivals = detail.querySelectorAll('.bm-arrival');
-    const scale = root.getBoundingClientRect().width / root.offsetWidth;
+    const map = root.querySelector('.bm-map');
+    const origin = root.getBoundingClientRect();
+    const scale = origin.width / root.offsetWidth;
+    const easing = 'cubic-bezier(.36,0,.18,1)';
+    const duration = 7200;
+    const animate = (el, frames) => el.animate(frames, { duration, fill: 'both' });
 
-    // Measure before starting any animations. Convert screen pixels back to OBS
-    // coordinates so the scaled control preview follows the same trajectory.
-    const pairs = [[source, focus]];
-    destinations.forEach((el, i) => {
-      if (el && arrivals[i]) pairs.push([el, arrivals[i]]);
+    // Keep each live plate in its original node. Its own identity transform is
+    // the exact landing position, even in a scaled preview or a waiting pool.
+    const moves = [];
+    function plan(el, x, centerY, zoom, landing, value) {
+      const box = el.getBoundingClientRect();
+      const dx = x - (box.left - origin.left) / scale;
+      const dy = centerY - (box.top - origin.top) / scale - el.offsetHeight * zoom / 2;
+      const transform = `translate(${dx}px,${dy}px) scale(${zoom})`;
+      const name = el.querySelector('span');
+      const fontSize = parseFloat(getComputedStyle(name).fontSize);
+      moves.push({ el, transform, landing, value, name, fontSize, nameWidth: name.getBoundingClientRect().width / scale, width: el.offsetWidth });
+    }
+    source.querySelectorAll('.bm-plate').forEach((el, side) => {
+      plan(el, 90, side ? 602 : 478, 2, 0, scores[side]);
     });
-    const moves = pairs.map(([home, enlarged]) => {
-      const a = home.getBoundingClientRect();
-      const b = enlarged.getBoundingClientRect();
-      const dx = (a.left - b.left) / scale;
-      const dy = (a.top - b.top) / scale;
-      const transform = `translate(${dx}px,${dy}px) scale(${a.width/b.width},${a.height/b.height})`;
-      return { home, enlarged, transform };
+    destinations.forEach((el, i) => {
+      if (el) plan(el, 1290, i ? 802 : 292, 1.8, i ? .62 : .42);
     });
 
     root.classList.add('bm-running');
-    const easing = 'cubic-bezier(.34,.06,.2,1)';
-    const duration = 7200;
-    const animate = (el, frames) => el.animate(frames, { duration, fill: 'both' });
-    // The close-up itself moves from frame one. Never crossfade it with
-    // a smaller copy containing the confirmed outcome.
-    for (const { home, enlarged, transform } of moves) {
-      const primary = home === source;
-      const landing = enlarged === arrivals[0] ? .42 : .62;
-      animate(enlarged, [
-        { transform: primary ? transform : 'none', opacity: primary ? 1 : 0, easing },
-        { offset: .21, transform: 'none', opacity: primary ? 1 : 0 },
-        { offset: landing, opacity: primary ? 1 : 0 },
-        { offset: landing + .05, opacity: 1 },
-        { offset: .78, transform: 'none', opacity: 1, easing },
-        { offset: .91, transform, opacity: 1 },
-        { offset: .92, transform, opacity: 0 }, { transform, opacity: 0 },
-      ]);
-      animate(home, [
-        { opacity: 0 }, { offset: .91, opacity: 0 },
-        { offset: .92, opacity: 1 }, { opacity: 1 },
-      ]);
-    }
-    // Only the static map contains connectors. Draw them after the return
-    // and the overview fade, never underneath the outgoing focus plates.
-    const map = root.querySelector('.bm-map');
-    const homes = new Set(moves.map(move => move.home));
     const reveal = el => animate(el, [
       { opacity: 0 }, { offset: .92, opacity: 0, easing }, { offset: 1 },
     ]);
+    for (const { el, transform, landing, value, name, fontSize, nameWidth, width } of moves) {
+      el.classList.add('bm-moving');
+      const normal = { transform: 'none', width: width + 'px' };
+      const expanded = { transform, width: landing ? normal.width : '400px' };
+      const enter = landing ? [
+        { ...expanded, opacity: 0 },
+        { ...expanded, opacity: 0, offset: landing },
+        { ...expanded, opacity: 1, offset: landing + .05 },
+      ] : [
+        { ...normal, opacity: 1, easing },
+        { ...expanded, opacity: 1, offset: .21 },
+      ];
+      animate(el, [
+        ...enter, { ...expanded, opacity: 1, offset: .78, easing },
+        { ...normal, offset: .915 }, { ...normal, offset: 1 },
+      ]);
+      const place = el.querySelector('output');
+      if (place) reveal(place);
+      if (landing) {
+        el.classList.add('bm-target');
+        if (landing > .5) el.classList.add('bm-later');
+      }
+      if (value) {
+        el.insertAdjacentHTML('beforeend', `<output class="bm-total">${esc(value)}</output>`);
+        const home = { maxWidth: nameWidth + 'px', fontSize: fontSize + 'px' };
+        const wide = { maxWidth: '177px', fontSize: Math.min(24, fontSize * 177 / nameWidth) + 'px' };
+        animate(name, [
+          { ...home, easing }, { ...wide, offset: .21 },
+          { ...wide, offset: .78, easing }, { ...home, offset: .915 }, home,
+        ]);
+      }
+    }
     for (const child of map.children) {
-      if (homes.has(child) || child.tagName === 'svg') continue;
-      if (Array.from(child.children).some(el => homes.has(el))) {
-        for (const sibling of child.children) if (!homes.has(sibling)) reveal(sibling);
+      if (child.tagName === 'svg') continue;
+      if (child.querySelector('.bm-moving')) {
+        for (const sibling of child.children) if (!sibling.classList.contains('bm-moving')) reveal(sibling);
       } else reveal(child);
     }
+    // Focus trails move with the jewels. Bracket connectors wait for the overview.
     const lines = map.querySelector('svg');
     const finish = lines.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: duration, duration: 620, fill: 'both' });
@@ -219,10 +234,6 @@
       path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
         { delay: duration, duration: 620, easing, fill: 'both' });
     }
-    animate(detail.querySelector('.bm-shade'), [
-      { opacity: 0 }, { offset: .18, opacity: 1 },
-      { offset: .79, opacity: 1 }, { offset: .91, opacity: 0 }, { opacity: 0 },
-    ]);
     finish.onfinish = () => {
       if (!detail.isConnected) return;
       stop(viewport);
@@ -266,6 +277,10 @@
     if (!root) return;
     root.getAnimations({ subtree: true }).forEach(a => a.cancel());
     root.classList.remove('bm-running', 'bm-paused');
+    for (const el of root.querySelectorAll('.bm-moving')) {
+      el.classList.remove('bm-moving', 'bm-target', 'bm-later');
+      el.querySelector('.bm-total')?.remove();
+    }
     root.querySelector('.bm-detail')?.remove();
   }
 
