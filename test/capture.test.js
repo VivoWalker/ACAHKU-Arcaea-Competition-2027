@@ -83,7 +83,7 @@ test('OBS alpha windows fit the canvas without overlap and remain when frame dec
     if (count === 3) {
       assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[44, 293, 592, 444], [664, 293, 592, 444], [1284, 293, 592, 444]]);
     } else if (scope === 'qualifier') {
-      assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[242, 251, 704, 528], [974, 251, 704, 528]]);
+      assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[178, 222, 768, 576], [974, 222, 768, 576]]);
     } else {
       assert.deepEqual(seen.map(({ x, y, w, h }) => [x, y, w, h]), [[48, 223, 848, 636], [1024, 223, 848, 636]]);
     }

@@ -138,7 +138,7 @@
         ${slot ? `<div class="prior-total"><small>TOTAL</small><output>${value}</output></div>` : ''}
       </div>`;
     }).join('');
-    return `<div class="link-match qualifier-lanes ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
+    return `<div class="link-match qualifier-lanes ${areas.length === 2 ? 'pair' : ''} ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
       ${window.StudioCapture.apertures(st, 'qualifier')}
       ${matchHeader(st, 'Qualifiers　·　' + rounds[round] + '　·　' + group.label, slot)}
       ${players}

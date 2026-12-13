@@ -208,6 +208,7 @@ img { display: block; object-fit: cover; }
   display:flex;align-items:center;justify-content:center;gap:30px;
   background:linear-gradient(90deg,transparent,#261733ed 21% 79%,transparent);text-shadow:0 1px 3px #231536;
 }
+.qualifier-lanes.pair .prior-total {top:calc(100% + 14px);height:78px}
 .prior-total small {color:var(--edge);font:500 24px var(--arc-font-display);letter-spacing:2px}
 .prior-total output {font:400 58px var(--arc-font-score)}
 

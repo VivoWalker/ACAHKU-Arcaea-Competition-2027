@@ -10,13 +10,13 @@
       return [48, 1024].map((x, i) => ({ i, x, y: 223, w: 848, h: 636 }));
     }
     const pair = count === 2;
-    const w = pair ? 704 : 592;
+    const w = pair ? 768 : 592;
     const h = w * 3 / 4;
     const n = pair ? 2 : 3;
     const gap = 28;
     const left = (1920 - n * w - (n - 1) * gap) / 2;
     return Array.from({ length: n }, (_, i) => ({
-      i, x: left + (w + gap) * i, y: 515 - h / 2, w, h,
+      i, x: left + (w + gap) * i, y: (pair ? 510 : 515) - h / 2, w, h,
     }));
   }
 
