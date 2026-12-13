@@ -100,7 +100,7 @@
   // Derive every phase from the server cue so a refreshed OBS source joins
   // the current frame without first displaying the final board.
   let revealFrame;
-  function playBatch(board, cue, timeline) {
+  function playBatch(board, cue, timeline, onDone) {
     const layer = board.querySelector('.qs-stage');
     const final = board.querySelector('.qs-final');
     const heading = board.querySelector('h1');
@@ -130,11 +130,15 @@
       if (!board.isConnected) return;
       const time = now() - cue.start;
       if (time >= timeline.end) {
+        revealFrame = 0;
         layer.remove();
-        final.style.opacity = '';
+        final.style.removeProperty('opacity');
         heading.textContent = 'Live Standings';
-        heading.style.opacity = '';
+        heading.style.removeProperty('opacity');
         counter.textContent = endLabel;
+        counter.style.removeProperty('opacity');
+        board.dataset.cue = '';
+        onDone?.();
         return;
       }
       const age = time - timeline.cards;
@@ -197,46 +201,94 @@
     frame();
   }
 
+  function standingsSnapshotSignature({ eligible, finished, hasCutoffTie, tiedPlayerIds, confirmed, rows }) {
+    return JSON.stringify([
+      eligible,
+      finished,
+      Boolean(hasCutoffTie),
+      tiedPlayerIds || [],
+      confirmed || [],
+      (rows || []).map(r => [r.playerId, r.checkInNo ?? null, r.name, r.scores, r.songsPlayed, r.total, Boolean(r.dq), r.rank]),
+    ]);
+  }
+
+  function standingsBoardSignature(st, round, completedOnly) {
+    const q = st.qualifier;
+    const rank = st.derived.qualifierRankings[round];
+    const all = rank.rows;
+    const completed = all.filter(r => !r.dq && r.songsPlayed === 3).map((r, i) => ({ ...r, rank: i + 1 }));
+    const rows = completedOnly ? completed : all;
+    const confirmed = round === 'stage1' ? (q.stage1Qualified || []) : q.seededTop8.map(e => e.playerId);
+    const eligible = all.filter(r => !r.dq).length;
+    return standingsSnapshotSignature({
+      eligible,
+      finished: completed.length,
+      hasCutoffTie: rank.hasCutoffTie,
+      tiedPlayerIds: rank.tiedPlayerIds,
+      confirmed,
+      rows,
+    });
+  }
+
   let scrollFrame;
   let lastBoard;
   function standings(st) {
     const { round, songs } = qualifierInfo(st);
     const q = st.qualifier;
-    const { rows: all, hasCutoffTie, tiedPlayerIds } = st.derived.qualifierRankings[round];
+    const liveRanking = st.derived.qualifierRankings[round];
+    const all = liveRanking.rows;
     const board = st.broadcast.standings;
-    const rows = board?.completedOnly ? all.filter(r => !r.dq && r.songsPlayed === 3).map((r,i) => ({ ...r, rank:i+1 })) : all;
-    const eligible = all.filter(r => !r.dq);
-    const finished = eligible.filter(r => r.songsPlayed === 3).length;
-    const confirmed = new Set(round === 'stage1' ? q.stage1Qualified : q.seededTop8.map(e => e.playerId));
+    const cue = board?.reveal;
+    const revealTimeline = Array.isArray(cue?.ids) && Array.isArray(cue?.previous)
+      ? R.standingsTimeline(!cue.previous.length, cue.ids.length)
+      : null;
+    const inRevealWindow = !cfg.reducedMotion && cue?.round === round && cue.groupIndex === q.currentGroupIndex &&
+      Number.isFinite(cue.start) && revealTimeline && now() < cue.start + revealTimeline.end;
+    const snap = inRevealWindow && Array.isArray(cue.snapshot?.rows) ? cue.snapshot : null;
+    const liveCompleted = all.filter(r => !r.dq && r.songsPlayed === 3).map((r, i) => ({ ...r, rank: i + 1 }));
+    const liveRows = board?.completedOnly ? liveCompleted : all;
+    const rows = snap ? snap.rows : liveRows;
+    const eligibleCount = snap ? snap.eligible : all.filter(r => !r.dq).length;
+    const finished = snap ? snap.rows.length : liveCompleted.length;
+    const hasCutoffTie = snap ? snap.hasCutoffTie : liveRanking.hasCutoffTie;
+    const tiedPlayerIds = snap ? snap.tiedPlayerIds : liveRanking.tiedPlayerIds;
+    const confirmedList = snap ? snap.confirmed : (round === 'stage1' ? (q.stage1Qualified || []) : q.seededTop8.map(e => e.playerId));
+    const confirmed = new Set(confirmedList);
 
     const cutoff = rows[3];
     function row(r, kind = '', step = '') {
       const tie = hasCutoffTie && tiedPlayerIds.includes(r.playerId) && r.total === cutoff?.total;
-      const gap = r.rank === 5 && cutoff.songsPlayed === 3 && r.songsPlayed === 3 && cutoff.total > r.total;
+      const gap = r.rank === 5 && cutoff?.songsPlayed === 3 && r.songsPlayed === 3 && cutoff.total > r.total;
       const status = r.dq ? 'DQ' : confirmed.has(r.playerId) ? 'Qualified' : tie ? 'Tiebreak' :
         gap ? '−' + (cutoff.total - r.total).toLocaleString('en-US').replaceAll(',', "'") :
         r.songsPlayed < 3 ? r.songsPlayed + ' / 3' : '';
       return `<div class="qs-row qs-grid ${kind} ${r.dq ? 'dq' : tie ? 'tie' : r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
           data-id="${esc(r.playerId)}" data-rank="${r.rank}" data-step="${step}">
         <i>${r.dq || !r.songsPlayed ? '–' : String(r.rank).padStart(2, '0')}</i>
-        <div class="qs-player"><b>${esc(checkIn(player(st, r.playerId)))}</b>${title(r.name)}</div>
+        <div class="qs-player"><b>${esc(r.checkInNo != null ? '#' + r.checkInNo : checkIn(player(st, r.playerId)))}</b>${title(r.name)}</div>
         ${r.scores.map(value => `<div class="qs-score">${score(value)}</div>`).join('')}
         <output data-total="${r.songsPlayed && !r.dq ? r.total : ''}">${r.dq || !r.songsPlayed ? '—' : score(r.total)}</output>
         <small>${status}</small>
       </div>`;
     }
-    const cue = board?.reveal;
     const batch = rows.filter(r => Array.isArray(cue?.ids) && cue.ids.includes(r.playerId)).reverse();
-    const active = !cfg.reducedMotion && cue?.round === round && cue.groupIndex === q.currentGroupIndex &&
-      Number.isFinite(cue.start) && Array.isArray(cue.previous) && batch.length > 0 && batch.length <= 3 && batch.length === cue.ids.length &&
-      rows.length === cue.previous.length + batch.length && rows.every(r => batch.includes(r) || cue.previous.includes(r.playerId));
+    const active = Boolean(inRevealWindow && batch.length > 0 && batch.length <= 3 && batch.length === cue.ids.length &&
+      rows.length === cue.previous.length + batch.length && rows.every(r => batch.includes(r) || cue.previous.includes(r.playerId)));
+    const sig = standingsSnapshotSignature({
+      eligible: eligibleCount,
+      finished,
+      hasCutoffTie,
+      tiedPlayerIds,
+      confirmed: confirmedList,
+      rows,
+    });
     const cut = '<div class="qs-cut"><b>Top 4</b></div>';
     const stage = active ? `<div class="qs-stage">
       <div class="qs-cards">${cue.ids.map(id => row(batch.find(r => r.playerId === id))).join('')}</div>
       <div class="qs-positions">${cut}${rows.map(r => row(r, 'qs-place', batch.includes(r) ? batch.indexOf(r) : '')).join('')}</div>
     </div>` : '';
-    return `<div class="link-match qs" data-round="${round}" data-cue="${active ? cue.start : ''}">
-      ${top(st, 'Qualifiers　·　' + rounds[round], finished + ' / ' + eligible.length + '　Completed')}
+    return `<div class="link-match qs" data-round="${round}" data-cue="${active ? cue.start : ''}" data-board-sig="${esc(sig)}">
+      ${top(st, 'Qualifiers　·　' + rounds[round], finished + ' / ' + eligibleCount + '　Completed')}
       <div class="qs-body">
         <div class="qs-head qs-grid">
           <h1>Live Standings</h1>
@@ -263,7 +315,11 @@
       cancelAnimationFrame(revealFrame);
       if (board.querySelector('.qs-stage')) {
         const cue = scroll.reveal;
-        playBatch(board, cue, R.standingsTimeline(!cue.previous.length, cue.ids.length));
+        playBatch(board, cue, R.standingsTimeline(!cue.previous.length, cue.ids.length), () => {
+          const liveSig = standingsBoardSignature(currentState, board.dataset.round, Boolean(currentState.broadcast.standings?.completedOnly));
+          if (liveSig === board.dataset.boardSig) renderedHtml = sceneHtml(currentState, renderedScene);
+          else paint();
+        });
       }
     }
     const roll = board.querySelector('.qs-roll');
@@ -954,6 +1010,18 @@
   function paint() {
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
+    if (renderedScene === 'qualifier-standings') {
+      const activeStage = viewport.querySelector('.qs[data-cue] .qs-stage');
+      if (activeStage) {
+        const board = activeStage.closest('.qs');
+        const cue = currentState.broadcast?.standings?.reveal;
+        if (cue && cue.round === board.dataset.round &&
+            cue.groupIndex === currentState.qualifier?.currentGroupIndex &&
+            String(cue.start) === board.dataset.cue && !cfg.reducedMotion) {
+          return;
+        }
+      }
+    }
 
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;

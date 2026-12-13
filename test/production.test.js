@@ -152,3 +152,45 @@ test('qualifier production cues a complete batch before calling the next group',
     assert.deepEqual(replay.qualifier, s.qualifier);
   }
 });
+
+test('standings reveal freezes a sanitized public snapshot across later edits and refreshes on replay', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  const groups = buildOperatorState(s).derived.linkPlayGroups;
+  for (const p of groups[0].players) {
+    for (let slot = 0; slot < 3; slot++) {
+      s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+    }
+  }
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 1, songSlot: 2 });
+  for (const p of groups[1].players) {
+    for (let slot = 0; slot < 3; slot++) {
+      s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9800000 + p.checkInNo });
+    }
+  }
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 10000 });
+  const frozen = structuredClone(buildPublicState(s).broadcast.standings.reveal.snapshot);
+  assert.equal(frozen.rows.length, 6);
+  assert.equal(frozen.eligible, 8);
+  for (const row of frozen.rows) {
+    assert.equal(row.uid, undefined);
+    assert.equal(row.dqReason, undefined);
+    assert.equal(row.judgements, undefined);
+    assert.equal(row.absentUntil, undefined);
+  }
+  const firstPlayer = groups[0].players[0];
+  let edited = applyAction(s, { type: 'record-qualifier-score', playerId: firstPlayer.id, slot: 0, score: 10000500 }, { now: 11000 });
+  for (const p of groups[2].players) {
+    for (let slot = 0; slot < 3; slot++) {
+      edited = applyAction(edited, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9950000 + p.checkInNo }, { now: 11500 });
+    }
+  }
+  edited = applyAction(edited, { type: 'set-player-dq', playerId: groups[0].players[1].id, dq: true, reason: 'Late arrival ruling' }, { now: 12000 });
+  assert.deepEqual(buildPublicState(edited).broadcast.standings.reveal.snapshot, frozen);
+  const replayed = applyAction(edited, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 20000 });
+  const freshSnap = buildPublicState(replayed).broadcast.standings.reveal.snapshot;
+  assert.notDeepEqual(freshSnap, frozen);
+  assert.equal(freshSnap.eligible, 7);
+  assert.equal(freshSnap.rows.find(r => r.playerId === firstPlayer.id).scores[0], 10000500);
+});
