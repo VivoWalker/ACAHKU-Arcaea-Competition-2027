@@ -64,12 +64,11 @@
 .bm-final em {font-size:34px;line-height:52px;left:22px;width:270px;text-align:center}
 .bm path {stroke:var(--ray);stroke-width:5;fill:none;filter:drop-shadow(0 1px 3px #382855)}
 .bm path.bm-guide {stroke:#fff;opacity:.72;stroke-width:2}
-.bm-running .bm-map .bm-final::before {animation:bm-away 7.2s both}
 .bm-running .bm-map::after {
   content:"";position:absolute;inset:0;background:#190f323d;animation:bm-shade 7.2s both;
 }
 .bm-running .bm-map .bm-node {z-index:1}
-.bm-moving {transform-origin:0 0;will-change:transform}
+.bm-moving {transform-origin:0 0}
 .bm-moving.bm-out,.bm-moving.bm-win {animation:bm-neutral 7.2s both}
 .bm-moving::before {animation:bm-border 7.2s both}
 .bm-focus-text {position:absolute;inset:0;z-index:2;opacity:0;will-change:opacity}
@@ -117,7 +116,6 @@
   background:linear-gradient(45deg,#9054b5,#fff);animation:bm-shards 1.55s 3.4s both;
 }
 .bm-running :is(.bm-flight,.bm-place,.bm-trail path) {animation-timing-function:cubic-bezier(.48,.04,.18,1)}
-@keyframes bm-away {0%,92% {opacity:0} 100% {opacity:1}}
 @keyframes bm-arrive {0%,42%,78%,100% {opacity:0} 50%,70% {opacity:1}}
 @keyframes bm-arrive-late {0%,62%,78%,100% {opacity:0} 69%,71% {opacity:1}}
 @keyframes bm-shade {0%,92%,100% {opacity:0} 18%,78% {opacity:1}}

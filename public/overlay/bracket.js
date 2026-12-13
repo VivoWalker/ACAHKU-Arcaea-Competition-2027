@@ -203,9 +203,10 @@
     });
 
     root.classList.add('bm-running');
-    const reveal = el => animate(el, [
-      { opacity: 0 }, { offset: .92, opacity: 0, easing }, { offset: 1 },
-    ]);
+    // The map fades in only after the plates land. Release opacity back to
+    // each row's own style (including empty slots) before drawing the links.
+    const overview = { delay: duration * .92, duration: 1100, easing: 'ease-in-out', fill: 'backwards' };
+    const reveal = (el, options = overview) => el.animate([{ opacity: 0 }, {}], options);
     for (const { el, transform, landing, value, name, fontSize, nameWidth, width } of moves) {
       el.classList.add('bm-moving');
       const normal = { transform: 'none', width: width + 'px' };
@@ -241,6 +242,7 @@
     for (const child of map.children) {
       if (child.tagName === 'svg') continue;
       if (child.querySelector('.bm-moving')) {
+        if (child.matches('.bm-final')) reveal(child, { ...overview, pseudoElement: '::before' });
         for (const sibling of child.children) if (!sibling.classList.contains('bm-moving')) reveal(sibling);
       } else reveal(child);
     }
@@ -259,11 +261,12 @@
     }
     // Focus trails move with the jewels. Bracket connectors wait for the overview.
     const lines = map.querySelector('svg');
+    const linksStart = overview.delay + overview.duration;
     const finish = lines.animate([{ opacity: 0 }, { opacity: 1 }],
-      { delay: duration, duration: 620, fill: 'both' });
+      { delay: linksStart, duration: 620, easing: 'ease-in-out', fill: 'both' });
     for (const path of lines.querySelectorAll('[data-to]')) {
       path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }],
-        { delay: duration, duration: 620, easing, fill: 'both' });
+        { delay: linksStart, duration: 620, easing, fill: 'both' });
     }
     finish.onfinish = () => {
       if (!detail.isConnected) return;
