@@ -31,7 +31,7 @@ Environment variables:
 | **Broadcast Hub** | `http://127.0.0.1:3000/` | Overview, OBS setup URL copy, and quick links to all operator views and scenes |
 | **OBS Master Live Router** | `http://127.0.0.1:3000/overlay/live.html?obs=1` | Single persistent **1920 × 1080** Browser Source with transparent canvas & SVG `#capture-mask` alpha cutouts (append `&scene=<id>` or `&theme=light\|conflict\|beyond` to pin) |
 | **Broadcast Standby Screen** | `http://127.0.0.1:3000/overlay/` | Arcaea 1080p Standby screen connected to live SSE state |
-| **Director Control Desk** | `http://127.0.0.1:3000/control/` | Next cue, scoring, program preview, 19 manual scenes, theme/transition switcher, 3-2-1 countdown, roulette spin, Qualifier Plan A/B, 14-match Double Elimination & library editor |
+| **Director Control Desk** | `http://127.0.0.1:3000/control/` | Next cue, scoring, program preview, 20 manual scenes, theme/transition switcher, 3-2-1 countdown, roulette spin, Qualifier Plan A/B, 14-match Double Elimination & library editor |
 | **Arbiter Scorekeeper (UG103)** | `http://127.0.0.1:3000/scorekeeper/` | Touch-ready judgement entry (`PURE`, `Shiny PURE`, `FAR`, `LOST`, gauge mode) with live formula preview |
 | **MC / Host Desk (UG104)** | `http://127.0.0.1:3000/host/` | Cue sheet and song selection for the called match, including the private third track and the Grand Final audience choices |
 
@@ -62,6 +62,7 @@ Use the media upload controls or put local files in `public/assets/{intermission
   `Score = floor((PUREs + 0.5 × FARs) / Total Notes × 10,000,000) + Shiny PUREs`
   Record the displayed score when it is available, including zero and Track Lost.
 - **Qualifier Round**. Enter the roster and six designated charts in **Qualifiers**, announce the two sets, then draw the call order. Check-in numbers stay with each player throughout the event. Call batches in drawn order. **Webcams per batch** defaults to three with the last four split into two pairs. Choose two before drawing to prioritize pairs with a final trio for odd counts. This applies separately to each qualifying round, including Revival.
+  - **Live standings**. Use **即時排名** on the broadcast desk or open `/overlay/live.html?scene=qualifier-standings`. The top four stay visible as the remaining rows rotate every ten seconds. Manual page changes pause rotation. Use **自動輪播** to resume. Changes animate from the last board shown in this browser. The first load shows the current standings directly.
   - **Restoring a four-player qualifier in progress**. Older saves without a batch setting use pairs. Recovery keeps the selected track and scores and opens the first unfinished pair in the old batch. A final solo player joins the preceding pair. Check the call list and OBS sources before resuming. When switching to the second pair, select its first unfinished track.
   - **Plan A (`<= 20` players)**. Stage 1 ranks the three-song total. Confirm the top four for seeds `#1`–`#4` before Revival. The rest play the second set for seeds `#5`–`#8` with a fresh total.
   - **Plan B (`> 20` players)**. Odd positions in the call order enter Group A and even positions enter Group B. Each group advances its top four on its own three-song total. Seeds interleave A1, B1, A2, B2, A3, B3, A4, B4.

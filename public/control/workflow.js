@@ -14,7 +14,7 @@ function productionStep(state) {
     const slot = q.currentSongSlot;
     if (scene === 'qualifier-waiting') return cue('開始比賽', 'qualifier-match');
     if (scene === 'qualifier-match') return cue('統計成績', 'qualifier-processing');
-    if (scene === 'qualifier-processing') {
+    if (scene === 'qualifier-processing' || scene === 'qualifier-standings') {
       if (group.players.some(p => !p.dq && p.scores[d.activeRound][slot] == null)) return { label:'輸入本曲成績', scores:true };
       if (slot < 2) return cue('準備第 ' + (slot + 2) + ' 首', 'qualifier-waiting', { songSlot: slot + 1 });
       if (q.currentGroupIndex + 1 < groups.length) {

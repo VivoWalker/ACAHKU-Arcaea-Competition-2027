@@ -492,3 +492,27 @@ test('qualifier batches preserve call order without leaving a solo competitor', 
   state.qualifier.drawnAt = 100;
   assert.throws(() => applyAction(state, { type: 'set-qualifier-batch-size', size: 2 }), /before drawing/);
 });
+
+test('qualifier standings rotate below the top four and manual paging holds until resumed', () => {
+  let s = seedPlayers(createDefaultArcaeaState(), 13);
+  const cue = (scene) => { s = applyAction(s, { type: 'set-scene', scene }, { now: 1000 }); };
+  const page = (command, now) => { s = applyAction(s, { type: 'standings-page', command }, { now }); };
+  cue('qualifier-standings');
+  const before = structuredClone(s.qualifier);
+  page('pause', 11000);
+  assert.deepEqual(buildPublicState(s).broadcast.standings, { page: 1, startedAt: null });
+  page('next', 44000);
+  assert.equal(s.broadcast.standings.page, 2);
+  page('next', 45000);
+  assert.equal(s.broadcast.standings.page, 0);
+  page('previous', 46000);
+  assert.equal(s.broadcast.standings.page, 2);
+  page('play', 48000);
+  page('pause', 58000);
+  assert.equal(s.broadcast.standings.page, 0);
+  assert.deepEqual(s.qualifier, before);
+  assert.throws(() => page('invalid', 59000), /Unknown standings/);
+  cue('qualifier-match');
+  assert.equal(s.broadcast.standings, undefined);
+  assert.throws(() => page('next', 60000), /Show qualifier standings/);
+});

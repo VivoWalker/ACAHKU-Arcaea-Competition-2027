@@ -2,7 +2,7 @@ window.StudioScenes = {
   'Event': {start:'Opening', intermission:'Intermission', 'arcaea-trailer':'Arcaea trailer'},
   'Qualifiers': {
     'qualifier-waiting':'Batch ready', 'qualifier-match':'Link Play', 'qualifier-processing':'Checking scores',
-    'qualifier-tiebreak-announcement':'Qualifier tiebreak',
+    'qualifier-standings':'Live standings', 'qualifier-tiebreak-announcement':'Qualifier tiebreak',
   },
   'Double elimination': {
     bracket:'Bracket', 'song-selection':'Song selection', 'double-elimination-waiting':'Match ready',

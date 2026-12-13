@@ -97,6 +97,121 @@
       <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
   }
 
+  let pageTimer;
+  let lastBoard;
+  function standings(st) {
+    const { round, songs } = qualifierInfo(st);
+    const q = st.qualifier;
+    const { rows, hasCutoffTie, tiedPlayerIds } = st.derived.qualifierRankings[round];
+    const board = st.broadcast.standings;
+    const { page, pages, remaining } = R.standingsPage(board, rows.length, now());
+    if (pages > 1 && Number.isFinite(board?.startedAt)) {
+      pageTimer = setTimeout(() => {
+        if (targetScene === 'qualifier-standings') paint();
+      }, remaining + 15);
+    }
+    const eligible = rows.filter(r => !r.dq);
+    const finished = eligible.filter(r => r.songsPlayed === 3).length;
+    const confirmed = new Set(round === 'stage1' ? q.stage1Qualified : q.seededTop8.map(e => e.playerId));
+    const visible = rows.slice(0, 4).concat(rows.slice(4 + page * 4, 8 + page * 4));
+    const cutoff = rows[3];
+    function row(r) {
+      const tie = hasCutoffTie && tiedPlayerIds.includes(r.playerId) && r.total === cutoff?.total;
+      const gap = r.rank === 5 && cutoff.songsPlayed === 3 && r.songsPlayed === 3 && cutoff.total > r.total;
+      const status = r.dq ? 'DQ' : confirmed.has(r.playerId) ? 'Qualified' : tie ? 'Tiebreak' :
+        gap ? '−' + (cutoff.total - r.total).toLocaleString('en-US').replaceAll(',', "'") :
+        r.songsPlayed < 3 ? r.songsPlayed + ' / 3' : '';
+      return `<div class="qs-row qs-grid ${r.dq ? 'dq' : tie ? 'tie' : r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
+          data-id="${esc(r.playerId)}" data-rank="${r.rank}">
+        <i>${r.dq || !r.songsPlayed ? '–' : r.rank}</i>
+        <div class="qs-player"><b>${esc(checkIn(player(st, r.playerId)))}</b>${title(r.name)}</div>
+        ${r.scores.map(value => `<div class="qs-score">${score(value)}</div>`).join('')}
+        <output data-total="${r.songsPlayed && !r.dq ? r.total : ''}">${r.dq || !r.songsPlayed ? '—' : score(r.total)}</output>
+        <small>${status}</small>
+      </div>`;
+    }
+    return `<div class="link-match qs" data-round="${round}" data-page="${page}">
+      ${top(st, 'Qualifiers　·　' + rounds[round], finished + ' / ' + eligible.length + '　Completed')}
+      <div class="qs-body">
+        <div class="qs-head qs-grid">
+          <h1>Live Standings</h1>
+          ${[0,1,2].map(i => `<div class="qs-track">${songs[i] ? art(songs[i]) : ''}
+            <div>${title(songs[i]?.title || 'Track 0' + (i + 1))}${matchLevel(songs[i])}</div></div>`).join('')}
+          <strong>Total</strong><div></div>
+        </div>
+        ${visible.slice(0,4).map(row).join('')}
+        ${rows.length >= 4 ? '<div class="qs-cut"><b>Top 4</b></div>' : ''}
+        ${visible.slice(4).map(row).join('')}
+        ${!rows.length ? '<p>Awaiting players</p>' : ''}
+      </div>
+      <footer>${pages > 1 ? `Page　${page + 1} / ${pages}` : ''}</footer>
+    </div>`;
+  }
+
+  function animateStandings() {
+    const board = viewport.querySelector('.qs');
+    const key = JSON.stringify([currentState.eventId, currentState.qualifier.drawnAt, board.dataset.round]);
+    const before = lastBoard?.key === key ? lastBoard : null;
+    const rows = new Map();
+    for (const el of board.querySelectorAll('.qs-row')) {
+      const output = el.querySelector('output');
+      rows.set(el.dataset.id, { el, output, y: el.offsetTop, rank: +el.dataset.rank, value: output.dataset.total });
+    }
+    // Retain only the last on-air positions and scores across a cut to gameplay.
+    lastBoard = { key, rows: new Map([...rows].map(([id, { y, rank, value }]) => [id, { y, rank, value }])) };
+    if (cfg.reducedMotion) return;
+    const ease = 'cubic-bezier(.22,.72,.2,1)';
+    for (const [id, { el, output, y, rank, value }] of rows) {
+      const old = before?.rows.get(id);
+      if (!old) {
+        el.animate([{ opacity: 0, transform: 'translateX(45px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 490, delay: (rank - 1) % 4 * 70, easing: ease, fill: 'backwards' });
+        continue;
+      }
+      if (old.y !== y) {
+        // Keep old rank and cutoff colours until the plates actually move.
+        const label = el.querySelector('i');
+        const status = el.querySelector('small');
+        const finalRank = label.textContent;
+        const above = el.classList.contains('above');
+        label.textContent = old.value ? old.rank : '–';
+        el.classList.toggle('above', old.rank <= 4 && !!old.value);
+        status.style.visibility = 'hidden';
+        setTimeout(() => {
+          label.textContent = finalRank;
+          el.classList.toggle('above', above);
+          status.style.visibility = '';
+        }, 2200);
+        if (rank > old.rank) {
+          el.animate([{ opacity: 1 }, { opacity: .22, offset: .3 }, { opacity: 1 }],
+            { delay: 1250, duration: 1450 });
+        }
+        el.animate([{ transform: 'translateY(' + (old.y - y) + 'px)' }, { transform: 'none' }],
+          { duration: 1150, delay: 1450, easing: ease, fill: 'backwards' });
+      }
+      if (old.value === value || !value) continue;
+      el.style.zIndex = '2';
+      el.classList.add('qs-moving');
+      el.querySelectorAll('.qs-score').forEach((cell, i) => {
+        cell.animate([{ opacity: .2 }, { opacity: 1 }], { delay: i * 210, duration: 410, fill: 'backwards' });
+      });
+      el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.45)', offset: .4 }, { filter: 'brightness(1)' }],
+        { duration: 3600, easing: 'ease-in-out' });
+      const start = performance.now();
+      function count(time) {
+        if (!el.isConnected) return;
+        const t = Math.min(1, Math.max(0, (time - start - 200) / 1150));
+        output.textContent = score(+old.value + (value - old.value) * (1 - (1 - t) ** 3));
+        if (t < 1) requestAnimationFrame(count);
+      }
+      count(start);
+      if (old.rank > 4 && rank <= 4) {
+        board.querySelector('.qs-cut')?.animate([{ opacity: 1 }, { opacity: .35 }, { opacity: 1 }],
+          { delay: 1900, duration: 780 });
+      }
+    }
+  }
+
   function qualifierWaiting(st) {
     const { group, round, songs } = qualifierInfo(st);
     const rank = st.derived.qualifierRankings[round];
@@ -200,7 +315,7 @@
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
-      '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.qs .title, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
@@ -531,6 +646,7 @@
     switch (scene) {
       case 'intermission': return standby(st, true);
       case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle);
+      case 'qualifier-standings': return standings(st);
       case 'qualifier-waiting': return qualifierWaiting(st);
       case 'qualifier-match': return qualifierMatch(st);
       case 'double-elimination-waiting': return waiting(st);
@@ -644,6 +760,7 @@
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
   function revealResults() {
+    if (renderedScene === 'qualifier-standings') animateStandings();
     if (renderedScene === 'bracket') window.BracketMap.resume(viewport);
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
@@ -682,13 +799,14 @@
   function paint() {
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
+    clearTimeout(pageTimer);
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
     // Capture only the already visible map, before rendering the confirmed draw.
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       viewport.innerHTML = html;
-      if (['qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;

@@ -569,6 +569,21 @@
       <div class="actions"><button class="btn" data-jump="${qualifier ? 'qualifiers' : 'bracket'}">${qualifier ? 'Qualifiers' : 'Bracket'}</button>
       ${qualifier ? '' : '<button class="btn" data-jump="songs">Song selection</button>'}
       <button class="btn" data-cue="${qualifier ? 'qualifier-waiting' : 'double-elimination-waiting'}">準備畫面</button></div>`;
+    if (qualifier) {
+      const controls = document.createElement('div');
+      controls.className = 'actions';
+      const playing = state.broadcast.standings?.startedAt != null;
+      controls.innerHTML = '<button class="btn" data-cue="qualifier-standings">即時排名</button>';
+      if (state.scene === 'qualifier-standings' && d.qualifierRankings[d.activeRound].rows.length > 8) {
+        controls.innerHTML += `<button class="btn" data-page="previous">上一頁</button>
+          <button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停輪播' : '自動輪播'}</button>
+          <button class="btn" data-page="next">下一頁</button>`;
+        controls.querySelectorAll('[data-page]').forEach(button => {
+          button.onclick = () => postAction('standings-page', { command: button.dataset.page });
+        });
+      }
+      ctx.append(controls);
+    }
     if (!qualifier || state.scene === 'bracket') {
       const controls = document.createElement('div');
       controls.className = 'actions';

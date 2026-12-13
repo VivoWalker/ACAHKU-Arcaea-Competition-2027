@@ -89,6 +89,15 @@
     return prior.reduce((sum, value) => sum + value, 0);
   }
 
+  // All OBS clients and the director use the same server-time page boundary.
+  function standingsPage(board, count, now) {
+    const pages = Math.max(1, Math.ceil((count - 4) / 4));
+    const offset = Number.isSafeInteger(board?.page) && board.page >= 0 ? board.page : 0;
+    const elapsed = Number.isFinite(board?.startedAt) ? Math.max(0, now - board.startedAt) : 0;
+    const page = (offset + Math.floor(elapsed / 10000)) % pages;
+    return { page, pages, remaining: 10000 - elapsed % 10000 };
+  }
+
   function formatScore(n) {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
     const clamped = Math.max(0, Math.round(Number(n)));
@@ -302,6 +311,7 @@
     sumJudgements,
     computeScoreFromJudgements,
     previousTrackTotal,
+    standingsPage,
     formatScore,
     formatScoreDiff,
     computeGrade,
