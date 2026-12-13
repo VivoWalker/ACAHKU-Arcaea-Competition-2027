@@ -35,9 +35,9 @@
     }
   }
 
-  function playerLine(player, seed, score) {
+  function playerLine(player, score) {
     return `<div class="host-player">
-      <small>Seed #${esc(seed || '—')}${player ? ` · PTT ${Number(player.ptt).toFixed(2)}` : ''}</small>
+      <small>${player ? '#' + esc(player.checkInNo) : '—'}${player ? ` · PTT ${Number(player.ptt).toFixed(2)}` : ''}</small>
       <strong>${esc(player?.name || 'TBD')}</strong>
       <span>${player ? R.formatScore(score) : '—'}</span>
     </div>`;
@@ -50,15 +50,15 @@
     return `<section class="studio-card">
       <h2>${esc(match.title)}</h2>
       <div class="host-versus">
-        ${playerLine(players[0], match.seeds[0], result.p1Total)}
+        ${playerLine(players[0], result.p1Total)}
         <span>VS</span>
-        ${playerLine(players[1], match.seeds[1], result.p2Total)}
+        ${playerLine(players[1], result.p2Total)}
       </div>
       ${match.songs.map((id, slot) => {
         const chart = state.library.find((item) => item.id === id);
-        const source = slot === 2 ? 'Host' : `${match.isGrandFinal ? 'Audience ' : 'P'}${slot + 1}`;
+        const source = slot === 2 ? 'Host' : match.isGrandFinal ? 'Audience ' + (slot + 1) : '#' + (players[slot]?.checkInNo ?? '—');
         return `<div class="host-track${slot === state.tournament.currentSongSlot ? ' current' : ''}">
-          <div><small>${slot + 1} · ${source}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
+          <div><small>${slot + 1} · ${esc(source)}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
             <strong>${esc(chart?.title || 'Pending')}</strong>
             ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''}${chart.constant == null ? '' : ' · CC ' + Number(chart.constant).toFixed(1)}
             · ${esc(chart.bpm)} BPM · ${esc(chart.totalNotes)} notes</small>` : ''}
@@ -79,7 +79,7 @@
         <table class="studio-table">
           <thead><tr><th>Rank</th><th>Player</th><th>Played</th><th>Total</th></tr></thead>
           <tbody>${rank.rows.slice(0, 8).map((row) => `
-            <tr><td>#${esc(row.rank)}</td><td>${esc(row.name)}${row.dq ? ' · DQ' : ''}</td>
+            <tr><td>${esc(row.rank)}</td><td>#${esc(row.checkInNo)} ${esc(row.name)}${row.dq ? ' · DQ' : ''}</td>
             <td>${esc(row.songsPlayed)}/3</td><td>${R.formatScore(row.total)}</td></tr>`).join('')}</tbody>
         </table>
       </div><p class="host-cutoff">${rank.hasCutoffTie ? 'Tie at the cutoff' : 'Top four advance'}</p>` : ''}

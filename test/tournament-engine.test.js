@@ -359,7 +359,12 @@ test('random call order assigns balanced Plan B groups and locks the roster', ()
   assert.notEqual(state.qualifier.players[0].id, 'pl-1');
   assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupA').map((group) => group.players.length), [4, 4, 3]);
   assert.deepEqual(getQualifierLinkPlayGroups(state, 'groupB').map((group) => group.players.length), [4, 4, 2]);
-  assert.ok(state.qualifier.players.every((p) => p.group === (p.checkInNo % 2 ? 'A' : 'B')));
+  const drawn = state.qualifier.players;
+  assert.ok(drawn.every(p => p.id === 'pl-' + p.checkInNo));
+  for (const [index, round] of ['groupA', 'groupB'].entries()) {
+    const called = getQualifierLinkPlayGroups(state, round).flatMap(group => group.players);
+    assert.deepEqual(called, drawn.filter((_, i) => i % 2 === index));
+  }
   assert.throws(() => applyAction(state, { type: 'set-qualifier-group', groupIndex: 1 }), /earlier qualifier batches/i);
   assert.throws(() => applyAction(state, { type: 'draw-qualifier-order' }), /once/i);
 });
@@ -456,4 +461,15 @@ test('secret videos are private, bound to the chosen chart and cancellable befor
   assert.equal(state.broadcast.mediaCue, undefined);
   assert.equal(state.tournament.matches[0].songSelection.revealedAt, 5800);
   assert.equal(buildPublicState(state).tournament.matches[0].songs[2], hostPick);
+});
+
+test('check-in order accepts gaps and keeps the original numbers after a roster edit', () => {
+  let state = createDefaultArcaeaState();
+  for (const [name, checkInNo] of [['A', 42], ['B', 17], ['C', 34]]) {
+    state = applyAction(state, { type: 'upsert-player', name, checkInNo });
+  }
+  state = applyAction(state, { type: 'replace-roster', names: ['C', 'B', 'A', 'D'] });
+  state = applyAction(state, { type: 'draw-qualifier-order', useNumbers: true });
+  const batch = getQualifierLinkPlayGroups(state)[0];
+  assert.deepEqual(batch.players.map(p => [p.name, p.checkInNo]), [['D', 1], ['B', 17], ['C', 34], ['A', 42]]);
 });

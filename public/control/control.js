@@ -103,7 +103,7 @@
             <option value="plan-a"${q.plan === 'plan-a' ? ' selected' : ''}>Force Plan A (Stage 1 + Revival)</option>
             <option value="plan-b"${q.plan === 'plan-b' ? ' selected' : ''}>Force Plan B (Group A &amp; Group B)</option>
           </select>
-          ${!rosterLocked && players.length ? '<button type="button" class="btn primary" id="btnDrawQualifier">Draw competitor numbers</button><button type="button" class="btn" id="keepNumbers">Use saved numbers</button>' : ''}
+          ${!rosterLocked && players.length ? '<button type="button" class="btn primary" id="btnDrawQualifier">Randomize call order</button><button type="button" class="btn" id="keepNumbers">Use check-in order</button>' : ''}
         </div>
         <div class="field">
           <label>Active Round</label>
@@ -171,11 +171,11 @@
 
       <div class="table-wrap">
         <table class="studio-table">
-          <thead><tr><th>Rank</th><th>#</th><th>Player</th><th>Group</th><th>Songs</th><th>Round Total</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Rank</th><th>Check-in #</th><th>Player</th><th>Group</th><th>Songs</th><th>Round Total</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
             ${rank.rows.map((r) => `
               <tr>
-                <td>#${r.rank}</td>
+                <td>${r.rank}</td>
                 <td>${rosterLocked ? r.checkInNo : `<input type="number" class="number-field" min="1" value="${r.checkInNo}" aria-label="Number for ${esc(r.name)}" data-number="${esc(r.playerId)}">`}</td>
                 <td><strong>${esc(r.name)}</strong> <span style="color:var(--studio-muted);font-size:12px;">PTT ${Number(r.ptt).toFixed(2)}</span></td>
                 <td>${esc(r.group)}</td>
@@ -212,9 +212,9 @@
     function lockRoster(useNumbers) {
       if ($('roster').elements.names.value !== players.map(p => p.name).join('\n') ||
           [...$('qualifierSongs').querySelectorAll('select')].some((el, i) => el.value !== [...q.stage1Songs, ...q.stage2Songs][i])) {
-        return showToast('Save the roster and chart sets before drawing numbers.', true);
+        return showToast('Save the roster and chart sets before drawing the call order.', true);
       }
-      if (confirm(useNumbers ? 'Lock the roster with its current numbers?' : 'Draw numbers and lock the roster and sets?')) {
+      if (confirm(useNumbers ? 'Lock the roster in check-in number order?' : 'Randomize call order and lock the roster and sets? Check-in numbers stay unchanged.')) {
         postAction('draw-qualifier-order', { expectedRevision: state.revision, useNumbers });
       }
     }
@@ -332,8 +332,8 @@
       ${ev.tiebreakRequired && m.status !== 'completed' ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
         <button type="button" class="btn success" id="btnCompleteMatch"${m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
-        <button type="button" class="btn" id="btnForfeitP1"${p1 && m.status !== 'completed' ? '' : ' disabled'}>Advance P1 (Forfeit/BYE)</button>
-        <button type="button" class="btn" id="btnForfeitP2"${p2 && m.status !== 'completed' ? '' : ' disabled'}>Advance P2 (Forfeit/BYE)</button>
+        <button type="button" class="btn" id="btnForfeitP1"${p1 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p1?.checkInNo ?? "—")} (Forfeit/BYE)</button>
+        <button type="button" class="btn" id="btnForfeitP2"${p2 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p2?.checkInNo ?? "—")} (Forfeit/BYE)</button>
       </div>
     `;
 

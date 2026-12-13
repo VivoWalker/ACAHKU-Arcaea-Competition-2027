@@ -45,7 +45,7 @@ New events load the 2027 song pool automatically. To update an existing event be
 
 The preset contains 96 entries, including repeat appearances. All entries have a jacket and a selection preview. Three charts also have a **Full audio** link in the library. The qualifier sheet supplies levels only, so their chart constants are left blank. The preset and media are public in the repository. The on-air view still hides the third pick until the reveal.
 
-1. In **Event & library** check the event, chart data and both pools. In **Qualifiers** paste one competitor per line, save both three-chart sets and draw numbers or lock the saved order. Auto selects Plan A or B.
+1. In **Event & library** check the event, chart data and both pools. In **Qualifiers** paste one competitor per line, save both three-chart sets and randomize the call order or use check-in number order. Auto selects Plan A or B.
 2. In **Live production** choose a batch or match. Use the suggested action beside the on-air scene. The director or scorekeeper can save scores. The director controls when results appear.
 3. Under **其他播出設定** select the capture layout, save OBS source names and verify the preview whenever players or layouts change. Align sources manually in OBS using the displayed coordinates. This section also contains manual cues, theme, transition and referee tools. The two-player layout now uses webcams only. For this layout, resize both OBS feeds to **848 × 636** and move their top-left corners to **(48, 223)** and **(1024, 223)**. Recheck the preview after upgrading. Positions stay fixed across all three tracks. Scores appear from track 2 and include completed tracks only.
 4. **休息時間** controls the break screen and loop. **Arcaea 預告** plays a trailer once and returns to intermission. Call a match from **Bracket**. **Song selection** manages the draw, bans, picks, previews, music and Grand Final video. Confirm the match in **Bracket** before advancing.
@@ -61,9 +61,9 @@ Use the media upload controls or put local files in `public/assets/{intermission
 - **Official Score Formula**.
   `Score = floor((PUREs + 0.5 × FARs) / Total Notes × 10,000,000) + Shiny PUREs`
   Record the displayed score when it is available, including zero and Track Lost.
-- **Qualifier Round**. Enter the roster and six designated charts in **Qualifiers**, announce the two sets, then draw competitor numbers. Call batches of up to four in drawn order.
+- **Qualifier Round**. Enter the roster and six designated charts in **Qualifiers**, announce the two sets, then draw the call order. Check-in numbers stay with each player throughout the event. Call batches of up to four in drawn order.
   - **Plan A (`<= 20` players)**. Stage 1 ranks the three-song total. Confirm the top four for seeds `#1`–`#4` before Revival. The rest play the second set for seeds `#5`–`#8` with a fresh total.
-  - **Plan B (`> 20` players)**. Odd drawn numbers enter Group A and even numbers enter Group B. Each group advances its top four on its own three-song total. Seeds interleave A1, B1, A2, B2, A3, B3, A4, B4.
+  - **Plan B (`> 20` players)**. Odd positions in the call order enter Group A and even positions enter Group B. Each group advances its top four on its own three-song total. Seeds interleave A1, B1, A2, B2, A3, B3, A4, B4.
   - Record any ACA ruling on a tied qualifying or seed position and on vacant slots before advancing.
 - **Double Elimination Stage (14 Matches, R1–R6)**.
   - Seeded highest vs. lowest Qualifier seed in **every round** (`W-R1` 1v8/2v7/3v6/4v5, dynamic seed re-pairing in `W-R2`, `L-R1`, `L-R2`, `W-F`, `L-R3`, `L-F`, and single `GF`).

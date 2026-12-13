@@ -31,11 +31,13 @@ test('a roster paste retains player metadata, locks manual order and respects Pl
   const names = ['B','A','C','D','E','F','G','H'];
   s = applyAction(s, { type:'replace-roster', names });
   assert.equal(s.qualifier.players[1].ptt, 11.57);
+  assert.equal(s.qualifier.players[1].checkInNo, 1);
+  assert.equal(s.qualifier.players[0].checkInNo, 2);
   assert.throws(() => applyAction(s, { type:'replace-roster', names:['A','A'] }), /distinct/);
   s = applyAction(s, { type:'set-qualifier-plan', plan:'plan-b' });
   s = applyAction(s, { type:'draw-qualifier-order', useNumbers:true });
   assert.equal(s.qualifier.activeRound, 'groupA');
-  assert.deepEqual(buildOperatorState(s).derived.linkPlayGroups[0].players.map(p => p.name), ['B','C','E','G']);
+  assert.deepEqual(buildOperatorState(s).derived.linkPlayGroups[0].players.map(p => p.name), ['A','C','E','G']);
   assert.throws(() => applyAction(s, { type:'replace-roster', names }), /locked/);
   assert.throws(() => applyAction(s, { type:'delete-song', id:s.qualifier.stage1Songs[0] }), /sets/);
   s = advance(advance(advance(s)));

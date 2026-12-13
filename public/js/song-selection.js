@@ -22,6 +22,7 @@
         ${list.map((s) => `<option value="${esc(s.id)}"${s.id === sel[name] ? ' selected' : ''}>${esc(s.title)} · ${esc(difficulty(s))}</option>`).join('')}
       </select></label>`;
     const final = match.isGrandFinal;
+    const numbers = match.players.map(id => state.qualifier.players.find(p => p.id === id)?.checkInNo ?? '—');
     const picks = final ? [sel.audiencePick1, sel.audiencePick2] : [sel.p1Pick, sel.p2Pick];
     const step = !decided[0] ? 0 : !decided[1] ? 1 : !picks[0] ? 2 : !picks[1] ? 3 : 4;
     const lockedBans = picks.some(Boolean) || locked;
@@ -60,10 +61,10 @@
             <label class="field">Audience decision<select name="audienceMethod" required${locked ? ' disabled' : ''}>
               <option value="">Choose method</option><option value="vote"${sel.audienceMethod === 'vote' ? ' selected' : ''}>Vote</option>
               <option value="mc"${sel.audienceMethod === 'mc' ? ' selected' : ''}>MC decision</option></select></label>` : `
-            ${field('P1 Ban', 'p1Ban', candidates.filter(s => s.id !== bans[1]), lockedBans, 'Pass')}
-            ${field('P2 Ban', 'p2Ban', candidates.filter(s => s.id !== bans[0]), lockedBans || step < 1, 'Pass')}
-            ${field('P1 Pick', 'p1Pick', available.filter(s => s.id !== picks[1]), locked || scored(0) || step < 2)}
-            ${field('P2 Pick', 'p2Pick', available.filter(s => s.id !== picks[0]), locked || scored(1) || step < 3)}`}
+            ${field(`P1 Ban · #${esc(numbers[0])}`, 'p1Ban', candidates.filter(s => s.id !== bans[1]), lockedBans, 'Pass')}
+            ${field(`P2 Ban · #${esc(numbers[1])}`, 'p2Ban', candidates.filter(s => s.id !== bans[0]), lockedBans || step < 1, 'Pass')}
+            ${field(`P1 Pick · #${esc(numbers[0])}`, 'p1Pick', available.filter(s => s.id !== picks[1]), locked || scored(0) || step < 2)}
+            ${field(`P2 Pick · #${esc(numbers[1])}`, 'p2Pick', available.filter(s => s.id !== picks[0]), locked || scored(1) || step < 3)}`}
         </div>
         <button type="submit" class="btn primary"${locked ? ' disabled' : ''}>${final ? 'Save audience picks' : ['Confirm P1 Ban', 'Confirm P2 Ban', 'Confirm P1 Pick', 'Confirm P2 Pick', 'Save changes'][step]}</button>
       </form>` : ''}

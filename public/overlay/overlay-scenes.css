@@ -357,7 +357,7 @@ img { display: block; object-fit: cover; }
 .side-1 {--tone:#72298c;--shine:#f2acff}
 .draw-status {display:flex;align-items:center;justify-content:center;gap:24px;color:var(--tone);font:500 26px var(--arc-font-display);letter-spacing:3px}
 .banned .draw-status {color:#a3184a}
-.draw-status b {position:relative;display:grid;place-items:center;width:44px;height:44px;font:400 32px var(--arc-font-score);letter-spacing:0}
+.draw-status b {position:relative;display:grid;place-items:center;width:48px;height:48px;font:500 25px var(--arc-font-display);letter-spacing:0}
 .draw-status b::before,.draw-lock b::before {content:"";position:absolute;inset:0;transform:rotate(45deg);border:2px solid}
 .draw-blank {width:72px;height:1px;background:#665076;justify-self:center}
 .draw-reel {position:absolute;inset:0;pointer-events:none}
