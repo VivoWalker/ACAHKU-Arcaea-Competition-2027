@@ -164,9 +164,11 @@ img { display: block; object-fit: cover; }
 .qmatch-bottom-strip .level { flex: none; }
 
 /* Link Play uses one fixed set of openings throughout all three tracks. */
+.link-match,.totals {
+  --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
+}
 .link-match {
   position:absolute; inset:0; font:400 32px var(--arc-font-ui);
-  --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
   --hex:polygon(50% 0,100% 32%,100% 68%,50% 100%,0 68%,0 32%);
 }
 .link-match .arc-topbar {
@@ -429,10 +431,7 @@ img { display: block; object-fit: cover; }
 .total-grid .result-line {height:178px;overflow:hidden}
 .total-grid .result-line::before {height:330px}
 .total-grid .leading .result-line::before {background-image:url('/assets/arcaea/results/res_scoresection_high.png')}
-.total-versus {
-  position:absolute;top:0;left:50%;transform:translateX(-50%);
-  color:white;font:400 65px/190px var(--arc-font-score);text-shadow:0 2px 4px #190e21;
-}
+.totals .link-vs {top:95px;color:white}
 .total-caption {
   position:absolute;top:222px;left:50%;transform:translateX(-50%);
   line-height:1.45;font-size:55px;color:#443453;text-shadow:0 1px 5px white;
@@ -453,8 +452,9 @@ img { display: block; object-fit: cover; }
   flex:none;width:138px;height:138px;box-shadow:0 3px 10px #2e1e4566;
   background:#3c314d;color:white;text-align:center;font:400 82px/138px var(--arc-font-score);
 }
-.track-meta {display:flex;align-items:center;gap:16px;font-size:26px}
-.track-meta .level {font:400 23px/1.2 var(--arc-font-ui);padding-block:2px}
+.track-meta {font-size:26px}
+.track-info .match-level {isolation:isolate;width:136px;height:90px;margin-left:auto}
+.track-info .match-level b {width:70px;margin-left:39px;font-size:30px;line-height:71px}
 .track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
 .track-info p {font-size:26px;color:#62516d}
 

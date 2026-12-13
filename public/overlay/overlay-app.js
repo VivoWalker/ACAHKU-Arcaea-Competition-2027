@@ -161,17 +161,22 @@
       </section>`;
   }
 
-  function matchTrack(s, slot) {
-    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret track' : 'Pending track'}</footer>`;
+  function matchLevel(s) {
+    if (!s) return '';
     const index = R.DIFFICULTIES.indexOf(s.difficulty);
     const rating = String(s.level) + (s.plus && !String(s.level).endsWith('+') ? '+' : '');
+    return index < 0 ? level(s) : `<div class="match-level">
+      <img src="/assets/arcaea/difficulty/difficulty_selector_${index}_selected.png" alt="${esc(s.difficulty)}">
+      <b>${esc(rating)}</b></div>`;
+  }
+
+  function matchTrack(s, slot) {
+    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret track' : 'Pending track'}</footer>`;
     return `<footer class="match-track">
       <div>${title(s.title)}<p>${esc(s.artist)}</p></div>
       ${art(s)}
       <aside>
-        ${index < 0 ? level(s) : `<div class="match-level">
-          <img src="/assets/arcaea/difficulty/difficulty_selector_${index}_selected.png" alt="${esc(s.difficulty)}">
-          <b>${esc(rating)}</b></div>`}
+        ${matchLevel(s)}
         <div>BPM<strong>${esc(s.bpm || '—')}</strong></div>
         <div>NOTES<strong>${esc(s.totalNotes || '—')}</strong></div>
       </aside>
@@ -371,7 +376,7 @@
             </article>`;
           }).join('')}
         </div>
-        <div class="total-versus">VS</div>
+        <div class="link-vs">VS</div>
         <div class="total-caption">Total Score</div>
         <div class="track-breakdown">
           ${m.songs.map((id, i) => {
@@ -380,10 +385,11 @@
               ${trackScore(m.scores[0][i])}
               <div class="track-info">
                 ${s ? art(s) : '<div class="secret">?</div>'}
-                <div><div class="track-meta">Track ${i + 1}${level(s)}</div>
+                <div><div class="track-meta">Track ${i + 1}</div>
                   ${title(s?.title || (i === 2 ? 'Secret track' : 'Pending'))}
                   <p>${esc(s?.artist || '')}</p>
                 </div>
+                ${matchLevel(s)}
               </div>
               ${trackScore(m.scores[1][i])}
             </div>`;
