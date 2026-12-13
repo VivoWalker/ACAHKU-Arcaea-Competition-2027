@@ -187,7 +187,7 @@
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
       '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong,.match-level b), .totals :is(.title,p)'
+      '.match-track :is(.title,p,strong), .match-level b, .totals :is(.title,p)'
     )];
     for (const el of labels) el.style.removeProperty('font-size');
     const sizes = labels.map(el => {

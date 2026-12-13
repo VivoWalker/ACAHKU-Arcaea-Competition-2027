@@ -256,11 +256,11 @@ img { display: block; object-fit: cover; }
 .match-track aside {display:flex;align-items:center;gap:14px;font:400 25px var(--arc-font-display);color:#e7e0ed;letter-spacing:2px}
 .match-track aside strong {display:block;font:400 49px/1.12 var(--arc-font-score);letter-spacing:0;color:white}
 .match-track aside>div:last-child {margin-left:25px}
-.match-level {overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
+.match-level {isolation:isolate;overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
 .match-level img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
 /* The 293px Past sprite has a 75px extension on the left. Align its right edge. */
 .match-level img[alt="PST"] {width:134.4%;left:auto}
-.match-level b {display:block;width:100px;margin-left:55px;letter-spacing:0;font:500 43px/101px var(--arc-font-display)}
+.match-level b {display:block;white-space:nowrap;width:100px;margin-left:55px;letter-spacing:0;font:500 43px/101px var(--arc-font-display)}
 .link-player small,.link-gap > *,.match-track aside :is(strong,b) {
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
@@ -438,7 +438,7 @@ img { display: block; object-fit: cover; }
 }
 .track-breakdown {margin:34px 62px 0}
 .track-breakdown>div {
-  display:grid;grid-template-columns:1fr 650px 1fr;align-items:center;height:172px;
+  display:grid;grid-template-columns:1fr 730px 1fr;align-items:center;height:172px;
   border-top:1px solid #66537444;
 }
 .track-score {display:flex;align-items:center;justify-content:center;gap:22px}
@@ -447,14 +447,13 @@ img { display: block; object-fit: cover; }
 .track-score .grade {width:144px;height:88px;padding:0}
 .track-score .grade img {width:144px;height:76px}
 .track-score .grade-explus {transform:translateX(-12px)}
-.track-info {display:flex;gap:24px;align-items:center;padding:0 26px}
+.track-info {display:flex;gap:18px;align-items:center;padding:0 20px}
 .track-info .jacket,.track-info .secret {
   flex:none;width:138px;height:138px;box-shadow:0 3px 10px #2e1e4566;
   background:#3c314d;color:white;text-align:center;font:400 82px/138px var(--arc-font-score);
 }
 .track-meta {font-size:26px}
-.track-info .match-level {isolation:isolate;width:136px;height:90px;margin-left:auto}
-.track-info .match-level b {width:70px;margin-left:39px;font-size:30px;line-height:71px}
+.track-info .match-level {margin-left:auto}
 .track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
 .track-info p {font-size:26px;color:#62516d}
 
