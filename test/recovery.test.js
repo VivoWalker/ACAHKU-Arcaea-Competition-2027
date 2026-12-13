@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../server.js';
 import { createTournamentStore } from '../lib/store.js';
-import { createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
+import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
 import { validateImport } from '../lib/recovery.js';
 
@@ -156,4 +156,45 @@ test('a damaged primary file preserves its bytes and recovers the last verified 
   const dir = temporaryDirectory(t);
   fs.writeFileSync(path.join(dir, 'tournament-state.json'), 'damaged');
   assert.throws(() => createTournamentStore({ dataDir: dir }), /No valid tournament backup/);
+});
+
+test('legacy mid-qualifier disk saves resume the same track in the first unfinished pair', (t) => {
+  const state = createRehearsalDemoState();
+  state.stage = 'qualifier';
+  state.tournament = createDefaultArcaeaState().tournament;
+  const q = state.qualifier;
+  delete q.batchSize;
+  Object.assign(q, { drawnAt: 123, seededTop8: [], currentGroupIndex: 1, currentSongSlot: 1 });
+  for (const p of q.players.slice(4)) p.scores.stage1.fill(null, 1);
+  const dataDir = temporaryDirectory(t);
+  fs.writeFileSync(path.join(dataDir, 'tournament-state.json'), JSON.stringify(state));
+  const restored = createTournamentStore({ dataDir }).getState();
+  for (const view of [buildOperatorState(restored), buildPublicState(restored)]) {
+    const { currentGroupIndex, currentSongSlot } = view.qualifier;
+    const groups = view.derived.linkPlayGroups;
+    assert.deepEqual(groups.slice(currentGroupIndex).map(g => g.players.map(p => p.id)), [['p5', 'p6'], ['p7', 'p8']]);
+    assert.equal(currentSongSlot, 1);
+  }
+  assert.deepEqual(restored.qualifier.players, q.players);
+  assert.deepEqual(validateImport(structuredClone(restored)).qualifier, restored.qualifier);
+
+  for (const p of q.players.slice(4, 6)) p.scores.stage1.fill(9800000, 1);
+  assert.equal(validateImport(state).qualifier.currentGroupIndex, 3);
+});
+
+test('legacy qualifier migration keeps the final trio together and defaults fresh events to three', () => {
+  const state = createRehearsalDemoState();
+  state.stage = 'qualifier';
+  state.tournament = createDefaultArcaeaState().tournament;
+  const q = state.qualifier;
+  delete q.batchSize;
+  Object.assign(q, { seededTop8: [], currentGroupIndex: 1, currentSongSlot: 2 });
+  q.players.pop();
+  const restored = validateImport(structuredClone(state));
+  const groups = buildOperatorState(restored).derived.linkPlayGroups;
+  assert.deepEqual(groups[restored.qualifier.currentGroupIndex].players.map(p => p.id), ['p5', 'p6', 'p7']);
+  assert.equal(restored.qualifier.currentSongSlot, 2);
+
+  Object.assign(q, { currentGroupIndex: 0, currentSongSlot: 0, players: [] });
+  assert.equal(validateImport(state).qualifier.batchSize, 3);
 });
