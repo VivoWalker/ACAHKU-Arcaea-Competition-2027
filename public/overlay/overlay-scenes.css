@@ -164,9 +164,11 @@ img { display: block; object-fit: cover; }
 .qmatch-bottom-strip .level { flex: none; }
 
 /* Link Play uses one fixed set of openings throughout all three tracks. */
+.link-match,.totals {
+  --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
+}
 .link-match {
   position:absolute; inset:0; font:400 32px var(--arc-font-ui);
-  --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
   --hex:polygon(50% 0,100% 32%,100% 68%,50% 100%,0 68%,0 32%);
 }
 .link-match .arc-topbar {
@@ -254,11 +256,12 @@ img { display: block; object-fit: cover; }
 .match-track aside {display:flex;align-items:center;gap:14px;font:400 25px var(--arc-font-display);color:#e7e0ed;letter-spacing:2px}
 .match-track aside strong {display:block;font:400 49px/1.12 var(--arc-font-score);letter-spacing:0;color:white}
 .match-track aside>div:last-child {margin-left:25px}
-.match-level {overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
+.match-level {isolation:isolate;overflow:hidden;flex:none;position:relative;width:193px;height:127px;text-align:center;color:white}
 .match-level img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1}
 /* The 293px Past sprite has a 75px extension on the left. Align its right edge. */
 .match-level img[alt="PST"] {width:134.4%;left:auto}
-.match-level b {display:block;width:100px;margin-left:55px;letter-spacing:0;font:500 43px/101px var(--arc-font-display)}
+/* Fit the glyphs inside the sloped edges around (101, 59), above the baked-in label. */
+.match-level b {display:block;white-space:nowrap;width:46px;margin-left:78px;letter-spacing:0;font:500 36px/112px var(--arc-font-display)}
 .link-player small,.link-gap > *,.match-track aside :is(strong,b) {
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
@@ -269,7 +272,7 @@ img { display: block; object-fit: cover; }
 .match-track aside>div:not(.match-level) {min-width:0}
 
 
-/* Mirrored match cards share a centre line with the score breakdown. */
+/* Match lobby */
 .duel {position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28px}
 .duelist {text-align:center;background:linear-gradient(120deg,#276070,var(--night) 78%);border-top:5px solid var(--accent);clip-path:var(--edge)}
 .conflict {background:linear-gradient(240deg,#724a93,var(--night) 78%);border-color:#daaafa}
@@ -284,11 +287,7 @@ img { display: block; object-fit: cover; }
 .picks {display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:38px}
 .picks .song-row {height:270px;flex-direction:column;justify-content:center;gap:6px;text-align:center;position:relative}
 .picks .song-row>div:not(.secret) {flex:none;width:100%}
-.track-breakdown {margin-top:26px;display:grid;gap:10px}
-.track-breakdown>div {display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;text-align:center;background:var(--panel);height:95px;clip-path:var(--slant)}
-.track-breakdown .number {font-size:50px}
-#sceneViewport .track-breakdown span {display:flex;gap:14px;justify-content:center;align-items:center}
-.track-breakdown .level {flex:none}
+
 
 /* Eight drawn charts stay visible, including the last two roulette candidates. */
 .selection {display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:528px 1fr;gap:34px}
@@ -344,13 +343,13 @@ img { display: block; object-fit: cover; }
 .spinning {grid-template-columns:1fr;grid-template-rows:68px 1fr}
 .spinning .title {font-size:38px}
 
-/* Single-track results share one jacket and two native score ribbons. */
-[data-scene="song-result"] #sceneBg {
+/* Result scenes share the same backdrop and mirrored score ribbons. */
+:is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) #sceneBg {
   background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;
 }
-[data-scene="song-result"] .arc-topbar {font:400 28px var(--arc-font-ui)}
-[data-scene="song-result"] .arc-topbar strong {font-weight:400}
-#sceneViewport .results {
+:is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar {font:400 28px var(--arc-font-ui)}
+:is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong {font-weight:400}
+#sceneViewport :is(.results,.totals) {
   inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
   background:
     radial-gradient(ellipse 350px 135px at 50% 832px,#fffffff2 10%,#ffffffbd 60%,transparent),
@@ -412,6 +411,52 @@ img { display: block; object-fit: cover; }
 .judgements>div>div:first-child {flex-direction:row-reverse}
 .judgements b {font-weight:400}
 .judgements small {font-size:32px}
+
+/* Three-track summary. Keep the native score ribbon at its original size
+   and crop its grade area; grades belong to individual tracks only. */
+.total-grid {display:flex;justify-content:space-between;padding:0 62px}
+.total-grid .result {width:630px}
+.total-player {
+  display:flex;align-items:center;justify-content:center;gap:14px;height:178px;padding-top:12px;
+  color:white;text-align:left;text-shadow:0 2px 4px #190e21;
+}
+.total-player b {
+  flex:none;width:120px;height:120px;display:grid;place-items:center;
+  background:url('/assets/arcaea/player/rating_0.png') center/contain no-repeat;
+  font:500 36px var(--arc-font-display);
+}
+.result:last-child .total-player {flex-direction:row-reverse;text-align:right}
+.result:last-child .total-player b {background-image:url('/assets/arcaea/player/rating_2.png')}
+.total-player .title {font:400 52px/1.2 var(--arc-font-ui)}
+.total-player p {font-size:26px}
+.total-grid .result-line {height:178px;overflow:hidden}
+.total-grid .result-line::before {height:330px}
+.total-grid .leading .result-line::before {background-image:url('/assets/arcaea/results/res_scoresection_high.png')}
+.totals .link-vs {top:95px;color:white}
+.total-caption {
+  position:absolute;top:222px;left:50%;transform:translateX(-50%);
+  line-height:1.45;font-size:55px;color:#443453;text-shadow:0 1px 5px white;
+}
+.track-breakdown {margin:34px 62px 0}
+.track-breakdown>div {
+  display:grid;grid-template-columns:1fr 730px 1fr;align-items:center;height:172px;
+  border-top:1px solid #66537444;
+}
+.track-score {display:flex;align-items:center;justify-content:center;gap:22px}
+.track-score:last-child {flex-direction:row-reverse}
+.track-score .number {font:400 63px/1.2 var(--arc-font-score);letter-spacing:0}
+.track-score .grade {width:144px;height:88px;padding:0}
+.track-score .grade img {width:144px;height:76px}
+.track-score .grade-explus {transform:translateX(-12px)}
+.track-info {display:flex;gap:18px;align-items:center;padding:0 20px}
+.track-info .jacket,.track-info .secret {
+  flex:none;width:138px;height:138px;box-shadow:0 3px 10px #2e1e4566;
+  background:#3c314d;color:white;text-align:center;font:400 82px/138px var(--arc-font-score);
+}
+.track-meta {font-size:26px}
+.track-info .match-level {margin-left:auto}
+.track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
+.track-info p {font-size:26px;color:#62516d}
 
 /* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
 .finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
