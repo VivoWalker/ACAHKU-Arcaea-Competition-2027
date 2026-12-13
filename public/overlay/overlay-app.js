@@ -305,8 +305,16 @@
     });
   }
 
-  let scrollFrame;
+  let scrollFrame = 0;
+  let scrollTimer = 0;
   let lastBoard;
+  function stopStandingsMotion() {
+    cancelAnimationFrame(revealFrame);
+    cancelAnimationFrame(scrollFrame);
+    clearTimeout(scrollTimer);
+    revealFrame = scrollFrame = scrollTimer = 0;
+  }
+
   function standings(st) {
     const { round, songs } = qualifierInfo(st);
     const q = st.qualifier;
@@ -387,17 +395,8 @@
   function animateStandings(replaced) {
     const board = viewport.querySelector('.qs');
     const scroll = currentState.broadcast.standings;
-    if (replaced) {
-      cancelAnimationFrame(revealFrame);
-      if (board.querySelector('.qs-stage')) {
-        const cue = scroll.reveal;
-        playBatch(board, cue, R.standingsTimeline(!cue.previous.length, cue.ids.length), () => {
-          const liveSig = standingsBoardSignature(currentState, board.dataset.round, Boolean(currentState.broadcast.standings?.completedOnly));
-          if (liveSig === board.dataset.boardSig) renderedHtml = sceneHtml(currentState, renderedScene);
-          else paint();
-        });
-      }
-    }
+    clearTimeout(scrollTimer);
+    scrollTimer = 0;
     const roll = board.querySelector('.qs-roll');
     const items = [...board.querySelectorAll('.qs-final > .qs-row, .qs-roll > .qs-row')];
     const key = JSON.stringify([currentState.eventId, currentState.qualifier.drawnAt, board.dataset.round]);
@@ -415,6 +414,7 @@
     const edge = roll.parentElement.offsetTop;
     const bottom = edge + rowHeight * 4;
     const visibility = top => Math.max(0, Math.min(1, (top + rowHeight - edge) / rowHeight, (bottom - top) / rowHeight));
+    const hasStage = Boolean(board.querySelector('.qs-stage'));
     if (replaced) {
       const rows = new Map();
       // Keep inert templates for the previous on-air list, never a running animation.
@@ -424,7 +424,7 @@
         rows.set(el.dataset.id, { rank, y, template: el.cloneNode(true) });
       }
       lastBoard = { key, rows, offset: 0, moving, motionStart };
-      for (const el of cfg.reducedMotion || scroll?.completedOnly ? [] : items) {
+      for (const el of cfg.reducedMotion || scroll?.completedOnly || hasStage ? [] : items) {
         const old = before?.rows.get(el.dataset.id);
         const current = rows.get(el.dataset.id);
         if (!old) {
@@ -451,9 +451,34 @@
           changedRank: old.rank !== current.rank, oldRank: old.rank });
       }
     }
+    if (hasStage) {
+      cancelAnimationFrame(scrollFrame);
+      scrollFrame = 0;
+      roll.style.transform = 'translate3d(0,0px,0)';
+      roll.parentElement.style.setProperty('--fade', '0px');
+      if (replaced || !revealFrame) {
+        cancelAnimationFrame(revealFrame);
+        revealFrame = 0;
+        const cue = scroll.reveal;
+        playBatch(board, cue, R.standingsTimeline(!cue.previous.length, cue.ids.length), () => {
+          const liveSig = standingsBoardSignature(currentState, board.dataset.round, Boolean(currentState.broadcast.standings?.completedOnly));
+          if (liveSig === board.dataset.boardSig) {
+            renderedHtml = sceneHtml(currentState, renderedScene);
+            animateStandings(false);
+          } else {
+            paint();
+          }
+        });
+      }
+      return;
+    }
 
     cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
     function frame(time) {
+      scrollFrame = 0;
+      clearTimeout(scrollTimer);
+      scrollTimer = 0;
       if (!board.isConnected) return;
       const age = Math.max(0, time - motionStart);
       const seekAge = Math.max(0, time - start);
@@ -494,7 +519,26 @@
       }
       if (age >= 2600) moving.length = 0;
       const playing = scroll?.startedAt != null && offset < clock.distance;
-      if (moving.length || (seek && seekAge < 650) || playing) scrollFrame = requestAnimationFrame(frame);
+      if (moving.length || (seek && seekAge < 650)) {
+        scrollFrame = requestAnimationFrame(frame);
+      } else if (playing) {
+        if (cfg.reducedMotion) {
+          const nextStep = (Math.floor(clock.elapsed / 8000) + 1) * 8000;
+          if (nextStep <= clock.hold + clock.duration) {
+            scrollTimer = setTimeout(() => {
+              scrollTimer = 0;
+              if (board.isConnected) scrollFrame = requestAnimationFrame(frame);
+            }, Math.max(1, Math.ceil(nextStep - clock.elapsed)));
+          }
+        } else if (clock.elapsed < clock.hold) {
+          scrollTimer = setTimeout(() => {
+            scrollTimer = 0;
+            if (board.isConnected) scrollFrame = requestAnimationFrame(frame);
+          }, Math.max(1, Math.ceil(clock.hold - clock.elapsed)));
+        } else {
+          scrollFrame = requestAnimationFrame(frame);
+        }
+      }
     }
     frame(start);
   }
@@ -1111,6 +1155,7 @@
       renderedHtml = html;
     }
     if (renderedScene === 'qualifier-standings') animateStandings(replaced);
+    else stopStandingsMotion();
     const covered = transition.getState() === 'COVERED';
     if (renderedScene === 'bracket' && bracketCue) {
       // Measure and prepare the plates behind the shutter, before its first open frame.

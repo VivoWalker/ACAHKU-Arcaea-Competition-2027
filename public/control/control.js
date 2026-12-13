@@ -8,6 +8,9 @@
   let activeTab = 'broadcast';
   let editingSongId;
   let busy = false;
+  let clockOffset = 0;
+  let standingsTimer = 0;
+  const serverNow = () => Date.now() + clockOffset;
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -502,6 +505,8 @@
   }
 
   function switchTab(tab) {
+    clearTimeout(standingsTimer);
+    standingsTimer = 0;
     activeTab = tab;
     renderAll();
     window.scrollTo(0,0);
@@ -527,6 +532,8 @@
   }
 
   function renderProgram() {
+    clearTimeout(standingsTimer);
+    standingsTimer = 0;
     const isLive = activeTab === 'broadcast';
     const q = state.qualifier, d = state.derived, m = currentMatch();
     const qualifier = state.stage === 'qualifier';
@@ -573,36 +580,53 @@
       const controls = document.createElement('div');
       controls.className = 'actions';
       const playing = state.broadcast.standings?.startedAt != null;
-      controls.innerHTML = '<button class="btn" data-cue="qualifier-standings">即時排名</button>';
       const board = state.broadcast.standings;
       const ready = players.some(p => !p.dq) && players.every(p => p.dq || p.scores[d.activeRound].every(Number.isFinite));
       const replay = board?.reveal?.groupIndex === q.currentGroupIndex && board.reveal.round === d.activeRound;
-      controls.innerHTML += `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${replay ? '重播本組' : '播放本組排名'}</button>
-        ${replay ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : ''}`;
-      const count = d.qualifierRankings[d.activeRound].rows.filter(r => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
+      const remaining = replay && Number.isFinite(board?.startedAt) ? board.startedAt - serverNow() : 0;
+      const snapshotRows = remaining > 0 && Array.isArray(board?.reveal?.snapshot?.rows) ? board.reveal.snapshot.rows : null;
+      const count = snapshotRows
+        ? snapshotRows.length
+        : d.qualifierRankings[d.activeRound].rows.filter(r => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
+      const buttons = [
+        '<button class="btn" data-cue="qualifier-standings">即時排名</button>',
+        `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${replay ? '重播本組' : '播放本組排名'}</button>`,
+        replay ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : '',
+      ];
       if (state.scene === 'qualifier-standings' && count > 8) {
-        controls.innerHTML += `<button class="btn" data-page="previous">上移四名</button>
-          <button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停捲動' : '繼續捲動'}</button>
-          <button class="btn" data-page="next">下移四名</button>
-          <button class="btn" data-page="restart">從頭播放</button>`;
-        controls.querySelectorAll('[data-page]').forEach(button => {
-          button.onclick = () => postAction('standings-page', { command: button.dataset.page });
-        });
+        buttons.push(
+          '<button class="btn" data-page="previous">上移四名</button>',
+          `<button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停捲動' : '繼續捲動'}</button>`,
+          '<button class="btn" data-page="next">下移四名</button>',
+          '<button class="btn" data-page="restart">從頭播放</button>'
+        );
       }
+      controls.innerHTML = buttons.join('');
+      controls.querySelectorAll('[data-page]').forEach(button => {
+        button.onclick = async () => {
+          if (busy) return;
+          busy = true;
+          try {
+            await postAction('standings-page', { command: button.dataset.page, expectedRevision: state.revision });
+          } finally {
+            busy = false;
+          }
+        };
+      });
       controls.querySelectorAll('[data-rank-view]').forEach(button => {
         button.onclick = () => take({ scene: 'qualifier-standings', standingsView: button.dataset.rankView });
       });
       if (replay) {
         const skip = controls.querySelector('[data-rank-view="skip"]');
         const pages = controls.querySelectorAll('[data-page]');
-        const remaining = board.startedAt - state.serverNow;
         skip.hidden = !(remaining > 0);
         if (remaining > 0) {
           pages.forEach(button => { button.disabled = true; });
-          setTimeout(() => {
+          standingsTimer = setTimeout(() => {
+            standingsTimer = 0;
             skip.hidden = true;
             pages.forEach(button => { button.disabled = false; });
-          }, Math.min(remaining, 13000));
+          }, Math.min(remaining, 60000));
         }
       }
       ctx.append(controls);
@@ -710,6 +734,7 @@
     if (state && next.revision <= state.revision) return;
     if (state && (state.eventId !== next.eventId || state.qualifier.drawnAt !== next.qualifier.drawnAt ||
         state.qualifier.seededTop8.length !== next.qualifier.seededTop8.length)) drafts.clear();
+    clockOffset = (next.serverNow || Date.now()) - Date.now();
     state = next;
     renderAll();
     $('livePreviewFrame').contentWindow.postMessage('refresh-program', location.origin);

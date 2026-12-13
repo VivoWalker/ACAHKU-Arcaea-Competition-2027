@@ -531,3 +531,36 @@ test('standings pause and resume at the same offset, with bounded manual steps a
   assert.equal(s.broadcast.standings, undefined);
   assert.throws(() => page('next', 60000), /Show qualifier standings/);
 });
+
+test('standings-page rejects commands during active reveal and enforces expectedRevision', () => {
+  let s = seedPlayers(createDefaultArcaeaState(), 12);
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  for (const grp of getQualifierLinkPlayGroups(s)) {
+    s = applyAction(s, { type: 'set-qualifier-group', groupIndex: grp.groupIndex, songSlot: 2 });
+    for (const p of grp.players) {
+      for (let slot = 0; slot < 3; slot++) {
+        s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+      }
+    }
+  }
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 0, songSlot: 2 });
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 1000 });
+  const board = buildPublicState(s).broadcast.standings;
+  assert.ok(board.reveal);
+  assert.ok(board.startedAt > 1000);
+  assert.throws(
+    () => applyAction(s, { type: 'standings-page', command: 'pause' }, { now: board.startedAt - 1 }),
+    /batch reveal/
+  );
+  const pausedAfterReveal = applyAction(s, { type: 'standings-page', command: 'pause', expectedRevision: s.revision }, { now: board.startedAt });
+  assert.equal(pausedAfterReveal.broadcast.standings.startedAt, null);
+  pausedAfterReveal.revision = s.revision + 1;
+  assert.throws(
+    () => applyAction(pausedAfterReveal, { type: 'standings-page', command: 'play', expectedRevision: s.revision }),
+    /changed/
+  );
+  const skipped = applyAction(s, { type: 'set-scene', scene: 'qualifier-standings', standingsView: 'skip' }, { now: 2000 });
+  const nextPage = applyAction(skipped, { type: 'standings-page', command: 'next', expectedRevision: skipped.revision }, { now: 2100 });
+  assert.equal(nextPage.broadcast.standings.startedAt, null);
+  assert.ok(ScoreRules.standingsScroll(nextPage.broadcast.standings, 12, 2100).offset > 0);
+});
