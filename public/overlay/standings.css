@@ -166,8 +166,8 @@
   opacity:calc(var(--badge-alpha) * max(0,1 - var(--rail) * 3));
 }
 .qs-sweep {
-  position:absolute;inset:0;pointer-events:none;z-index:4;
-  background:linear-gradient(95deg,transparent 0%,rgba(196,158,255,.42) 48%,rgba(255,255,255,.55) 54%,transparent 100%);
-  transform:translateX(calc((var(--sweep-p) * 2.2 - .6) * 100%));
+  position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(108deg,transparent 28%,rgba(196,158,255,.28) 46%,rgba(255,255,255,.68) 52%,transparent 72%);
+  transform:translateX(calc((var(--sweep-p) * 1.6 - .8) * 100%));
   opacity:var(--sweep-alpha);
 }

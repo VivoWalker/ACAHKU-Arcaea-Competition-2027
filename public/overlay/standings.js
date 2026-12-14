@@ -644,7 +644,7 @@
           for (let col = 0; col < 3; col++) {
             if (t < starts[col]) {
               ps.scorePlaceholders[col] = true;
-              ps.scoreCellAlphas[col] = 0.55;
+              ps.scoreCellAlphas[col] = 0.55 * smoothstep((starts[col] - t) / 120);
               ps.scoreCellY[col] = 0;
               ps.scoreCellScale[col] = 1;
             } else {
@@ -655,19 +655,19 @@
               ps.scoreCellScale[col] = 0.98 + 0.02 * p;
             }
           }
-          if (r.dq) {
+          if (t < 1650) {
+            ps.totalPlaceholder = true;
+            ps.totalAlpha = 0.55 * smoothstep((1650 - t) / 120);
+            ps.totalValue = null;
+          } else if (r.dq) {
             ps.totalPlaceholder = false;
             ps.totalValue = null;
-            ps.totalAlpha = t >= 1650 ? easeOutCubic((t - 1650) / 280) : 0.55;
-          } else if (t < 1650) {
-            ps.totalPlaceholder = true;
-            ps.totalAlpha = 0.55;
-            ps.totalValue = null;
+            ps.totalAlpha = easeOutCubic((t - 1650) / 280);
           } else {
             const p = clamp01((t - 1650) / 1100);
             const eased = easeOutCubic(p);
             ps.totalPlaceholder = false;
-            ps.totalAlpha = 1;
+            ps.totalAlpha = smoothstep((t - 1650) / 120);
             ps.totalValue = p >= 1 ? r.total : Math.round(r.total * eased);
             ps.totalGlow = Math.sin(Math.PI * clamp01((t - 2550) / 480)) * 0.65;
           }
@@ -890,7 +890,10 @@
           headText = 'Live Standings';
           headOpacity = smoothstep((p - 0.35) / 0.35);
         }
-        const flyP = easeFlight(clamp01((p - 0.12) / 0.68));
+        // Full-width rows cannot pass one another. When the order changes,
+        // swap while hidden, then reveal in rank order with a shared vertical offset.
+        const reorder = drawIds.some((id, i) => sMap.get(id)?.index !== i);
+        const flyP = reorder ? smoothstep((p - 0.38) / 0.42) : easeFlight((p - 0.12) / 0.68);
         const rankP = smoothstep((flyP - 0.35) / 0.50);
         const sweepP = clamp01((p - 0.78) / 0.22);
         for (let i = 0; i < drawIds.length; i++) {
@@ -903,10 +906,19 @@
           const arcX = -16 * Math.sin(Math.PI * flyP);
           ps.visible = true;
           ps.x = arcX;
-          ps.y = lerp(startY, endY, flyP);
-          ps.scale = 1 + 0.008 * Math.sin(Math.PI * sweepP);
+          // The first slot is above all source cards, so it can arrive
+          // while the other names are still fading without crossing them.
+          const swapAt = info.index === 0 ? 0.22 : 0.38;
+          const sorted = reorder && p >= swapAt;
+          ps.y = sorted ? endY + 42 * (1 - flyP) : lerp(startY, endY, flyP);
+          ps.scale = 1;
           ps.opacity = 1;
-          ps.tall = 1 - flyP;
+          if (reorder) {
+            const delay = Math.max(0, info.index - 1) * 0.08;
+            ps.opacity = sorted ? smoothstep((p - swapAt - delay) / 0.28)
+              : 1 - smoothstep((p - 0.02) / (swapAt - 0.02));
+          }
+          ps.tall = sorted ? 0 : 1 - flyP;
           ps.rail = 0;
           ps.focus = 1 - flyP;
           ps.scorePlaceholders = [false, false, false];
@@ -979,6 +991,12 @@
             ps.opacity = fromScoreReveal
               ? lerp(0.14, 1, enterP)
               : lerp(boardState.opacity, 1, enterP);
+            // Keep returning rows below the cutoff as the lower board rewinds.
+            if (info.index >= 4 && phase.fromOffset > 0) {
+              const top = lerp(LOWER_TOP, geom.slotY[4], enterP);
+              ps.clipTop = Math.max(0, (top - ps.y) / ps.scale);
+              ps.opacity *= smoothstep(1 - ps.clipTop / ROW_H);
+            }
             ps.focus = enterP * 0.9;
             ps.zIndex = 31;
             ps.isFocused = true;
@@ -1013,6 +1031,8 @@
           cut.zIndex = 29;
         }
 
+        const lift = fromScoreReveal ? smoothstep((localT - 190) / (phase.duration - 190))
+          : smoothstep((localT - (phase.fromOffset > 0 ? 140 : 0)) / (phase.duration - 140));
         const activePs = states.get(activeId);
         if (activePs) {
           let srcX = 0;
@@ -1030,11 +1050,10 @@
             srcTall = 0;
             srcRail = 1;
           }
-          const lift = fromScoreReveal ? smoothstep((localT - 190) / (phase.duration - 190)) : enterP;
           const railOutP = fromScoreReveal ? 1 : smoothstep((lift - .42) / .58);
           activePs.visible = true;
           activePs.x = lerp(srcX, 0, railOutP);
-          activePs.y = lerp(srcY, geom.chalY, easeFlight(lift));
+          activePs.y = lerp(srcY, geom.chalY, lift);
           activePs.tall = lerp(srcTall, 0.25, lift);
           activePs.rail = lerp(srcRail, 0, railOutP);
           activePs.scale = lerp(1, geom.scale, lift);
@@ -1049,7 +1068,7 @@
         }
 
         const prevWait = fromScoreReveal ? [] : batchOrderIds.slice(batchIdx);
-        positionRailCards(states, waitingIds, fromScoreReveal ? clamp01(localT / 380) : enterP, fromScoreReveal ? null : prevWait, fromScoreReveal);
+        positionRailCards(states, waitingIds, fromScoreReveal ? clamp01(localT / 380) : lift, fromScoreReveal ? null : prevWait, fromScoreReveal);
         return { states, trackLit, cut, mistOpacity, headText, headOpacity, counterCount, counterOpacity };
       }
 
@@ -1124,7 +1143,7 @@
           const railOutP = smoothstep((morphP - .42) / .58);
           activePs.visible = true;
           activePs.x = lerp(srcX, 0, railOutP);
-          activePs.y = lerp(srcY, cutGeom.chalY, easeFlight(morphP));
+          activePs.y = lerp(srcY, cutGeom.chalY, morphP);
           activePs.tall = lerp(0, 0.25, morphP);
           activePs.rail = 1 - railOutP;
           activePs.scale = lerp(1, cutGeom.scale, morphP);
@@ -1216,14 +1235,12 @@
           const nextBadge = nInfo ? nInfo.status : '';
           let badgeText = gapP < 0.5 ? prevBadge : nextBadge;
           let badgeAlpha = prevBadge !== nextBadge ? Math.abs(1 - 2 * smoothstep((gapP - 0.2) / 0.6)) : 1;
-          if (newIdx === 4 && !nextTied && nInfo && Number.isFinite(nextStage?.fifthPlaceGap) && nextStage.fifthPlaceGap > 0) {
+          if (newIdx === 4 && oldIdx !== 4 && !nextTied && nInfo && Number.isFinite(nextStage?.fifthPlaceGap) && nextStage.fifthPlaceGap > 0) {
             const gapCountP = clamp01((localT - (flyEnd - 80)) / 420);
-            if (gapCountP > 0 && gapCountP < 1 && pInfo.index !== 4) {
-              badgeText = formatGap(Math.round(nextStage.fifthPlaceGap * easeOutCubic(gapCountP)));
+            // Do not flash the final deficit before its count-up starts.
+            if (gapP >= 0.5) {
+              badgeText = gapCountP < 1 ? formatGap(Math.round(nextStage.fifthPlaceGap * easeOutCubic(gapCountP))) : nextBadge;
               badgeAlpha = smoothstep(gapCountP * 2);
-            } else if (localT >= flyEnd - 80) {
-              badgeText = nextBadge;
-              badgeAlpha = 1;
             }
           }
 
@@ -1517,7 +1534,7 @@
             ps.x = 0;
             ps.y = endState.y;
             ps.scale = lerp(0.97, 1, exitP);
-            ps.opacity = lerp(endState.opacity * 0.08, endState.opacity, exitP);
+            ps.opacity = endState.opacity * lerp(0.08, 1, smoothstep((exitP - 0.65) / 0.35));
             ps.visible = ps.opacity > 0.005;
             ps.zIndex = 12;
             ps.clipTop = endState.clipTop;
@@ -1636,9 +1653,9 @@
           rankNew.textContent = ps.newRank;
         }
         const rc = ps.rankCross;
-        rankOld.style.opacity = (1 - rc).toFixed(3);
+        rankOld.style.opacity = (1 - smoothstep(rc / 0.55)).toFixed(3);
         rankOld.style.transform = `translateY(${(-8 * rc).toFixed(2)}px)`;
-        rankNew.style.opacity = rc.toFixed(3);
+        rankNew.style.opacity = (ps.oldRank ? smoothstep((rc - 0.45) / 0.55) : rc).toFixed(3);
         rankNew.style.transform = `translateY(${(8 * (1 - rc)).toFixed(2)}px)`;
 
         const row = rowById.get(id);
