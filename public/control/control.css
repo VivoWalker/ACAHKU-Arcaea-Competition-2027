@@ -16,7 +16,7 @@
 .production-grid,.setup-grid {display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
 .production-grid {align-items:start}
 .setup-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;padding:15px 0 24px;border-block:1px solid var(--studio-border)}
-.setup-grid form>.field,.setup-grid form>button,#restNote button {margin-top:10px}
+.setup-grid form>.field,.setup-grid form>button {margin-top:10px}
 .standby-timer {margin-top:14px;padding:12px 14px;background:#ffffff0b;border-left:3px solid var(--studio-cyan);flex-direction:column;align-items:stretch;gap:10px}
 .standby-timer-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .standby-timer-status {font:600 13px var(--studio-display);color:var(--studio-cyan);font-variant-numeric:tabular-nums}

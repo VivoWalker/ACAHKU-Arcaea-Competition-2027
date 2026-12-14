@@ -616,9 +616,8 @@
         <button class="btn" data-cue="intermission">顯示休息畫面</button>
         <button class="btn" data-cue="bracket">繼續雙淘汰賽 →</button>
         ${activeTab === 'intermission' ? '<button class="btn" data-jump="trailer">Arcaea 預告 →</button>' : ''}
-        </div>${activeTab === 'intermission' ? `${standbyTimerForm('intermission', '休息倒數')}<form id="restNote">${field('Intermission message','intermissionNote',state.broadcast.intermissionNote)}<button class="btn">Save message</button></form>` : ''}
+        </div>${activeTab === 'intermission' ? standbyTimerForm('intermission', '休息倒數') : ''}
         ${StudioMedia.render(state,activeTab)}`;
-      if ($('restNote')) $('restNote').onsubmit = saveForm('set-broadcast-options');
       bindStandbyTimerForms(ctx);
       StudioMedia.bind(ctx, postAction, showToast);
       return;

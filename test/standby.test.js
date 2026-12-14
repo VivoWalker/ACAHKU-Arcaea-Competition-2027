@@ -23,7 +23,7 @@ vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'public', 'overlay', 'st
 });
 const StandbyScene = standbyModule.exports;
 
-test('StandbyScene formatters avoid timezone shift, duplicate years and redundant venues', () => {
+test('StandbyScene formatters avoid timezone shifts and duplicate years', () => {
   assert.equal(StandbyScene.formatEventDate('2027-01-16'), '16 January 2027');
   assert.equal(StandbyScene.formatEventDate('2027-01-01'), '1 January 2027');
   assert.equal(StandbyScene.formatEventDate('TBD 2027'), 'TBD 2027');
@@ -74,15 +74,6 @@ test('StandbyScene formatters avoid timezone shift, duplicate years and redundan
     hms: false,
   });
 
-  assert.equal(
-    StandbyScene.nonDuplicatingVenue('UG103 (Competition) / UG104 (Spectator)', 'Spectator Room UG104 Open'),
-    'UG103 (Competition)'
-  );
-  assert.equal(
-    StandbyScene.nonDuplicatingVenue('UG103 (Competition) / UG104 (Spectator)', ''),
-    'UG103 (Competition) / UG104 (Spectator)'
-  );
-
   assert.equal(StandbyScene.computeWarmGlow({ targetAt: 100_000, durationMs: 120_000 }, 20_000), 0);
   assert.equal(StandbyScene.computeWarmGlow({ targetAt: 100_000, durationMs: 120_000 }, 70_000), 0.5);
   assert.equal(StandbyScene.computeWarmGlow({ targetAt: 100_000, durationMs: 20_000 }, 90_000), 0.5);
@@ -92,10 +83,17 @@ test('StandbyScene formatters avoid timezone shift, duplicate years and redundan
   const pauseHtml = StandbyScene.render(true);
   assert.match(openHtml, /data-standby="start"/);
   assert.match(pauseHtml, /data-standby="intermission"/);
+  assert.doesNotMatch(pauseHtml, /sb-note|sb-message/);
+  assert.match(pauseHtml, /Intermission/);
+  assert.match(pauseHtml, /Resuming in/);
+  assert.match(pauseHtml, /sb-timer-clock/);
   for (const html of [openHtml, pauseHtml]) {
+    assert.doesNotMatch(html, /venue|sb-school|The University of Hong Kong/i);
     assert.match(html, /class="sb-frame"/);
+    assert.match(html, /soc-logo\.png/);
+    assert.match(html, /kirameki-logo\.png/);
     assert.match(html, /\/assets\/standby\/intermission-bg\.png/);
-    assert.equal(html.match(/\/assets\/standby\/illustration\.png/g)?.length, 1);
+    assert.equal(html.match(/\/assets\/standby\/framed-illustration\.png/g)?.length, 1);
   }
 });
 
@@ -183,7 +181,7 @@ test('Overlay standby routes and derived runtime assets are served without conce
   const pauseHtml = await (await fetch(base + '/overlay/intermission.html')).text();
   assert.match(pauseHtml, /data-pinned-scene="intermission"/);
 
-  for (const file of ['intermission-bg.png', 'illustration.png']) {
+  for (const file of ['intermission-bg.png', 'framed-illustration.png', 'soc-logo.png', 'kirameki-logo.png']) {
     const res = await fetch(base + '/assets/standby/' + file);
     assert.equal(res.status, 200, file);
   }

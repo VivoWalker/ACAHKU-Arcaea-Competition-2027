@@ -12,7 +12,6 @@
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
   ]);
-  const SCHOOL_NAME = 'The University of Hong Kong';
 
   let tickTimer = null;
   let activeRoot = null;
@@ -73,20 +72,6 @@
     return { remaining, text: `${pad2(m)}:${pad2(s)}`, hms: false };
   }
 
-  function nonDuplicatingVenue(venue, note) {
-    const parts = String(venue ?? '').split('/').map((s) => s.trim()).filter(Boolean);
-    if (!parts.length) return '';
-    const lowerNote = String(note ?? '').trim().toLowerCase();
-    if (!lowerNote) return parts.join(' / ');
-    const filtered = parts.filter((part) => {
-      const lowerPart = part.toLowerCase();
-      if (lowerNote.includes(lowerPart)) return false;
-      const room = /\b(UG\d+|room\s+\w+)\b/i.exec(part)?.[1]?.toLowerCase();
-      return !(room && lowerNote.includes(room));
-    });
-    return filtered.join(' / ');
-  }
-
   function computeWarmGlow(timer, nowMs) {
     if (!timer || !Number.isFinite(timer.targetAt)) return 0;
     const windowMs = Math.min(60000, Math.max(1000, Number(timer.durationMs) || 60000));
@@ -129,7 +114,7 @@
       </svg>
       <svg class="sb-drift sb-drift-b" viewBox="0 0 1920 1080" fill="none">
         <g fill="#f5d9ff">
-          <path d="M684 118l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity="0.30"/>
+          <path d="M754 104l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity="0.30"/>
           <path d="M982 945l3 6.5 6.5 3-6.5 3-3 6.5-3-6.5-6.5-3 6.5-3z" opacity="0.38"/>
           <circle cx="176" cy="498" r="1.9" opacity="0.26"/>
           <circle cx="888" cy="368" r="2.1" opacity="0.32"/>
@@ -141,20 +126,13 @@
   function render(pause = false) {
     const details = pause
       ? '<div class="sb-row sb-break-title" data-sb="break-title">Intermission</div>'
-      : `<div class="sb-row sb-date" data-sb="date"></div>
-         <div class="sb-row sb-school" data-sb="school">${SCHOOL_NAME}</div>`;
-    const info = pause
-      ? `<div class="sb-row sb-message" data-sb="message">
-           <div class="sb-note" data-sb="note"></div>
-           <div class="sb-venue" data-sb="venue"></div>
-         </div>`
+      : `<div class="sb-row sb-date" data-sb="date"></div>`;
+    const info = pause ? ''
       : `<div class="sb-row sb-notimer" data-sb="notimer">
           <div class="sb-notimer-hours" data-sb="notimer-hours"></div>
-          <div class="sb-notimer-venue" data-sb="notimer-venue"></div>
           <div class="sb-event-msg" data-sb="notimer-msg"></div>
         </div>
         <div class="sb-row sb-footer" data-sb="footer">
-          <div class="sb-footer-venue" data-sb="footer-venue"></div>
           <div class="sb-event-msg" data-sb="footer-msg"></div>
         </div>`;
     const verb = pause ? 'Resuming' : 'Starting';
@@ -163,14 +141,7 @@
       ${pause ? '' : '<div class="sb-layer sb-dawn-warm" data-sb="dawn-warm" aria-hidden="true"></div>'}
       ${ambientMarkup()}
       <div class="sb-frame" aria-hidden="true">
-        <img src="/assets/standby/illustration.png" decoding="async" fetchpriority="high" alt="">
-        <svg viewBox="0 0 720 1000" fill="none" stroke="#fcf1ff">
-          <path d="M56 19H664L699 54V946L664 981H56L21 946V54Z" stroke-width="3"/>
-          <path d="M52 10H668L708 50V950L668 990H52L12 950V50Z" stroke-opacity=".7"/>
-          <path d="M78 19L21 76M642 19L699 76M21 924L78 981M642 981L699 924" stroke-width="2"/>
-          <path d="M360 1l18 18-18 18-18-18Z M360 963l18 18-18 18-18-18Z" fill="#352458" stroke-width="2"/>
-          <path d="M360 11l8 8-8 8-8-8Z M360 973l8 8-8 8-8-8Z" fill="#fff1ff"/>
-        </svg>
+        <img src="/assets/standby/framed-illustration.png" decoding="async" fetchpriority="high" alt="">
       </div>
       <div class="sb-copy" data-sb="copy">
         <div class="sb-row sb-kicker" data-sb="kicker"></div>
@@ -184,6 +155,10 @@
         </div>
         <div class="sb-row sb-timer-soon" data-sb="timer-soon">${verb} soon</div>
         ${info}
+        <div class="sb-row sb-logos">
+          <img src="/assets/standby/soc-logo.png" alt="動漫聯盟">
+          <img src="/assets/standby/kirameki-logo.png" alt="燦">
+        </div>
       </div>
     </section>`;
   }
@@ -310,35 +285,18 @@
     rootEl.classList.toggle('has-no-kicker', !hasKicker);
     rootEl.classList.toggle('has-no-subtitle', !hasSub);
 
-    const venue = String(ev.venue ?? '').trim();
-    if (pause) {
-      const noteText = String(st?.broadcast?.intermissionNote ?? '').trim();
-      const noteEl = q('note');
-      setText(noteEl, noteText);
-      const cjkCount = (noteText.match(/[\u3000-\u9fff\uf900-\ufaff]/g) || []).length;
-      if (noteEl) {
-        noteEl.classList.toggle('is-long', noteText.length > 52 || cjkCount > 24);
-        noteEl.classList.toggle('is-xl', noteText.length > 96 || cjkCount > 48);
-      }
-      const dedupedVenue = nonDuplicatingVenue(venue, noteText);
-      const hasVenue = Boolean(setText(q('venue'), dedupedVenue));
-      const msgEl = q('message');
-      if (msgEl) msgEl.hidden = !noteText && !hasVenue;
-    } else {
+    if (!pause) {
       const dateStr = formatEventDate(ev.date);
-      const hasDate = Boolean(setText(q('date'), dateStr));
-      rootEl.classList.toggle('has-no-date', !hasDate);
+      setText(q('date'), dateStr);
       const hours = String(ev.time ?? '').trim();
       const msg = String(ev.message ?? '').trim();
       setText(q('notimer-hours'), hours);
-      setText(q('notimer-venue'), venue);
       setText(q('notimer-msg'), msg);
-      setText(q('footer-venue'), venue);
       setText(q('footer-msg'), msg);
       const notimerEl = q('notimer');
-      if (notimerEl) notimerEl.hidden = !hours && !venue && !msg;
+      if (notimerEl) notimerEl.hidden = !hours && !msg;
       const footerEl = q('footer');
-      if (footerEl) footerEl.hidden = !venue && !msg;
+      if (footerEl) footerEl.hidden = !msg;
     }
 
     const timer = st?.broadcast?.standbyTimers?.[sceneKey] ?? null;
@@ -384,7 +342,6 @@
     formatEventDate,
     parseEventTitle,
     formatStandbyRemaining,
-    nonDuplicatingVenue,
     computeWarmGlow,
   };
 });
