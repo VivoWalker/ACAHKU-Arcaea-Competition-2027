@@ -532,6 +532,36 @@ test('standings pause and resume at the same offset, with bounded manual steps a
   assert.throws(() => page('next', 60000), /Show qualifier standings/);
 });
 
+test('reduced standings preserve the displayed page, step delay and partial last page', () => {
+  let s = seedPlayers(createDefaultArcaeaState(), 13);
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-standings' }, { now: 1000 });
+  const page = (command, now) => { s = applyAction(s, { type: 'standings-page', command }, { now }); };
+  const position = now => ScoreRules.standingsReducedOffset(
+    ScoreRules.standingsScroll(buildPublicState(s).broadcast.standings, 13, now));
+  assert.equal(position(7000), 4);
+  page('pause', 7000);
+  assert.equal(position(20000), 4);
+  page('play', 20000);
+  assert.equal(position(22999), 4);
+  assert.equal(position(23000), 5);
+  page('previous', 23500);
+  assert.equal(position(24000), 1);
+  page('previous', 25000);
+  assert.equal(position(26000), 0);
+  page('next', 27000);
+  assert.equal(position(28000), 4);
+  // Boards saved before reducedPage was introduced only carry the smooth clock.
+  const { elapsed } = s.broadcast.standings;
+  const legacy = ScoreRules.standingsScroll({ elapsed, startedAt: null }, 13, 28000);
+  assert.equal(ScoreRules.standingsReducedOffset(legacy), 4);
+  page('play', 29000);
+  assert.equal(position(32999), 4);
+  assert.equal(position(33000), 5);
+  page('restart', 34000);
+  assert.equal(position(34000), 0);
+  assert.equal(position(39000), 4);
+});
+
 test('standings-page rejects commands during active reveal and enforces expectedRevision', () => {
   let s = seedPlayers(createDefaultArcaeaState(), 12);
   s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });

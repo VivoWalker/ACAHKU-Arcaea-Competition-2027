@@ -312,16 +312,26 @@
     const running = Number.isFinite(board?.startedAt);
     const elapsed = Math.min(hold + duration, Math.max(0, saved + (running ? now - board.startedAt : 0)));
     const t = Math.max(0, (elapsed - hold) / duration);
-    return { elapsed, hold, duration, distance, offset: distance * t * t * (3 - 2 * t) };
+    const offset = distance * t * t * (3 - 2 * t);
+    // A stepped page and a smooth scroll can show different rows at the same
+    // instant. Keep the visible page and time to its next step across controls.
+    const stepMs = duration / Math.max(1, Math.ceil(distance / 4));
+    const page = board?.reducedPage;
+    const savedPage = Number.isFinite(page?.offset) && Number.isFinite(page?.delay);
+    const legacyPause = !running && !savedPage;
+    const base = savedPage ? page.offset : legacyPause ? Math.round(offset) : 0;
+    const delay = savedPage ? page.delay : hold;
+    const age = savedPage ? (running ? Math.max(0, now - board.startedAt) : 0) : legacyPause ? 0 : elapsed;
+    const steps = age < delay ? 0 : 1 + Math.floor((age - delay) / stepMs);
+    const reducedPage = {
+      offset: Math.min(distance, Math.max(0, base + steps * 4)),
+      delay: delay + steps * stepMs - age,
+    };
+    return { elapsed, hold, duration, distance, offset, reducedPage, stepMs };
   }
 
   function standingsReducedOffset(clock) {
-    if (!clock || clock.distance <= 0 || clock.elapsed < clock.hold) return 0;
-    if (clock.elapsed >= clock.hold + clock.duration) return clock.distance;
-    const pages = Math.ceil(clock.distance / 4);
-    const stepMs = clock.duration / pages;
-    const page = Math.min(pages, 1 + Math.floor((clock.elapsed - clock.hold) / stepMs));
-    return Math.min(clock.distance, page * 4);
+    return clock?.reducedPage?.offset ?? 0;
   }
 
   function formatScore(n) {

@@ -1879,9 +1879,7 @@
       const age = Math.max(0, time - motionStart);
       const seekAge = Math.max(0, time - start);
       const clock = R.standingsScroll(curScroll, items.length, now());
-      let offset = cfg.reducedMotion
-        ? (curScroll?.startedAt != null ? R.standingsReducedOffset(clock) : 0)
-        : clock.offset;
+      let offset = cfg.reducedMotion ? R.standingsReducedOffset(clock) : clock.offset;
       if (seek) offset = from + (offset - from) * smoothstep(Math.min(1, seekAge / 650));
       lastBoard.offset = offset;
       roll.style.transform = 'translate3d(0,' + (-offset * rowHeight) + 'px,0)';
@@ -1919,18 +1917,10 @@
         scrollFrame = requestAnimationFrame(frame);
       } else if (playing) {
         if (cfg.reducedMotion) {
-          const pages = Math.max(1, Math.ceil(clock.distance / 4));
-          const stepMs = clock.duration / pages;
-          const nextTick = clock.elapsed < clock.hold
-            ? clock.hold
-            : clock.hold + (Math.floor((clock.elapsed - clock.hold) / stepMs) + 1) * stepMs;
-          const waitMs = Math.min(clock.hold + clock.duration, nextTick) - clock.elapsed;
-          if (clock.elapsed < clock.hold + clock.duration) {
-            scrollTimer = setTimeout(() => {
-              scrollTimer = 0;
-              if (board.isConnected) scrollFrame = requestAnimationFrame(frame);
-            }, Math.max(16, Math.ceil(waitMs / Math.max(0.1, cfg.speed))));
-          }
+          scrollTimer = setTimeout(() => {
+            scrollTimer = 0;
+            if (board.isConnected) scrollFrame = requestAnimationFrame(frame);
+          }, Math.max(16, Math.ceil(clock.reducedPage.delay / Math.max(0.1, cfg.speed))));
         } else if (clock.elapsed < clock.hold) {
           scrollTimer = setTimeout(() => {
             scrollTimer = 0;
