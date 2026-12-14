@@ -336,8 +336,17 @@
         endIdx++;
       }
       let hasRank1Cutoff = false;
+      let lastTieIndex = 4;
       for (let k = i; k <= endIdx; k++) {
         const p = phases[k];
+        if (p.type === 'insert-player' && p.mode === 'fifth') {
+          const stage = stages[p.stageIndex];
+          const target = stage.rankByPlayerId[p.playerId] - 1;
+          lastTieIndex = Math.max(lastTieIndex, target);
+          for (const id of stage.tiedPlayerIds) {
+            lastTieIndex = Math.max(lastTieIndex, Math.min(6, stage.rankByPlayerId[id] - 1));
+          }
+        }
         if (p.type === 'insert-player' && p.mode === 'cutoff') {
           const st = stages[p.stageIndex];
           const rk = st?.rankByPlayerId[p.playerId];
@@ -347,7 +356,7 @@
       const cutoffStart = hasRank1Cutoff ? 0 : 1;
       for (let k = i; k <= endIdx; k++) {
         phaseMeta.set(phases[k], {
-          cutoffStart,
+          cutoffStart, lastTieIndex,
           directEnter: k > i && phases[k].type === 'insert-player' &&
             (phases[k - 1].type === 'focus-enter' || phases[k - 1].type === 'focus-morph'),
         });
@@ -357,8 +366,15 @@
     return phaseMeta;
   }
 
-  function getFocusGeometry(mode, cutoffStart, cutH) {
+  function getFocusGeometry(mode, cutoffStart, cutH, lastTieIndex = 4) {
     if (mode === 'fifth') {
+      if (lastTieIndex > 4) {
+        const indices = Array.from({ length: lastTieIndex - 2 }, (_, i) => i + 3);
+        const slotY = { 3: 184 };
+        for (let i = 4; i <= lastTieIndex; i++) slotY[i] = 344 + (i - 4) * 112;
+        return { mode, indices, scale: 1.04, chalY: 42, chalHeight: 104, slotY,
+          cutY: 290, cutScale: 1.04, cutoffCenterY: 290 + cutH / 2, exitY: slotY[lastTieIndex] + 112 };
+      }
       const slotY = { 3: 276, 4: 452 };
       const cutY = 390;
       return {
@@ -666,26 +682,24 @@
         if (!ps) continue;
         const dst = getRailCoords(waitingIds, id, ARENA_W);
         if (!dst) continue;
-        let srcX = dst.x;
-        let srcY = dst.y;
         let railW = 1;
         let tallW = 0;
         let scoreA = 0;
         let alpha = 0.78;
         if (shrinkFromDraw) {
-          const drawIdx = drawIds.indexOf(id);
-          srcX = 0;
-          srcY = focusStack.ys[drawIdx] ?? ARENA_H * 0.4;
-          const p = smoothstep(settleP);
-          railW = p;
-          tallW = 1 - p;
-          scoreA = Math.max(0, 1 - p * 2.4);
-          alpha = lerp(1, 0.78, p);
-          ps.x = lerp(srcX, dst.x, p);
-          ps.y = lerp(srcY, dst.y, p);
+          // Fade at the original Y before docking. Never slide a full-width
+          // waiting plate through the active player's text.
+          const docked = settleP >= 0.5;
+          const fade = smoothstep(Math.abs(2 * settleP - 1));
+          railW = docked ? 1 : 0;
+          tallW = 1 - railW;
+          scoreA = tallW;
+          alpha = (docked ? 0.78 : 1) * fade;
+          ps.x = docked ? dst.x : 0;
+          ps.y = docked ? dst.y + 20 * (1 - fade) : focusStack.ys[drawIds.indexOf(id)];
         } else if (fromWaitingIds && fromWaitingIds.length !== waitingIds.length) {
           const prev = getRailCoords(fromWaitingIds, id, ARENA_W);
-          const p = smoothstep(settleP);
+          const p = smoothstep((settleP - .45) / .55);
           ps.x = prev ? lerp(prev.x, dst.x, p) : dst.x;
           ps.y = prev ? lerp(prev.y, dst.y, p) : dst.y;
         } else {
@@ -926,7 +940,7 @@
         const prevStageIdx = phase.stageIndex;
         const sPrev = stages[prevStageIdx];
         const meta = focusMeta.get(phase) || { cutoffStart: phase.mode === 'cutoff' ? 1 : 3 };
-        const geom = getFocusGeometry(phase.mode, meta.cutoffStart, CUT_H);
+        const geom = getFocusGeometry(phase.mode, meta.cutoffStart, CUT_H, meta.lastTieIndex);
         const batchIdx = batchOrderIds.length - phase.remainingCount;
         const activeId = batchOrderIds[batchIdx];
         const waitingIds = batchOrderIds.slice(batchIdx + 1);
@@ -1016,13 +1030,14 @@
             srcTall = 0;
             srcRail = 1;
           }
-          const railOutP = clamp01(enterP * 1.45);
+          const lift = fromScoreReveal ? smoothstep((localT - 190) / (phase.duration - 190)) : enterP;
+          const railOutP = fromScoreReveal ? 1 : smoothstep((lift - .42) / .58);
           activePs.visible = true;
           activePs.x = lerp(srcX, 0, railOutP);
-          activePs.y = lerp(srcY, geom.chalY, easeFlight(enterP));
-          activePs.tall = lerp(srcTall, 0.25, enterP);
+          activePs.y = lerp(srcY, geom.chalY, easeFlight(lift));
+          activePs.tall = lerp(srcTall, 0.25, lift);
           activePs.rail = lerp(srcRail, 0, railOutP);
-          activePs.scale = lerp(srcRail ? 1 : 1, geom.scale, enterP);
+          activePs.scale = lerp(1, geom.scale, lift);
           activePs.opacity = lerp(srcRail ? 0.78 : 1, 1, enterP);
           activePs.focus = 1;
           activePs.highlight = 1;
@@ -1034,16 +1049,16 @@
         }
 
         const prevWait = fromScoreReveal ? [] : batchOrderIds.slice(batchIdx);
-        positionRailCards(states, waitingIds, enterP, fromScoreReveal ? null : prevWait, fromScoreReveal);
+        positionRailCards(states, waitingIds, fromScoreReveal ? clamp01(localT / 380) : enterP, fromScoreReveal ? null : prevWait, fromScoreReveal);
         return { states, trackLit, cut, mistOpacity, headText, headOpacity, counterCount, counterOpacity };
       }
 
       if (phase.type === 'focus-morph') {
         const sMap = stageMaps[phase.stageIndex];
         const stage = stages[phase.stageIndex];
-        const fifthGeom = getFocusGeometry('fifth', 3, CUT_H);
         const meta = focusMeta.get(phase) || { cutoffStart: 1 };
-        const cutGeom = getFocusGeometry('cutoff', meta.cutoffStart, CUT_H);
+        const fifthGeom = getFocusGeometry('fifth', 3, CUT_H, meta.lastTieIndex);
+        const cutGeom = getFocusGeometry('cutoff', meta.cutoffStart, CUT_H, meta.lastTieIndex);
         const batchIdx = batchOrderIds.length - phase.remainingCount;
         const activeId = batchOrderIds[batchIdx];
         const waitingIds = batchOrderIds.slice(batchIdx + 1);
@@ -1062,9 +1077,9 @@
           if (inFifth) {
             ps.visible = true;
             ps.x = 0;
-            ps.y = lerp(fifthGeom.slotY[idx], cutGeom.slotY[idx], morphP);
+            ps.y = lerp(fifthGeom.slotY[idx], cutGeom.slotY[idx] ?? cutGeom.exitY, morphP);
             ps.scale = lerp(fifthGeom.scale, cutGeom.scale, morphP);
-            ps.opacity = 1;
+            ps.opacity = inCutoff ? 1 : 1 - morphP;
             ps.focus = 0.9;
             ps.zIndex = 31;
             ps.isFocused = true;
@@ -1106,7 +1121,7 @@
           const rc = getRailCoords(prevWait, activeId, ARENA_W);
           const srcX = rc ? rc.x : (ARENA_W - RAIL_W) * 0.5;
           const srcY = rc ? rc.y : RAIL_Y;
-          const railOutP = clamp01(morphP * 1.45);
+          const railOutP = smoothstep((morphP - .42) / .58);
           activePs.visible = true;
           activePs.x = lerp(srcX, 0, railOutP);
           activePs.y = lerp(srcY, cutGeom.chalY, easeFlight(morphP));
@@ -1139,7 +1154,7 @@
         const batchIdx = batchOrderIds.indexOf(activeId);
         const waitingIds = batchOrderIds.slice(batchIdx + 1);
         const meta = focusMeta.get(phase) || { cutoffStart: phase.focusKind === 'cutoff' ? 1 : 3, directEnter: true };
-        const geom = getFocusGeometry(phase.focusKind || phase.mode, meta.cutoffStart, CUT_H);
+        const geom = getFocusGeometry(phase.focusKind || phase.mode, meta.cutoffStart, CUT_H, meta.lastTieIndex);
 
         const needRailLift = !meta.directEnter;
         const liftDur = needRailLift ? 420 : 0;
@@ -1238,7 +1253,7 @@
         // Ensure challenger lands at slotY[targetIdx] continuously
         const activePs = states.get(activeId);
         if (activePs && activeNextInfo) {
-          const dstY = geom.slotY[targetIdx] ?? geom.slotY[4];
+          const dstY = geom.slotY[targetIdx];
           let srcX = 0;
           let srcY = geom.chalY;
           let railVal = 0;
@@ -1249,7 +1264,7 @@
           if (needRailLift && localT < liftDur) {
             const prevWait = batchOrderIds.slice(batchIdx);
             const rc = getRailCoords(prevWait, activeId, ARENA_W);
-            const railOut = clamp01(liftP * 1.45);
+            const railOut = smoothstep((liftP - .42) / .58);
             srcX = lerp(rc ? rc.x : (ARENA_W - RAIL_W) * 0.5, 0, railOut);
             srcY = lerp(rc ? rc.y : RAIL_Y, geom.chalY, liftP);
             railVal = 1 - railOut;
@@ -1418,7 +1433,7 @@
           let srcRail = 0;
           if (fromScoreReveal) {
             const drawY = focusStack.ys[drawIds.indexOf(activeId)] ?? ARENA_H * 0.4;
-            const liftReady = smoothstep(localT / 340);
+            const liftReady = smoothstep((localT - 190) / 340);
             srcX = 0;
             srcY = lerp(drawY, readyY, liftReady);
             srcTall = lerp(1, 0.25, liftReady);
@@ -1427,7 +1442,7 @@
             const rc = getRailCoords(prevWait, activeId, ARENA_W);
             const liftDur = scrollDur > 0 ? Math.min(380, scrollDur) : 380;
             const liftP = smoothstep(localT / liftDur);
-            const railOut = clamp01(liftP * 1.45);
+            const railOut = smoothstep((liftP - .42) / .58);
             srcX = lerp(rc ? rc.x : (ARENA_W - RAIL_W) * 0.5, 0, railOut);
             srcY = lerp(rc ? rc.y : RAIL_Y, readyY, liftP);
             srcTall = lerp(0, 0.25, liftP);
@@ -1472,7 +1487,7 @@
         const stage = stages[sIdx];
         const prevKind = phase.focusKind || 'cutoff';
         const meta = focusMeta.get(phase) || { cutoffStart: prevKind === 'cutoff' ? 1 : 3 };
-        const geom = getFocusGeometry(prevKind, meta.cutoffStart, CUT_H);
+        const geom = getFocusGeometry(prevKind, meta.cutoffStart, CUT_H, meta.lastTieIndex);
         const waitingIds = phase.remainingCount > 0 ? batchOrderIds.slice(batchOrderIds.length - phase.remainingCount) : [];
         const exitP = easeFocusEntry(p);
         const visibleLower = waitingIds.length > 0 ? 3 : 4;
@@ -1675,31 +1690,8 @@
       onDone?.();
     }
 
-    function reducedKeypoints() {
-      const pts = [];
-      for (const ph of timeline.phases) {
-        const endEval = ph.start + Math.max(1, ph.duration - 1);
-        if (ph.type === 'previous-board') {
-          pts.push({ at: ph.start, evalAt: ph.start + 50 });
-        } else if (ph.type === 'group-focus') {
-          pts.push({ at: ph.start, evalAt: endEval });
-        } else if (ph.type === 'score-reveal') {
-          pts.push({ at: ph.start, evalAt: ph.start + 50 });
-          pts.push({ at: ph.start + 260, evalAt: ph.start + 600 });
-          pts.push({ at: ph.start + 760, evalAt: ph.start + 1100 });
-          pts.push({ at: ph.start + 1260, evalAt: ph.start + 1600 });
-          pts.push({ at: ph.start + 1660, evalAt: endEval });
-        } else if (ph.type === 'first-place' || ph.type === 'insert-player') {
-          pts.push({ at: ph.start, evalAt: ph.start + Math.max(1, ph.duration - 20) });
-        } else {
-          pts.push({ at: ph.start, evalAt: endEval });
-        }
-      }
-      return pts;
-    }
-
     if (cfg.reducedMotion) {
-      const kps = reducedKeypoints();
+      const kps = R.standingsReducedFrames(timeline);
       const stepReduced = () => {
         revealTimer = 0;
         if (!board.isConnected) return;
@@ -1719,7 +1711,7 @@
           }
         }
         applyStateToDom(computeRevealState(chosen ? chosen.evalAt : elapsed));
-        const waitMs = Math.max(16, Math.ceil((nextAt - elapsed) / Math.max(0.1, cfg.speed)));
+        const waitMs = Math.max(16, Math.ceil(nextAt - elapsed));
         revealTimer = setTimeout(stepReduced, waitMs);
       };
       stepReduced();

@@ -185,7 +185,9 @@
         const tieChanged = next.hasCutoffTie !== prev.hasCutoffTie ||
           next.tiedPlayerIds.join(',') !== prev.tiedPlayerIds.join(',');
         let mode = 'normal';
-        if (prev.rows.length >= 4 && (targetIdx < 4 || targetIdx === 4 || tieChanged)) {
+        // The focus area accommodates ranks 4–7 above the waiting rail.
+        // Longer ties use the scrolling board to keep the challenger visible.
+        if (prev.rows.length >= 4 && (targetIdx <= 4 || (tieChanged && targetIdx <= 6))) {
           mode = targetIdx < 4 ? 'cutoff' : 'fifth';
         }
         insertionModes.push({ pid, mode, targetIdx });
@@ -275,6 +277,30 @@
     }
 
     return { first, size, batchOrder, stages, phases, end: cursor, getPhase };
+  }
+
+  // Static clients sample settled frames. A sample must never disclose a
+  // score or position before the same information lands on the live timeline.
+  function standingsReducedFrames(timeline) {
+    const frames = [];
+    for (const ph of timeline.phases) {
+      const end = ph.start + ph.duration - 1;
+      if (ph.type === 'previous-board') frames.push({ at: ph.start, evalAt: ph.start });
+      if (ph.type === 'group-focus') {
+        // Only neutral nameplates and placeholders at this point.
+        frames.push({ at: ph.start, evalAt: end });
+      } else if (ph.type === 'score-reveal') {
+        for (const delay of [550, 1050, 1550, 2750]) {
+          frames.push({ at: ph.start + delay, evalAt: ph.start + delay });
+        }
+      } else if (ph.type === 'insert-player' || ph.type === 'first-place') {
+        const landed = ph.type === 'first-place' ? ph.duration * .8 :
+          ph.mode === 'normal' ? ph.scrollDuration + (ph.scrollDuration ? 1280 : 1380) : 1420;
+        frames.push({ at: ph.start + landed, evalAt: ph.start + landed });
+      }
+      frames.push({ at: end, evalAt: end });
+    }
+    return frames;
   }
 
   // Time is shared across OBS and the desk. Smoothstep starts and ends at rest.
@@ -513,6 +539,7 @@
     previousTrackTotal,
     buildStandingsStages,
     standingsTimeline,
+    standingsReducedFrames,
     standingsScroll,
     standingsReducedOffset,
     formatScore,

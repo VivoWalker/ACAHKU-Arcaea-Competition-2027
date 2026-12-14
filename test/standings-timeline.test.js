@@ -215,3 +215,47 @@ test('Active reveal snapshot stays decoupled across group switch and mid-reveal 
   assert.equal(pubAfter.broadcast.standings.reveal.groupIndex, 0);
   assert.equal(pubAfter.broadcast.standings.reveal.snapshot.rows.length, 3);
 });
+
+test('Cutoff ties use separate focus slots through seventh place, then the scrolling board', () => {
+  for (const n of [6, 7, 8, 10]) {
+    const rows = Array.from({ length: n }, (_, i) =>
+      makeSnapshotRow('p' + i, i + 1, 30000000 - Math.min(i, 3) * 10000, { rank: i + 1 }));
+    const timeline = ScoreRules.standingsTimeline({
+      round: 'stage1',
+      previous: rows.slice(0, -1).map(row => row.playerId),
+      ids: [rows.at(-1).playerId],
+      snapshot: { rows, adjudicated: [], confirmed: [] },
+    });
+    const insert = timeline.phases.find(ph => ph.type === 'insert-player');
+    assert.equal(timeline.stages.at(-1).hasCutoffTie, true);
+    assert.equal(insert.mode, n <= 7 ? 'fifth' : 'normal');
+    if (n > 8) assert.ok(insert.scrollDuration > 0);
+  }
+});
+
+test('Reduced standings reveal each score, total and placement only at its live cue', () => {
+  const rows = Array.from({ length: 11 }, (_, i) =>
+    makeSnapshotRow('p' + i, i + 1, 30000000 - i * 10000, { rank: i + 1 }));
+  const ids = ['p1', 'p5', 'p10'];
+  for (const first of [true, false]) {
+    const timeline = ScoreRules.standingsTimeline({
+      round: 'stage1', ids,
+      previous: first ? [] : rows.map(r => r.playerId).filter(id => !ids.includes(id)),
+      snapshot: { rows: first ? rows.filter(r => ids.includes(r.playerId)) : rows, adjudicated: [], confirmed: [] },
+    });
+    const frames = ScoreRules.standingsReducedFrames(timeline);
+    const delays = ph => frames.filter(f => f.at >= ph.start && f.at < ph.start + ph.duration)
+      .map(f => f.at - ph.start);
+    const scores = timeline.phases.find(ph => ph.type === 'score-reveal');
+    assert.deepEqual(delays(scores).slice(0, 4), [550, 1050, 1550, 2750]);
+    assert.ok(frames.every((f, i) => (!i || f.at > frames[i - 1].at) &&
+      (f.at < scores.start || f.evalAt <= f.at)));
+    const placements = timeline.phases.filter(ph => ph.type === (first ? 'first-place' : 'insert-player'));
+    assert.ok(placements.length);
+    for (const ph of placements) {
+      const expected = first ? ph.duration * .8 : ph.mode !== 'normal' ? 1420 :
+        ph.scrollDuration ? ph.scrollDuration + 1280 : 1380;
+      assert.equal(delays(ph)[0], expected);
+    }
+  }
+});
