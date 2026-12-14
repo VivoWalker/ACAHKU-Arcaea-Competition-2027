@@ -1,4 +1,4 @@
-/* Opening B & Intermission A — Static skeleton + surgical SSE/timer sync.
+/* Opening & Intermission — Static skeleton + surgical SSE/timer sync.
  * Compatible with Node tests (require) and browser overlays (window.StandbyScene).
  */
 (function (root, factory) {
@@ -115,92 +115,40 @@
     </svg>`;
   }
 
-  function ambientMarkup(pause) {
-    if (pause) {
-      return `<div class="sb-layer sb-ambient" aria-hidden="true">
-        <svg class="sb-drift sb-drift-a" viewBox="0 0 1920 1080" fill="none">
-          <g fill="#dfd7ff">
-            <path d="M220 96l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity="0.45"/>
-            <path d="M845 142l2.5 5.5 5.5 2.5-5.5 2.5-2.5 5.5-2.5-5.5-5.5-2.5 5.5-2.5z" opacity="0.32"/>
-            <path d="M138 712l2.5 5.5 5.5 2.5-5.5 2.5-2.5 5.5-2.5-5.5-5.5-2.5 5.5-2.5z" opacity="0.34"/>
-            <circle cx="515" cy="92" r="2.2" opacity="0.36"/>
-            <circle cx="1018" cy="210" r="2.0" opacity="0.28"/>
-            <circle cx="942" cy="872" r="2.4" opacity="0.35"/>
-          </g>
-        </svg>
-        <svg class="sb-drift sb-drift-b" viewBox="0 0 1920 1080" fill="none">
-          <g fill="#f5d9ff">
-            <path d="M684 118l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity="0.30"/>
-            <path d="M982 945l3 6.5 6.5 3-6.5 3-3 6.5-3-6.5-6.5-3 6.5-3z" opacity="0.38"/>
-            <circle cx="176" cy="498" r="1.9" opacity="0.26"/>
-            <circle cx="888" cy="368" r="2.1" opacity="0.32"/>
-          </g>
-        </svg>
-      </div>`;
-    }
+  function ambientMarkup() {
     return `<div class="sb-layer sb-ambient" aria-hidden="true">
       <svg class="sb-drift sb-drift-a" viewBox="0 0 1920 1080" fill="none">
-        <g fill="#fff8ff">
-          <path d="M510 112l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity="0.48"/>
-          <path d="M1412 134l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity="0.42"/>
-          <ellipse cx="485" cy="798" rx="6" ry="3" transform="rotate(-24 485 798)" fill="#f3c6f2" opacity="0.42"/>
-          <circle cx="1364" cy="942" r="2.3" opacity="0.45"/>
+        <g fill="#dfd7ff">
+          <path d="M220 96l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" opacity="0.45"/>
+          <path d="M845 142l2.5 5.5 5.5 2.5-5.5 2.5-2.5 5.5-2.5-5.5-5.5-2.5 5.5-2.5z" opacity="0.32"/>
+          <path d="M138 712l2.5 5.5 5.5 2.5-5.5 2.5-2.5 5.5-2.5-5.5-5.5-2.5 5.5-2.5z" opacity="0.34"/>
+          <circle cx="515" cy="92" r="2.2" opacity="0.36"/>
+          <circle cx="1018" cy="210" r="2.0" opacity="0.28"/>
+          <circle cx="942" cy="872" r="2.4" opacity="0.35"/>
         </g>
       </svg>
       <svg class="sb-drift sb-drift-b" viewBox="0 0 1920 1080" fill="none">
-        <g fill="#f7ebff">
-          <path d="M748 88l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity="0.34"/>
-          <path d="M1186 96l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity="0.36"/>
-          <ellipse cx="1442" cy="765" rx="5.5" ry="2.8" transform="rotate(28 1442 765)" fill="#d6c8ff" opacity="0.38"/>
-          <circle cx="524" cy="948" r="2.2" opacity="0.40"/>
+        <g fill="#f5d9ff">
+          <path d="M684 118l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z" opacity="0.30"/>
+          <path d="M982 945l3 6.5 6.5 3-6.5 3-3 6.5-3-6.5-6.5-3 6.5-3z" opacity="0.38"/>
+          <circle cx="176" cy="498" r="1.9" opacity="0.26"/>
+          <circle cx="888" cy="368" r="2.1" opacity="0.32"/>
         </g>
       </svg>
     </div>`;
   }
 
   function render(pause = false) {
-    if (pause) {
-      return `<section class="standby-scene is-intermission is-notimer" data-standby="intermission">
-        <img class="sb-layer sb-bg" src="/assets/standby/intermission-bg.png" decoding="async" fetchpriority="high" alt="">
-        ${ambientMarkup(true)}
-        <img class="sb-layer sb-char sb-char-all" src="/assets/standby/intermission-chars.png" decoding="async" fetchpriority="high" alt="">
-        <div class="sb-copy" data-sb="copy">
-          <div class="sb-row sb-kicker" data-sb="kicker"></div>
-          <div class="sb-row sb-wordmark" data-sb="wordmark"></div>
-          <div class="sb-row sb-subtitle" data-sb="subtitle"></div>
-          <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('#ffffff', 560, 'sbDivA', '0.62', '0.72', '0.58')}</div>
-          <div class="sb-row sb-break-title" data-sb="break-title">Intermission</div>
-          <div class="sb-timer-run" data-sb="timer-run">
-            <div class="sb-row sb-timer-label">Resuming in</div>
-            <div class="sb-row sb-timer-clock" data-sb="timer-clock"></div>
-          </div>
-          <div class="sb-row sb-timer-soon" data-sb="timer-soon">Resuming soon</div>
-          <div class="sb-row sb-message" data-sb="message">
-            <div class="sb-note" data-sb="note"></div>
-            <div class="sb-venue" data-sb="venue"></div>
-          </div>
-        </div>
-      </section>`;
-    }
-    return `<section class="standby-scene is-opening is-notimer" data-standby="start">
-      <img class="sb-layer sb-bg" src="/assets/standby/opening-bg.png" decoding="async" fetchpriority="high" alt="">
-      <div class="sb-layer sb-dawn-warm" data-sb="dawn-warm" aria-hidden="true"></div>
-      ${ambientMarkup(false)}
-      <img class="sb-layer sb-char sb-char-l" src="/assets/standby/opening-left-char.png" decoding="async" fetchpriority="high" alt="">
-      <img class="sb-layer sb-char sb-char-r" src="/assets/standby/opening-right-char.png" decoding="async" fetchpriority="high" alt="">
-      <div class="sb-copy" data-sb="copy">
-        <div class="sb-row sb-kicker" data-sb="kicker"></div>
-        <div class="sb-row sb-wordmark" data-sb="wordmark"></div>
-        <div class="sb-row sb-subtitle" data-sb="subtitle"></div>
-        <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('#4b2a68', 590, 'sbDivB', '0.72', '0.78', '0.64')}</div>
-        <div class="sb-row sb-date" data-sb="date"></div>
-        <div class="sb-row sb-school" data-sb="school">${SCHOOL_NAME}</div>
-        <div class="sb-timer-run" data-sb="timer-run">
-          <div class="sb-row sb-timer-label">Starting in</div>
-          <div class="sb-row sb-timer-clock" data-sb="timer-clock"></div>
-        </div>
-        <div class="sb-row sb-timer-soon" data-sb="timer-soon">Starting soon</div>
-        <div class="sb-row sb-notimer" data-sb="notimer">
+    const details = pause
+      ? '<div class="sb-row sb-break-title" data-sb="break-title">Intermission</div>'
+      : `<div class="sb-row sb-date" data-sb="date"></div>
+         <div class="sb-row sb-school" data-sb="school">${SCHOOL_NAME}</div>`;
+    const info = pause
+      ? `<div class="sb-row sb-message" data-sb="message">
+           <div class="sb-note" data-sb="note"></div>
+           <div class="sb-venue" data-sb="venue"></div>
+         </div>`
+      : `<div class="sb-row sb-notimer" data-sb="notimer">
           <div class="sb-notimer-hours" data-sb="notimer-hours"></div>
           <div class="sb-notimer-venue" data-sb="notimer-venue"></div>
           <div class="sb-event-msg" data-sb="notimer-msg"></div>
@@ -208,7 +156,34 @@
         <div class="sb-row sb-footer" data-sb="footer">
           <div class="sb-footer-venue" data-sb="footer-venue"></div>
           <div class="sb-event-msg" data-sb="footer-msg"></div>
+        </div>`;
+    const verb = pause ? 'Resuming' : 'Starting';
+    return `<section class="standby-scene ${pause ? 'is-intermission' : 'is-opening'} is-notimer" data-standby="${pause ? 'intermission' : 'start'}">
+      <img class="sb-layer sb-bg" src="/assets/standby/intermission-bg.png" decoding="async" fetchpriority="high" alt="">
+      ${pause ? '' : '<div class="sb-layer sb-dawn-warm" data-sb="dawn-warm" aria-hidden="true"></div>'}
+      ${ambientMarkup()}
+      <div class="sb-frame" aria-hidden="true">
+        <img src="/assets/standby/illustration.png" decoding="async" fetchpriority="high" alt="">
+        <svg viewBox="0 0 720 1000" fill="none" stroke="#fcf1ff">
+          <path d="M56 19H664L699 54V946L664 981H56L21 946V54Z" stroke-width="3"/>
+          <path d="M52 10H668L708 50V950L668 990H52L12 950V50Z" stroke-opacity=".7"/>
+          <path d="M78 19L21 76M642 19L699 76M21 924L78 981M642 981L699 924" stroke-width="2"/>
+          <path d="M360 1l18 18-18 18-18-18Z M360 963l18 18-18 18-18-18Z" fill="#352458" stroke-width="2"/>
+          <path d="M360 11l8 8-8 8-8-8Z M360 973l8 8-8 8-8-8Z" fill="#fff1ff"/>
+        </svg>
+      </div>
+      <div class="sb-copy" data-sb="copy">
+        <div class="sb-row sb-kicker" data-sb="kicker"></div>
+        <div class="sb-row sb-wordmark" data-sb="wordmark"></div>
+        <div class="sb-row sb-subtitle" data-sb="subtitle"></div>
+        <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('#ffffff', 560, 'sbDiv', '0.62', '0.72', '0.58')}</div>
+        ${details}
+        <div class="sb-timer-run" data-sb="timer-run">
+          <div class="sb-row sb-timer-label">${verb} in</div>
+          <div class="sb-row sb-timer-clock" data-sb="timer-clock"></div>
         </div>
+        <div class="sb-row sb-timer-soon" data-sb="timer-soon">${verb} soon</div>
+        ${info}
       </div>
     </section>`;
   }

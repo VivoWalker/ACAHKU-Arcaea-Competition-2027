@@ -91,9 +91,12 @@ test('StandbyScene formatters avoid timezone shift, duplicate years and redundan
   const openHtml = StandbyScene.render(false);
   const pauseHtml = StandbyScene.render(true);
   assert.match(openHtml, /data-standby="start"/);
-  assert.match(openHtml, /\/assets\/standby\/opening-bg\.png/);
   assert.match(pauseHtml, /data-standby="intermission"/);
-  assert.match(pauseHtml, /\/assets\/standby\/intermission-chars\.png/);
+  for (const html of [openHtml, pauseHtml]) {
+    assert.match(html, /class="sb-frame"/);
+    assert.match(html, /\/assets\/standby\/intermission-bg\.png/);
+    assert.equal(html.match(/\/assets\/standby\/illustration\.png/g)?.length, 1);
+  }
 });
 
 test('Standby countdown actions validate bounds, stay isolated across scenes, and clear expired targets on return', () => {
@@ -180,7 +183,7 @@ test('Overlay standby routes and derived runtime assets are served without conce
   const pauseHtml = await (await fetch(base + '/overlay/intermission.html')).text();
   assert.match(pauseHtml, /data-pinned-scene="intermission"/);
 
-  for (const file of ['opening-bg.png', 'opening-left-char.png', 'opening-right-char.png', 'intermission-bg.png', 'intermission-chars.png']) {
+  for (const file of ['intermission-bg.png', 'illustration.png']) {
     const res = await fetch(base + '/assets/standby/' + file);
     assert.equal(res.status, 200, file);
   }

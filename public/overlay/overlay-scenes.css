@@ -69,7 +69,7 @@ img { display: block; object-fit: cover; }
 .arc-topbar span { text-align: right; padding-right: 64px; color: inherit; }
 
 /* Standby, intermission and single-focus cues. */
-#canvas[data-scene="start"] #sceneBg { background: #dfd2ee; }
+#canvas[data-scene="start"] #sceneBg,
 #canvas[data-scene="intermission"] #sceneBg { background: #0b0e44; }
 #sceneViewport .standby-scene {
   inset: 0;
@@ -95,11 +95,29 @@ img { display: block; object-fit: cover; }
 #sceneViewport .standby-scene .sb-dawn-warm {
   z-index: 1;
   opacity: 0;
-  background: radial-gradient(46% 36% at 50% 72%, rgba(255, 248, 224, 0.92), rgba(255, 232, 204, 0.45) 55%, transparent 100%);
+  background: radial-gradient(36% 58% at 74% 66%, rgba(255, 248, 224, 0.92), rgba(255, 232, 204, 0.45) 55%, transparent 100%);
   transition: opacity 0.9s linear;
 }
 #sceneViewport .standby-scene .sb-ambient { z-index: 2; }
-#sceneViewport .standby-scene .sb-char { z-index: 3; }
+#sceneViewport .standby-scene .sb-frame {
+  position: absolute;
+  z-index: 3;
+  left: 1050px;
+  top: 40px;
+  width: 720px;
+  height: 1000px;
+  filter: drop-shadow(0 0 24px #d1a7ff55);
+}
+#sceneViewport .standby-scene .sb-frame img {
+  position: absolute;
+  inset: 19px 21px;
+  width: 678px;
+  height: 962px;
+  object-fit: contain;
+  clip-path: polygon(35px 0, 643px 0, 100% 35px, 100% 927px, 643px 100%, 35px 100%, 0 927px, 0 35px);
+  background: linear-gradient(160deg, #8273b2, #f8d3e1 45%, #fff6ee 67%, #9da2ed);
+}
+#sceneViewport .standby-scene .sb-frame svg { position: absolute; inset: 0; }
 #sceneViewport .standby-scene .sb-copy {
   position: absolute;
   top: 0;
@@ -155,96 +173,29 @@ img { display: block; object-fit: cover; }
 #sceneViewport .standby-scene.is-notimer .sb-timer-soon { opacity: 0; visibility: hidden; display: none; }
 #sceneViewport .standby-scene [hidden] { display: none !important; }
 
-/* 01 · Opening B — Dawn sky, split characters, centered dark-violet copy (x = 960) */
-#sceneViewport .standby-scene.is-opening .sb-copy {
-  left: 576px;
-  width: 768px;
-  color: #35184c;
-}
-#sceneViewport .standby-scene.is-opening .sb-kicker {
-  top: 21%;
-  font: 300 32px/1 var(--arc-font-score);
-  letter-spacing: 0.52em;
-  padding-left: 0.52em;
-  color: #36184e;
-  text-transform: uppercase;
-}
-#sceneViewport .standby-scene.is-opening .sb-wordmark {
-  top: 30%;
-  font: 300 188px/0.92 var(--arc-font-score);
-  letter-spacing: 0.015em;
-  color: #2f1445;
-  white-space: nowrap;
-}
-#sceneViewport .standby-scene.is-opening.is-custom-title .sb-kicker { top: 19.5%; }
-#sceneViewport .standby-scene.is-opening.is-custom-title .sb-wordmark {
-  top: 33.5%;
-  font-size: 92px;
-  line-height: 1.06;
-  white-space: normal;
-  text-wrap: balance;
-  overflow-wrap: break-word;
-}
-#sceneViewport .standby-scene.is-opening.is-custom-title.is-long-title .sb-wordmark { font-size: 72px; }
-#sceneViewport .standby-scene.is-opening.is-custom-title.is-xl-title .sb-wordmark { font-size: 56px; }
-#sceneViewport .standby-scene.is-opening .sb-subtitle {
-  top: 41%;
-  font: 300 58px/1.05 var(--arc-font-score);
-  letter-spacing: 0.045em;
-  color: #3a1d54;
-}
-#sceneViewport .standby-scene.is-opening .sb-divider {
+#sceneViewport .standby-scene .sb-date {
   top: 47%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font: 400 32px/1.2 var(--arc-font-ui);
+  letter-spacing: .08em;
 }
-#sceneViewport .standby-scene.is-opening .sb-divider svg { width: 590px; height: 24px; overflow: visible; }
-#sceneViewport .standby-scene.is-opening .sb-date {
-  top: 52%;
-  font: 400 30px/1.2 var(--arc-font-ui);
-  letter-spacing: 0.14em;
-  padding-left: 0.14em;
-  color: #3f225a;
+#sceneViewport .standby-scene .sb-school {
+  top: 51%;
+  font: 400 29px/1.2 var(--arc-font-ui);
+  letter-spacing: .04em;
 }
-#sceneViewport .standby-scene.is-opening .sb-school {
-  top: 56%;
-  font: 400 28px/1.2 var(--arc-font-ui);
-  letter-spacing: 0.055em;
-  color: #472863;
-}
-#sceneViewport .standby-scene.is-opening.has-no-date .sb-school { top: 53.5%; }
-#sceneViewport .standby-scene.is-opening .sb-timer-label {
-  top: 66%;
-  font: 400 32px/1.15 var(--arc-font-ui);
-  letter-spacing: 0.08em;
-  padding-left: 0.08em;
-  color: #44255e;
-}
-#sceneViewport .standby-scene.is-opening .sb-timer-clock {
-  top: 75%;
-  font: 300 134px/0.95 var(--arc-font-score);
-  color: #2c1244;
-}
-#sceneViewport .standby-scene.is-opening .sb-timer-clock.is-hms { font-size: 108px; }
-#sceneViewport .standby-scene.is-opening .sb-timer-soon {
-  top: 72%;
-  font: 300 68px/1.1 var(--arc-font-score);
-  letter-spacing: 0.04em;
-  color: #2f1445;
-}
+#sceneViewport .standby-scene.has-no-date .sb-school { top: 49%; }
 #sceneViewport .standby-scene.is-opening .sb-footer {
-  top: 86.8%;
+  top: 83.5%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  max-width: 580px;
+  max-width: 760px;
   left: 0;
   right: 0;
   margin: 0 auto;
-  font: 400 22px/1.3 var(--arc-font-ui);
-  color: rgba(66, 36, 92, 0.78);
+  font: 400 26px/1.3 var(--arc-font-ui);
+  color: #f0e9ff;
 }
 #sceneViewport .standby-scene.is-opening.is-notimer .sb-footer { display: none; }
 #sceneViewport .standby-scene.is-opening:not(.is-notimer) .sb-notimer { display: none; }
@@ -265,44 +216,44 @@ img { display: block; object-fit: cover; }
 #sceneViewport .standby-scene.is-opening .sb-notimer-hours {
   font: 300 54px/1.1 var(--arc-font-score);
   letter-spacing: 0.05em;
-  color: #2f1445;
+  color: #f0e9ff;
 }
 #sceneViewport .standby-scene.is-opening .sb-notimer-venue {
   font: 400 28px/1.3 var(--arc-font-ui);
   letter-spacing: 0.03em;
-  color: #45265f;
+  color: #f0e9ff;
 }
 #sceneViewport .standby-scene.is-opening .sb-event-msg {
   font: 400 25px/1.35 var(--arc-font-ui);
-  color: #542d78;
+  color: #f0e9ff;
   white-space: normal;
   text-wrap: balance;
   max-width: 580px;
 }
 
-/* 02 · Intermission A — Indigo night sky, left-aligned column (x = 480, w = 760px), right figures */
-#sceneViewport .standby-scene.is-intermission .sb-copy {
-  left: 100px;
-  width: 760px;
+/* Shared left column opposite the framed illustration. */
+#sceneViewport .standby-scene .sb-copy {
+  left: 112px;
+  width: 856px;
   color: #ffffff;
 }
-#sceneViewport .standby-scene.is-intermission .sb-kicker {
-  top: 17.5%;
-  font: 300 27px/1 var(--arc-font-score);
+#sceneViewport .standby-scene .sb-kicker {
+  top: 15%;
+  font: 300 30px/1 var(--arc-font-score);
   letter-spacing: 0.50em;
   padding-left: 0.50em;
   color: rgba(236, 229, 255, 0.92);
   text-transform: uppercase;
 }
-#sceneViewport .standby-scene.is-intermission .sb-wordmark {
-  top: 25.5%;
-  font: 300 160px/0.92 var(--arc-font-score);
+#sceneViewport .standby-scene .sb-wordmark {
+  top: 24.5%;
+  font: 300 168px/0.92 var(--arc-font-score);
   letter-spacing: 0.015em;
   color: #ffffff;
   white-space: nowrap;
 }
-#sceneViewport .standby-scene.is-intermission.is-custom-title .sb-kicker { top: 16.5%; }
-#sceneViewport .standby-scene.is-intermission.is-custom-title .sb-wordmark {
+#sceneViewport .standby-scene.is-custom-title .sb-kicker { top: 16.5%; }
+#sceneViewport .standby-scene.is-custom-title .sb-wordmark {
   top: 28.5%;
   font-size: 78px;
   line-height: 1.08;
@@ -310,48 +261,48 @@ img { display: block; object-fit: cover; }
   text-wrap: balance;
   overflow-wrap: break-word;
 }
-#sceneViewport .standby-scene.is-intermission.is-custom-title.is-long-title .sb-wordmark { font-size: 62px; }
-#sceneViewport .standby-scene.is-intermission.is-custom-title.is-xl-title .sb-wordmark { font-size: 48px; }
-#sceneViewport .standby-scene.is-intermission .sb-subtitle {
+#sceneViewport .standby-scene.is-custom-title.is-long-title .sb-wordmark { font-size: 62px; }
+#sceneViewport .standby-scene.is-custom-title.is-xl-title .sb-wordmark { font-size: 48px; }
+#sceneViewport .standby-scene .sb-subtitle {
   top: 35.0%;
   font: 300 49px/1.05 var(--arc-font-score);
   letter-spacing: 0.045em;
   color: rgba(242, 237, 255, 0.94);
 }
-#sceneViewport .standby-scene.is-intermission .sb-divider {
+#sceneViewport .standby-scene .sb-divider {
   top: 41.0%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-#sceneViewport .standby-scene.is-intermission .sb-divider svg { width: 560px; height: 24px; overflow: visible; }
-#sceneViewport .standby-scene.is-intermission .sb-break-title {
+#sceneViewport .standby-scene .sb-divider svg { width: 560px; height: 24px; overflow: visible; }
+#sceneViewport .standby-scene .sb-break-title {
   top: 48.0%;
   font: 300 72px/1.1 var(--arc-font-score);
   letter-spacing: 0.045em;
   color: #ffffff;
 }
-#sceneViewport .standby-scene.is-intermission .sb-timer-label {
+#sceneViewport .standby-scene .sb-timer-label {
   top: 60.5%;
   font: 400 29px/1.2 var(--arc-font-ui);
   letter-spacing: 0.12em;
   padding-left: 0.12em;
   color: rgba(230, 223, 255, 0.88);
 }
-#sceneViewport .standby-scene.is-intermission .sb-timer-clock {
+#sceneViewport .standby-scene .sb-timer-clock {
   top: 69.5%;
   font: 300 122px/0.95 var(--arc-font-score);
   color: #ffffff;
 }
-#sceneViewport .standby-scene.is-intermission .sb-timer-clock.is-hms { font-size: 98px; }
-#sceneViewport .standby-scene.is-intermission .sb-timer-soon {
+#sceneViewport .standby-scene .sb-timer-clock.is-hms { font-size: 98px; }
+#sceneViewport .standby-scene .sb-timer-soon {
   top: 66.5%;
   font: 300 62px/1.1 var(--arc-font-score);
   letter-spacing: 0.04em;
   color: #ffffff;
 }
-#sceneViewport .standby-scene.is-intermission .sb-message {
-  top: 83.5%;
+#sceneViewport .standby-scene .sb-message {
+  top: 85.5%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -366,7 +317,8 @@ img { display: block; object-fit: cover; }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  max-width: 730px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 #sceneViewport .standby-scene.is-intermission .sb-note.is-long {
   font-size: 24px;
@@ -376,12 +328,12 @@ img { display: block; object-fit: cover; }
 #sceneViewport .standby-scene.is-intermission .sb-note.is-xl {
   font-size: 21px;
   line-height: 1.42;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 5;
 }
 #sceneViewport .standby-scene.is-intermission .sb-venue {
   font: 400 22px/1.3 var(--arc-font-ui);
   letter-spacing: 0.04em;
-  color: rgba(208, 198, 244, 0.72);
+  color: rgba(230, 222, 255, 0.9);
 }
 #sceneViewport .standby-scene.is-intermission.is-notimer .sb-break-title { top: 53.5%; font-size: 76px; }
 #sceneViewport .standby-scene.is-intermission.is-notimer .sb-message { top: 68.5%; gap: 14px; }
