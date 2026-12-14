@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
 import { loadStaffAccess, mayAct } from '../lib/staff-access.js';
+import { ScoreRules } from '../lib/load-umd.js';
 
 const productionStep = vm.runInNewContext(readFileSync(new URL('../public/control/workflow.js', import.meta.url), 'utf8') + '\nproductionStep');
 const step = s => productionStep(buildOperatorState(s));
@@ -120,4 +121,112 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
   assert.match(root.innerHTML, /Reveal with video/);
   send(play);
   assert.match(root.innerHTML, /data-reveal-start="1006"/);
+});
+
+test('qualifier production cues a complete batch before calling the next group', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A','B','C','D','E','F','G','H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+  const reveal = { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' };
+  assert.throws(() => applyAction(s, reveal), /all three tracks/);
+  const groups = buildOperatorState(s).derived.linkPlayGroups;
+  for (const group of groups) {
+    s = applyAction(s, { type: 'set-qualifier-group', groupIndex: group.groupIndex, songSlot: 2 });
+    s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+    for (const p of group.players) {
+      for (let slot = 0; slot < 3; slot++) {
+        s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+      }
+    }
+    assert.equal(step(s).standingsView, 'reveal');
+    s = advance(s);
+    const board = buildPublicState(s).broadcast.standings;
+    assert.deepEqual(board.reveal.ids, group.players.map(p => p.id));
+    assert.deepEqual(board.reveal.previous, groups.slice(0, group.groupIndex).flatMap(g => g.players.map(p => p.id)).reverse());
+    const expectedDur = ScoreRules.standingsTimeline(board.reveal).end;
+    assert.equal(board.startedAt - board.reveal.start, expectedDur);
+    assert.ok(expectedDur > 0 && expectedDur < 20000);
+    assert.equal(step(s).standingsView, undefined);
+    const skip = applyAction(s, { ...reveal, standingsView: 'skip' }, { now: 20000 });
+    assert.equal(skip.broadcast.standings.reveal, undefined);
+    assert.equal(skip.broadcast.standings.startedAt, 20000);
+    const replay = applyAction(skip, reveal, { now: 30000 });
+    assert.deepEqual(replay.broadcast.standings.reveal, { ...board.reveal, start: 30000 });
+    assert.deepEqual(replay.qualifier, s.qualifier);
+  }
+});
+
+test('standings reveal freezes a sanitized public snapshot across later edits and refreshes on replay', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  const groups = buildOperatorState(s).derived.linkPlayGroups;
+  for (const p of groups[0].players) {
+    for (let slot = 0; slot < 3; slot++) {
+      s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+    }
+  }
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 1, songSlot: 2 });
+  for (const p of groups[1].players) {
+    for (let slot = 0; slot < 3; slot++) {
+      s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9800000 + p.checkInNo });
+    }
+  }
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 10000 });
+  const frozen = structuredClone(buildPublicState(s).broadcast.standings.reveal.snapshot);
+  assert.equal(frozen.rows.length, 6);
+  assert.equal(frozen.eligible, 8);
+  for (const row of frozen.rows) {
+    assert.equal(row.uid, undefined);
+    assert.equal(row.dqReason, undefined);
+    assert.equal(row.judgements, undefined);
+    assert.equal(row.absentUntil, undefined);
+  }
+  const firstPlayer = groups[0].players[0];
+  let edited = applyAction(s, { type: 'record-qualifier-score', playerId: firstPlayer.id, slot: 0, score: 10000500 }, { now: 11000 });
+  for (const p of groups[2].players) {
+    for (let slot = 0; slot < 3; slot++) {
+      edited = applyAction(edited, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9950000 + p.checkInNo }, { now: 11500 });
+    }
+  }
+  edited = applyAction(edited, { type: 'set-player-dq', playerId: groups[0].players[1].id, dq: true, reason: 'Late arrival ruling' }, { now: 12000 });
+  assert.deepEqual(buildPublicState(edited).broadcast.standings.reveal.snapshot, frozen);
+  const replayed = applyAction(edited, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 20000 });
+  const freshSnap = buildPublicState(replayed).broadcast.standings.reveal.snapshot;
+  assert.notDeepEqual(freshSnap, frozen);
+  assert.equal(freshSnap.eligible, 7);
+  assert.equal(freshSnap.rows.find(r => r.playerId === firstPlayer.id).scores[0], 10000500);
+});
+
+test('pre-selecting the next qualifier batch mid-reveal preserves the on-air reveal and blocks paging until finished or skipped', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  const groups = buildOperatorState(s).derived.linkPlayGroups;
+  for (let gi = 0; gi < 3; gi++) {
+    s = applyAction(s, { type: 'set-qualifier-group', groupIndex: gi, songSlot: 2 });
+    for (const p of groups[gi].players) {
+      for (let slot = 0; slot < 3; slot++) {
+        s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+      }
+    }
+  }
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-processing' });
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 10000 });
+  const revealBefore = structuredClone(buildPublicState(s).broadcast.standings.reveal);
+  assert.equal(revealBefore.groupIndex, 2);
+
+  // Director pre-selects Group 4 while Group 3 reveal is still playing (~3s in).
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 3, songSlot: 0 }, { now: 13000 });
+  assert.equal(s.qualifier.currentGroupIndex, 3);
+  const pubAfter = buildPublicState(s);
+  assert.deepEqual(pubAfter.broadcast.standings.reveal, revealBefore);
+  assert.throws(() => applyAction(s, { type: 'standings-page', command: 'next' }, { now: 13500 }), /batch reveal/);
+
+  const afterFinish = applyAction(s, { type: 'standings-page', command: 'pause' }, { now: pubAfter.broadcast.standings.startedAt });
+  assert.equal(afterFinish.broadcast.standings.startedAt, null);
+
+  const skipped = applyAction(s, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'skip' }, { now: 14000 });
+  assert.equal(skipped.broadcast.standings.reveal, undefined);
+  const paged = applyAction(skipped, { type: 'standings-page', command: 'next' }, { now: 14100 });
+  assert.equal(paged.broadcast.standings.startedAt, null);
 });

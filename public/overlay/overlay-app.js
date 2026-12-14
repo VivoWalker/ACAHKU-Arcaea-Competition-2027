@@ -97,6 +97,35 @@
       <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
   }
 
+  function standingsContext(extra = {}) {
+    return {
+      R, M, esc, score,
+      top, title, art, matchLevel, chart, player, checkIn, rounds,
+      qualifierInfo,
+      cfg,
+      now,
+      fitLabels: fitMatchLabels,
+      getCurrentState: () => currentState,
+      getRenderedScene: () => renderedScene,
+      sceneHtml,
+      setRenderedHtml: (html) => { renderedHtml = html; },
+      repaint: () => paint(),
+      ...extra,
+    };
+  }
+
+  function stopStandingsMotion() {
+    window.StandingsBoard?.stop();
+  }
+
+  function standings(st) {
+    return window.StandingsBoard.render(st, standingsContext());
+  }
+
+  function animateStandings(replaced) {
+    window.StandingsBoard.mount(viewport, standingsContext({ replaced }));
+  }
+
   function qualifierWaiting(st) {
     const { group, round, songs } = qualifierInfo(st);
     const rank = st.derived.qualifierRankings[round];
@@ -200,7 +229,7 @@
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
-      '.link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.qs .title, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
@@ -531,6 +560,7 @@
     switch (scene) {
       case 'intermission': return standby(st, true);
       case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle);
+      case 'qualifier-standings': return standings(st);
       case 'qualifier-waiting': return qualifierWaiting(st);
       case 'qualifier-match': return qualifierMatch(st);
       case 'double-elimination-waiting': return waiting(st);
@@ -644,6 +674,7 @@
   // the original timeline instead of hiding already revealed information.
   let resultCue = null;
   function revealResults() {
+
     if (renderedScene === 'bracket') window.BracketMap.resume(viewport);
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
@@ -682,17 +713,25 @@
   function paint() {
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
+    if (renderedScene === 'qualifier-standings' &&
+        window.StandingsBoard?.isRevealActive(viewport, currentState, cfg, now)) {
+      return;
+    }
+
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
     // Capture only the already visible map, before rendering the confirmed draw.
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
+      stopStandingsMotion();
       viewport.innerHTML = html;
-      if (['qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;
     }
+    if (renderedScene === 'qualifier-standings') animateStandings(replaced);
+    else stopStandingsMotion();
     const covered = transition.getState() === 'COVERED';
     if (renderedScene === 'bracket' && bracketCue) {
       // Measure and prepare the plates behind the shutter, before its first open frame.

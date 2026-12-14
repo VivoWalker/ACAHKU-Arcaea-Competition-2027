@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ScoreRules } from '../lib/load-umd.js';
 import assert from 'node:assert/strict';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
 import {
@@ -491,4 +492,105 @@ test('qualifier batches preserve call order without leaving a solo competitor', 
   assert.throws(() => applyAction(state, { type: 'set-qualifier-batch-size', size: 4 }), /two or three/);
   state.qualifier.drawnAt = 100;
   assert.throws(() => applyAction(state, { type: 'set-qualifier-batch-size', size: 2 }), /before drawing/);
+});
+
+test('standings hold, accelerate and ease to a permanent stop at the last row', () => {
+  const position = (elapsed, count = 13) => ScoreRules.standingsScroll({ startedAt: 0 }, count, elapsed).offset;
+  assert.equal(position(5000), 0);
+  assert.ok(position(6000) > 0);
+  assert.ok(position(6000) < position(9000) - position(8000));
+  assert.equal(position(9000), 2.5);
+  assert.ok(position(13000) - position(12000) < position(10000) - position(9000));
+  assert.equal(position(13000), 5);
+  assert.equal(position(60000), 5);
+  assert.equal(position(60000, 8), 0);
+  assert.equal(position(60000, 9), 1);
+});
+
+test('standings pause and resume at the same offset, with bounded manual steps and replay', () => {
+  let s = seedPlayers(createDefaultArcaeaState(), 13);
+  const cue = (scene) => { s = applyAction(s, { type: 'set-scene', scene }, { now: 1000 }); };
+  const page = (command, now) => { s = applyAction(s, { type: 'standings-page', command }, { now }); };
+  const position = now => ScoreRules.standingsScroll(buildPublicState(s).broadcast.standings, 13, now).offset;
+  cue('qualifier-standings');
+  const before = structuredClone(s.qualifier);
+  page('pause', 10000);
+  assert.equal(position(44000), 2.5);
+  page('play', 45000);
+  assert.equal(position(45000), 2.5);
+  assert.equal(position(49000), 5);
+  page('next', 50000);
+  assert.equal(position(51000), 5);
+  page('previous', 52000);
+  assert.ok(Math.abs(position(53000) - 1) < 1e-8);
+  page('restart', 54000);
+  assert.equal(position(58000), 0);
+  assert.deepEqual(s.qualifier, before);
+  assert.throws(() => page('invalid', 59000), /Unknown standings/);
+  cue('qualifier-match');
+  assert.equal(s.broadcast.standings, undefined);
+  assert.throws(() => page('next', 60000), /Show qualifier standings/);
+});
+
+test('reduced standings preserve the displayed page, step delay and partial last page', () => {
+  let s = seedPlayers(createDefaultArcaeaState(), 13);
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-standings' }, { now: 1000 });
+  const page = (command, now) => { s = applyAction(s, { type: 'standings-page', command }, { now }); };
+  const position = now => ScoreRules.standingsReducedOffset(
+    ScoreRules.standingsScroll(buildPublicState(s).broadcast.standings, 13, now));
+  assert.equal(position(7000), 4);
+  page('pause', 7000);
+  assert.equal(position(20000), 4);
+  page('play', 20000);
+  assert.equal(position(22999), 4);
+  assert.equal(position(23000), 5);
+  page('previous', 23500);
+  assert.equal(position(24000), 1);
+  page('previous', 25000);
+  assert.equal(position(26000), 0);
+  page('next', 27000);
+  assert.equal(position(28000), 4);
+  // Boards saved before reducedPage was introduced only carry the smooth clock.
+  const { elapsed } = s.broadcast.standings;
+  const legacy = ScoreRules.standingsScroll({ elapsed, startedAt: null }, 13, 28000);
+  assert.equal(ScoreRules.standingsReducedOffset(legacy), 4);
+  page('play', 29000);
+  assert.equal(position(32999), 4);
+  assert.equal(position(33000), 5);
+  page('restart', 34000);
+  assert.equal(position(34000), 0);
+  assert.equal(position(39000), 4);
+});
+
+test('standings-page rejects commands during active reveal and enforces expectedRevision', () => {
+  let s = seedPlayers(createDefaultArcaeaState(), 12);
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  for (const grp of getQualifierLinkPlayGroups(s)) {
+    s = applyAction(s, { type: 'set-qualifier-group', groupIndex: grp.groupIndex, songSlot: 2 });
+    for (const p of grp.players) {
+      for (let slot = 0; slot < 3; slot++) {
+        s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
+      }
+    }
+  }
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 0, songSlot: 2 });
+  s = applyAction(s, { type: 'set-scene', scene: 'qualifier-standings', standingsView: 'reveal' }, { now: 1000 });
+  const board = buildPublicState(s).broadcast.standings;
+  assert.ok(board.reveal);
+  assert.ok(board.startedAt > 1000);
+  assert.throws(
+    () => applyAction(s, { type: 'standings-page', command: 'pause' }, { now: board.startedAt - 1 }),
+    /batch reveal/
+  );
+  const pausedAfterReveal = applyAction(s, { type: 'standings-page', command: 'pause', expectedRevision: s.revision }, { now: board.startedAt });
+  assert.equal(pausedAfterReveal.broadcast.standings.startedAt, null);
+  pausedAfterReveal.revision = s.revision + 1;
+  assert.throws(
+    () => applyAction(pausedAfterReveal, { type: 'standings-page', command: 'play', expectedRevision: s.revision }),
+    /changed/
+  );
+  const skipped = applyAction(s, { type: 'set-scene', scene: 'qualifier-standings', standingsView: 'skip' }, { now: 2000 });
+  const nextPage = applyAction(skipped, { type: 'standings-page', command: 'next', expectedRevision: skipped.revision }, { now: 2100 });
+  assert.equal(nextPage.broadcast.standings.startedAt, null);
+  assert.ok(ScoreRules.standingsScroll(nextPage.broadcast.standings, 12, 2100).offset > 0);
 });
