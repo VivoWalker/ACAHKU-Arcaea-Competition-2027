@@ -89,11 +89,192 @@
     return prior.reduce((sum, value) => sum + value, 0);
   }
 
-  function standingsTimeline(first, size) {
-    const cards = first ? 0 : 1900;
-    const insert = cards + 4000 - (3 - size) * 300;
-    const step = 1450;
-    return { cards, insert, step, end: insert + (first ? 0 : step * size) + 900 };
+  function buildStandingsStages(reveal) {
+    const ids = Array.isArray(reveal?.ids) ? reveal.ids : [];
+    const previousIds = Array.isArray(reveal?.previous) ? reveal.previous : [];
+    const snap = reveal?.snapshot;
+    const allRows = Array.isArray(snap?.rows) ? snap.rows : [];
+    const idSet = new Set(ids);
+    const prevSet = new Set(previousIds);
+    const adjudicated = new Set(Array.isArray(snap?.adjudicated) ? snap.adjudicated : []);
+    const confirmedSet = new Set(Array.isArray(snap?.confirmed) ? snap.confirmed : []);
+    const batchOrder = allRows.filter((r) => idSet.has(r.playerId)).reverse();
+
+    function computeStage(list) {
+      const rows = list.map((r, idx) => ({ ...r, rank: idx + 1 }));
+      const rankByPlayerId = {};
+      for (const r of rows) rankByPlayerId[r.playerId] = r.rank;
+      const r4 = rows[3] || null;
+      const r5 = rows[4] || null;
+      const cutoffScore = r4 ? r4.total : null;
+      const tied = new Set();
+      let hasCutoffTie = false;
+      for (let idx = 0; idx < Math.min(4, rows.length); idx++) {
+        const row = rows[idx];
+        const next = rows[idx + 1];
+        if (next && row.total === next.total && (row.tiebreakScore ?? null) === (next.tiebreakScore ?? null) &&
+            !(adjudicated.has(row.playerId) && adjudicated.has(next.playerId))) {
+          tied.add(row.playerId);
+          tied.add(next.playerId);
+          for (let k = idx + 2; k < rows.length; k++) {
+            const other = rows[k];
+            if (other.total !== row.total || (other.tiebreakScore ?? null) !== (row.tiebreakScore ?? null)) break;
+            tied.add(other.playerId);
+          }
+          if (idx === 3) hasCutoffTie = true;
+        }
+      }
+      const tiedPlayerIds = hasCutoffTie
+        ? [...tied].filter((pid) => rows.find((r) => r.playerId === pid)?.total === cutoffScore)
+        : [];
+      const fifthPlaceGap = r4 && r5 && !hasCutoffTie && r4.total > r5.total ? r4.total - r5.total : 0;
+      return {
+        rows,
+        rankByPlayerId,
+        cutoffScore,
+        qualifiedPlayerIds: rows.slice(0, 4).map((r) => r.playerId),
+        confirmedPlayerIds: rows.filter((r) => confirmedSet.has(r.playerId)).map((r) => r.playerId),
+        fifthPlaceGap,
+        tiedPlayerIds,
+        hasCutoffTie,
+      };
+    }
+
+    const stages = [computeStage(allRows.filter((r) => prevSet.has(r.playerId)))];
+    const included = new Set(previousIds);
+    for (const playerRow of batchOrder) {
+      included.add(playerRow.playerId);
+      stages.push(computeStage(allRows.filter((r) => included.has(r.playerId))));
+    }
+    return { batchOrder, stages };
+  }
+
+  function standingsTimeline(spec, legacySize) {
+    const isObj = spec && typeof spec === 'object';
+    const first = isObj ? !(spec.previous && spec.previous.length) : Boolean(spec);
+    const rawSize = isObj ? (Array.isArray(spec.ids) ? spec.ids.length : 0) : Math.max(1, Number(legacySize) || 1);
+    const { batchOrder, stages } = isObj && Array.isArray(spec.snapshot?.rows)
+      ? buildStandingsStages(spec)
+      : { batchOrder: [], stages: [] };
+    const size = batchOrder.length || rawSize;
+    const phases = [];
+    let cursor = 0;
+    const push = (type, duration, extra = {}) => {
+      const phase = { type, start: cursor, duration, ...extra };
+      phases.push(phase);
+      cursor += duration;
+      return phase;
+    };
+
+    if (first) {
+      push('group-focus', size <= 2 ? 900 : 1000);
+      push('score-reveal', 3050);
+      push('first-place', size <= 2 ? 1150 : 1300, { stageIndex: stages.length ? stages.length - 1 : 1 });
+      push('settle', 450, { stageIndex: stages.length ? stages.length - 1 : 1, fromOffset: 0, toOffset: 0 });
+    } else {
+      push('previous-board', 1700, { stageIndex: 0 });
+      push('group-focus', size <= 2 ? 1000 : 1150, { stageIndex: 0 });
+      push('score-reveal', 3050, { stageIndex: 0 });
+
+      const insertionModes = [];
+      for (let j = 1; j <= batchOrder.length; j++) {
+        const pid = batchOrder[j - 1].playerId;
+        const prev = stages[j - 1];
+        const next = stages[j];
+        const targetIdx = (next.rankByPlayerId[pid] || 1) - 1;
+        const tieChanged = next.hasCutoffTie !== prev.hasCutoffTie ||
+          next.tiedPlayerIds.join(',') !== prev.tiedPlayerIds.join(',');
+        let mode = 'normal';
+        if (prev.rows.length >= 4 && (targetIdx < 4 || targetIdx === 4 || tieChanged)) {
+          mode = targetIdx < 4 ? 'cutoff' : 'fifth';
+        }
+        insertionModes.push({ pid, mode, targetIdx });
+      }
+
+      let boardOffset = 0;
+      let inFocus = false;
+      let focusKind = null;
+      for (let idx = 0; idx < insertionModes.length; idx++) {
+        const j = idx + 1;
+        const { pid, mode, targetIdx } = insertionModes[idx];
+        const remainingCount = insertionModes.length - j;
+        if (mode !== 'normal') {
+          if (!inFocus) {
+            const enterDur = 560 + (boardOffset > 0 ? Math.min(440, boardOffset * 50) : 0);
+            push('focus-enter', enterDur, {
+              mode,
+              stageIndex: j - 1,
+              remainingCount: insertionModes.length - idx,
+              fromOffset: boardOffset,
+              toOffset: 0,
+            });
+            boardOffset = 0;
+            inFocus = true;
+            focusKind = mode;
+          } else if (focusKind === 'fifth' && mode === 'cutoff') {
+            push('focus-morph', 320, { stageIndex: j - 1, remainingCount: insertionModes.length - idx });
+            focusKind = 'cutoff';
+          }
+          const insertDur = mode === 'cutoff' ? 2050 : 1850;
+          push('insert-player', insertDur, {
+            playerId: pid,
+            mode,
+            focusKind,
+            stageIndex: j,
+            remainingCount,
+            fromOffset: 0,
+            toOffset: 0,
+            scrollDuration: 0,
+          });
+          const nextMode = insertionModes[idx + 1]?.mode;
+          if (!nextMode || nextMode === 'normal') {
+            push('focus-exit', 750, { focusKind, stageIndex: j, remainingCount });
+            inFocus = false;
+            focusKind = null;
+          }
+        } else {
+          const totalRows = stages[j]?.rows.length || 0;
+          const visibleLower = remainingCount > 0 ? 3 : 4;
+          const maxOffset = Math.max(0, totalRows - (4 + visibleLower));
+          const targetOffset = targetIdx < 4 + visibleLower
+            ? 0
+            : Math.max(0, Math.min(maxOffset, targetIdx - (4 + Math.min(2, visibleLower - 1))));
+          const scrollDuration = targetOffset !== boardOffset
+            ? Math.min(1400, 450 + Math.abs(targetOffset - boardOffset) * 75)
+            : 0;
+          push('insert-player', scrollDuration + 1750, {
+            playerId: pid,
+            mode: 'normal',
+            stageIndex: j,
+            remainingCount,
+            fromOffset: boardOffset,
+            toOffset: targetOffset,
+            scrollDuration,
+          });
+          boardOffset = targetOffset;
+        }
+      }
+
+      if (!batchOrder.length) {
+        for (let k = 0; k < size; k++) {
+          push('insert-player', 1750, { playerId: null, mode: 'normal', stageIndex: k + 1, remainingCount: size - k - 1, fromOffset: 0, toOffset: 0, scrollDuration: 0 });
+        }
+      }
+
+      const settleDur = boardOffset > 0 ? Math.min(1200, 500 + boardOffset * 70) : 550;
+      push('settle', settleDur, { stageIndex: stages.length ? stages.length - 1 : size, fromOffset: boardOffset, toOffset: 0 });
+    }
+
+    function getPhase(elapsed) {
+      if (!phases.length) return null;
+      if (elapsed <= 0) return phases[0];
+      for (const phase of phases) {
+        if (elapsed < phase.start + phase.duration) return phase;
+      }
+      return phases[phases.length - 1];
+    }
+
+    return { first, size, batchOrder, stages, phases, end: cursor, getPhase };
   }
 
   // Time is shared across OBS and the desk. Smoothstep starts and ends at rest.
@@ -106,6 +287,15 @@
     const elapsed = Math.min(hold + duration, Math.max(0, saved + (running ? now - board.startedAt : 0)));
     const t = Math.max(0, (elapsed - hold) / duration);
     return { elapsed, hold, duration, distance, offset: distance * t * t * (3 - 2 * t) };
+  }
+
+  function standingsReducedOffset(clock) {
+    if (!clock || clock.distance <= 0 || clock.elapsed < clock.hold) return 0;
+    if (clock.elapsed >= clock.hold + clock.duration) return clock.distance;
+    const pages = Math.ceil(clock.distance / 4);
+    const stepMs = clock.duration / pages;
+    const page = Math.min(pages, 1 + Math.floor((clock.elapsed - clock.hold) / stepMs));
+    return Math.min(clock.distance, page * 4);
   }
 
   function formatScore(n) {
@@ -321,8 +511,10 @@
     sumJudgements,
     computeScoreFromJudgements,
     previousTrackTotal,
+    buildStandingsStages,
     standingsTimeline,
     standingsScroll,
+    standingsReducedOffset,
     formatScore,
     formatScoreDiff,
     computeGrade,

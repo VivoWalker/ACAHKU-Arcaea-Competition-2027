@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
 import { loadStaffAccess, mayAct } from '../lib/staff-access.js';
+import { ScoreRules } from '../lib/load-umd.js';
 
 const productionStep = vm.runInNewContext(readFileSync(new URL('../public/control/workflow.js', import.meta.url), 'utf8') + '\nproductionStep');
 const step = s => productionStep(buildOperatorState(s));
@@ -142,7 +143,9 @@ test('qualifier production cues a complete batch before calling the next group',
     const board = buildPublicState(s).broadcast.standings;
     assert.deepEqual(board.reveal.ids, group.players.map(p => p.id));
     assert.deepEqual(board.reveal.previous, groups.slice(0, group.groupIndex).flatMap(g => g.players.map(p => p.id)).reverse());
-    assert.equal(board.startedAt - board.reveal.start, [4900, 11150, 9400][group.groupIndex]);
+    const expectedDur = ScoreRules.standingsTimeline(board.reveal).end;
+    assert.equal(board.startedAt - board.reveal.start, expectedDur);
+    assert.ok(expectedDur > 0 && expectedDur < 20000);
     assert.equal(step(s).standingsView, undefined);
     const skip = applyAction(s, { ...reveal, standingsView: 'skip' }, { now: 20000 });
     assert.equal(skip.broadcast.standings.reveal, undefined);
