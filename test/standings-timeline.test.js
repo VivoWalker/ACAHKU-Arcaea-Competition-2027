@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ScoreRules } from '../lib/load-umd.js';
@@ -257,5 +259,38 @@ test('Reduced standings reveal each score, total and placement only at its live 
         ph.scrollDuration ? ph.scrollDuration + 1280 : 1380;
       assert.equal(delays(ph)[0], expected);
     }
+  }
+});
+
+test('standings preserve the cutoff and tied rows at the reveal handoff', () => {
+  const window = {};
+  runInNewContext(readFileSync(new URL('../public/overlay/standings.js', import.meta.url), 'utf8'), { window });
+  for (const tied of [true, false]) {
+    const rows = Array.from({ length: 6 }, (_, i) => makeSnapshotRow('p' + i, i + 1,
+      30000000 - (tied && i === 4 ? 3 : i) * 10000, { rank: i + 1 }));
+    const snapshot = { rows, eligible: 6, confirmed: [], adjudicated: [],
+      hasCutoffTie: tied, tiedPlayerIds: tied ? ['p3', 'p4'] : [] };
+    const reveal = { round: 'stage1', start: 100, ids: ['p4', 'p5'],
+      previous: ['p0', 'p1', 'p2', 'p3'], snapshot };
+    const st = {
+      qualifier: { stage1Songs: [] },
+      derived: { qualifierRankings: { stage1: snapshot } },
+      broadcast: { standings: { reveal, completedOnly: true } },
+    };
+    const renderAt = time => window.StandingsBoard.render(st, {
+      R: ScoreRules, now: () => time, esc: String, score: String, title: String,
+      qualifierInfo: () => ({ round: 'stage1', songs: [] }),
+      top: () => '', matchLevel: () => '', rounds: { stage1: 'Stage 1' },
+    });
+    const end = reveal.start + ScoreRules.standingsTimeline(reveal).end;
+    const before = renderAt(end - 1);
+    const after = renderAt(end);
+    assert.match(before, /class="qs-arena"/);
+    assert.doesNotMatch(after, /class="qs-arena"/);
+    const finalRows = html => html.split(/<div class="qs-final"[^>]*>/)[1];
+    assert.equal(finalRows(before), finalRows(after));
+    assert.equal(after.includes('class="qs-cut tie"'), tied);
+    assert.equal(after.match(/<small>Tiebreak<\/small>/g)?.length ?? 0, tied ? 2 : 0);
+    if (!tied) assert.match(after, /<small>−10'000<\/small>/);
   }
 });

@@ -167,7 +167,7 @@
     return now() < cue.start + timeline.end;
   }
 
-  function renderFinalRow(r, opts, ctx) {
+  function renderRow(r, opts, ctx, animated = false) {
     const { hasCutoffTie, tiedPlayerIds, cutoff, confirmed, canQualify } = opts;
     const { esc, title, score, player, checkIn, st } = ctx;
     const tie = hasCutoffTie && tiedPlayerIds.includes(r.playerId) && r.total === cutoff?.total;
@@ -185,31 +185,20 @@
               : '';
     const checkText = r.checkInNo != null ? '#' + r.checkInNo : checkIn(player(st, r.playerId));
     const totalAttr = r.songsPlayed && !r.dq ? r.total : '';
-    const totalText = r.dq || !r.songsPlayed ? '—' : score(r.total);
-    return `<div class="qs-row qs-grid ${r.dq ? 'dq' : tie ? 'tie' : canQualify && r.rank <= 4 && r.songsPlayed ? 'above' : ''}"
-        data-id="${esc(r.playerId)}" data-rank="${r.rank}"
+    const totalText = animated ? '' : totalAttr === '' ? '—' : score(r.total);
+    const state = r.dq ? 'dq' : tie ? 'tie' : canQualify && r.rank <= 4 && r.songsPlayed ? 'above' : '';
+    const rank = r.dq || !r.songsPlayed ? '–' : String(r.rank).padStart(2, '0');
+    // Keep identical grid cells across the handoff. Only the arena needs a
+    // second rank and sweep, and it must not expose the final values early.
+    return `<div class="qs-row qs-grid ${animated ? 'qs-plate' : state}"
+        data-id="${esc(r.playerId)}" ${animated ? '' : `data-rank="${r.rank}"`}
         data-tb="${r.tiebreakScore ?? ''}" data-confirmed="${confirmed.has(r.playerId) ? '1' : ''}">
-      <i>${r.dq || !r.songsPlayed ? '–' : String(r.rank).padStart(2, '0')}</i>
+      <div class="qs-rank"><span class="rank-old">${animated ? '' : rank}</span>${animated ? '<span class="rank-new"></span>' : ''}</div>
       <div class="qs-player"><b>${esc(checkText)}</b>${title(r.name)}</div>
-      ${r.scores.map((value) => `<div class="qs-score">${score(value)}</div>`).join('')}
+      ${r.scores.map((value, i) => `<div class="qs-score" data-track="${i}">${animated ? '' : score(value)}</div>`).join('')}
       <output data-total="${totalAttr}">${totalText}</output>
-      <small>${status}</small>
-    </div>`;
-  }
-
-  function renderArenaPlate(r, confirmed, ctx) {
-    const { esc, title, player, checkIn, st } = ctx;
-    const checkText = r.checkInNo != null ? '#' + r.checkInNo : checkIn(player(st, r.playerId));
-    return `<div class="qs-row qs-grid qs-plate ${r.dq ? 'dq' : ''}"
-        data-id="${esc(r.playerId)}" data-tb="${r.tiebreakScore ?? ''}" data-confirmed="${confirmed.has(r.playerId) ? '1' : ''}">
-      <div class="qs-rank"><span class="rank-old"></span><span class="rank-new"></span></div>
-      <div class="qs-player"><b>${esc(checkText)}</b>${title(r.name)}</div>
-      <div class="qs-score" data-track="0"></div>
-      <div class="qs-score" data-track="1"></div>
-      <div class="qs-score" data-track="2"></div>
-      <output data-total="${r.songsPlayed && !r.dq ? r.total : ''}"></output>
-      <small></small>
-      <div class="qs-sweep"></div>
+      <small>${animated ? '' : status}</small>
+      ${animated ? '<div class="qs-sweep"></div>' : ''}
     </div>`;
   }
 
@@ -256,13 +245,13 @@
       confirmed: confirmedList,
       rows,
     });
-    const cut = '<div class="qs-cut"><b>Top 4</b></div>';
+    const cut = `<div class="qs-cut${hasCutoffTie ? ' tie' : ''}"><b>Top 4</b></div>`;
     const arenaCut = '<div class="qs-cut qs-arena-cut"><b>Top 4</b></div>';
     const arena = active
       ? `<div class="qs-arena">
           <div class="qs-mist"></div>
           ${arenaCut}
-          ${rows.map((r) => renderArenaPlate(r, confirmed, { ...ctx, st })).join('')}
+          ${rows.map((r) => renderRow(r, rowOpts, { ...ctx, st }, true)).join('')}
         </div>`
       : '';
     const finalStyle = active ? ' style="opacity:0;pointer-events:none"' : '';
@@ -280,9 +269,9 @@
         </div>
         ${arena}
         <div class="qs-final"${finalStyle}>
-          ${rows.slice(0, 4).map((r) => renderFinalRow(r, rowOpts, { ...ctx, st })).join('')}
+          ${rows.slice(0, 4).map((r) => renderRow(r, rowOpts, { ...ctx, st })).join('')}
           ${finished >= 4 ? cut : ''}
-          <div class="qs-window"><div class="qs-roll">${rows.slice(4).map((r) => renderFinalRow(r, rowOpts, { ...ctx, st })).join('')}</div></div>
+          <div class="qs-window"><div class="qs-roll">${rows.slice(4).map((r) => renderRow(r, rowOpts, { ...ctx, st })).join('')}</div></div>
           ${!rows.length ? '<p>Awaiting players</p>' : ''}
         </div>
       </div>
@@ -1248,8 +1237,11 @@
           const rankCross = newIdx !== oldIdx ? smoothstep((gapP - 0.35) / 0.50) : 0;
           const prevBadge = pInfo.status;
           const nextBadge = nInfo ? nInfo.status : '';
-          let badgeText = gapP < 0.5 ? prevBadge : nextBadge;
-          let badgeAlpha = prevBadge !== nextBadge ? Math.abs(1 - 2 * smoothstep((gapP - 0.2) / 0.6)) : 1;
+          // The tie label should appear in sync with the tint, not while
+          // the challenger is still waiting above the cutoff.
+          const badgeP = nInfo?.tied ? impactP : smoothstep((gapP - 0.2) / 0.6);
+          let badgeText = badgeP < 0.5 ? prevBadge : nextBadge;
+          let badgeAlpha = prevBadge !== nextBadge ? Math.abs(1 - 2 * badgeP) : 1;
           if (newIdx === 4 && oldIdx !== 4 && !nextTied && nInfo && Number.isFinite(nextStage?.fifthPlaceGap) && nextStage.fifthPlaceGap > 0) {
             const gapCountP = clamp01((localT - (flyEnd - 80)) / 420);
             // Do not flash the final deficit before its count-up starts.
@@ -1263,8 +1255,8 @@
           if (nInfo && nextTied && nInfo.tied) tiedWeight = lerp(pInfo.tied, 1, impactP);
           else if (pInfo.tied) tiedWeight = lerp(pInfo.tied, nInfo?.tied || 0, impactP);
 
-          const isCutPair = nextTied ? tiedWeight > 0.3 : (oldIdx === 3 || newIdx === 3) && phase.mode === 'fifth';
-          const totalGlow = nextTied ? (isCutPair ? impactP * 0.75 : 0) : (isCutPair ? impactP * 0.75 * tailFade : 0);
+          const isCutPair = nextTied ? nInfo?.tied : (oldIdx === 3 || newIdx === 3) && phase.mode === 'fifth';
+          const totalGlow = isCutPair ? impactP * 0.75 * tailFade : 0;
 
           rowShiftMap.set(id, {
             y: curY,
@@ -1345,7 +1337,7 @@
           activePs.highlight = (1 - sweepP) * 0.9;
           activePs.qualified = chalQualified;
           activePs.tied = chalTied;
-          activePs.totalGlow = activeNextInfo.tied ? impactP * 0.75 : (targetIdx < 4 ? impactP * 0.5 * tailFade : 0);
+          activePs.totalGlow = activeNextInfo.tied ? impactP * 0.75 * tailFade : (targetIdx < 4 ? impactP * 0.5 * tailFade : 0);
           activePs.scoreCellAlphas = [scoreA, scoreA, scoreA];
           activePs.totalValue = activeNextInfo.row.dq ? null : activeNextInfo.row.total;
           activePs.totalAlpha = 1;
@@ -1354,7 +1346,7 @@
           activePs.rankAlpha = flyP > 0.35 ? 1 : 0;
           activePs.rankCross = smoothstep((flyP - 0.35) / 0.50);
           activePs.badgeText = chalBadge;
-          activePs.badgeAlpha = chalBadgeA;
+          activePs.badgeAlpha = activeNextInfo.tied ? Math.max(0, 2 * impactP - 1) : chalBadgeA;
           activePs.zIndex = 50;
           activePs.isFocused = true;
           if (sweepP > 0 && sweepP < 1) {
@@ -1695,7 +1687,7 @@
             cel.textContent = txt;
           }
           cel.style.opacity = (ps.scoreCellAlphas[col] * Math.max(0, 1 - ps.rail * 2.5)).toFixed(3);
-          cel.style.transform = `translateY(${ps.scoreCellY[col].toFixed(2)}px) scale(${ps.scoreCellScale[col].toFixed(4)})`;
+          cel.style.transform = ps.scoreCellY[col] === 0 && ps.scoreCellScale[col] === 1 ? '' : `translateY(${ps.scoreCellY[col].toFixed(2)}px) scale(${ps.scoreCellScale[col].toFixed(4)})`;
         }
 
         const totalTxt = ps.totalPlaceholder ? '—' : (row?.dq ? 'DQ' : ps.totalValue == null ? '—' : score(ps.totalValue));
@@ -1884,6 +1876,7 @@
       lastBoard.offset = offset;
       roll.style.transform = 'translate3d(0,' + (-offset * rowHeight) + 'px,0)';
       const fade = Math.max(0, Math.min(1, offset * 2, (clock.distance - offset) * 2));
+      roll.parentElement.classList.toggle('is-scrolling', fade > 0);
       roll.parentElement.style.setProperty('--fade', fade * rowHeight * 0.85 + 'px');
       for (const item of moving) {
         const { el, layer, prior, next, output, prevOutput, current, y, climbing, changedRank, oldRank } = item;
