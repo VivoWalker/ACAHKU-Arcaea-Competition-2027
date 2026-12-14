@@ -42,6 +42,8 @@ const ROUTE_ALIASES = new Map([
   ['/overlay', 'overlay.html'],
   ['/overlay/', 'overlay.html'],
   ['/overlay/live', 'overlay/live.html'],
+  ['/overlay/start', 'overlay/start.html'],
+  ['/overlay/intermission', 'overlay/intermission.html'],
   ['/control', 'control/index.html'],
   ['/control/', 'control/index.html'],
   ['/scorekeeper', 'scorekeeper/index.html'],

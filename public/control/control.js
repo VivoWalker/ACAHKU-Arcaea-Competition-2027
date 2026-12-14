@@ -59,11 +59,77 @@
     updateWaitLabels();
   }
 
+  function formatClock(totalSeconds) {
+    const secs = Math.max(0, totalSeconds);
+    if (secs >= 3600) {
+      const h = Math.floor(secs / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      const s = secs % 60;
+      return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    return `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+  }
+
   function updateWaitLabels() {
     for (const label of document.querySelectorAll('[data-wait-until]')) {
       const seconds = Math.max(0, Math.ceil((Number(label.dataset.waitUntil) - Date.now()) / 1000));
       label.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     }
+    for (const label of document.querySelectorAll('[data-standby-until]')) {
+      const until = label.dataset.standbyUntil;
+      if (!until) {
+        label.textContent = '未設定';
+        continue;
+      }
+      const seconds = Math.max(0, Math.ceil((Number(until) - serverNow()) / 1000));
+      label.textContent = seconds > 0
+        ? `倒數中 · ${formatClock(seconds)}`
+        : `已到零 · ${label.dataset.standbyScene === 'start' ? 'Starting soon' : 'Resuming soon'}`;
+    }
+  }
+
+  function standbyTimerForm(scene, heading, idSuffix = '') {
+    const timer = state.broadcast?.standbyTimers?.[scene];
+    const until = Number.isFinite(timer?.targetAt) ? String(timer.targetAt) : '';
+    const defMin = scene === 'start' ? 10 : 15;
+    return `<form id="standbyTimer-${scene}${idSuffix}" class="standby-timer inline-form" data-standby-form="${scene}">
+      <div class="standby-timer-head">
+        <strong>${esc(heading)}</strong>
+        <span class="standby-timer-status" data-standby-until="${until}" data-standby-scene="${scene}"></span>
+      </div>
+      <div class="actions">
+        <label class="field">分<input type="number" name="minutes" min="0" max="720" step="1" value="${defMin}" required></label>
+        <label class="field">秒<input type="number" name="seconds" min="0" max="59" step="1" value="0" required></label>
+        <button type="submit" class="btn primary">開始倒數</button>
+        <button type="button" class="btn" data-clear-standby="${scene}"${until ? '' : ' disabled'}>取消倒數</button>
+      </div>
+    </form>`;
+  }
+
+  function bindStandbyTimerForms(root) {
+    for (const form of root.querySelectorAll('[data-standby-form]')) {
+      const scene = form.dataset.standbyForm;
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        const fd = new FormData(form);
+        if (await postAction('set-standby-timer', {
+          scene,
+          minutes: Number(fd.get('minutes')),
+          seconds: Number(fd.get('seconds')),
+        })) {
+          showToast(scene === 'start' ? '已啟動開場倒數。' : '已啟動休息倒數。');
+        }
+      };
+      const clearBtn = form.querySelector('[data-clear-standby]');
+      if (clearBtn) {
+        clearBtn.onclick = async () => {
+          if (await postAction('clear-standby-timer', { scene })) {
+            showToast(scene === 'start' ? '已取消開場倒數。' : '已取消休息倒數。');
+          }
+        };
+      }
+    }
+    updateWaitLabels();
   }
 
   function tiebreakPicker(id, label) {
@@ -550,9 +616,10 @@
         <button class="btn" data-cue="intermission">顯示休息畫面</button>
         <button class="btn" data-cue="bracket">繼續雙淘汰賽 →</button>
         ${activeTab === 'intermission' ? '<button class="btn" data-jump="trailer">Arcaea 預告 →</button>' : ''}
-        </div>${activeTab === 'intermission' ? `<form id="restNote">${field('Intermission message','intermissionNote',state.broadcast.intermissionNote)}<button class="btn">Save message</button></form>` : ''}
+        </div>${activeTab === 'intermission' ? `${standbyTimerForm('intermission', '休息倒數')}<form id="restNote">${field('Intermission message','intermissionNote',state.broadcast.intermissionNote)}<button class="btn">Save message</button></form>` : ''}
         ${StudioMedia.render(state,activeTab)}`;
       if ($('restNote')) $('restNote').onsubmit = saveForm('set-broadcast-options');
+      bindStandbyTimerForms(ctx);
       StudioMedia.bind(ctx, postAction, showToast);
       return;
     }
@@ -576,6 +643,12 @@
       <div class="actions"><button class="btn" data-jump="${qualifier ? 'qualifiers' : 'bracket'}">${qualifier ? 'Qualifiers' : 'Bracket'}</button>
       ${qualifier ? '' : '<button class="btn" data-jump="songs">Song selection</button>'}
       <button class="btn" data-cue="${qualifier ? 'qualifier-waiting' : 'double-elimination-waiting'}">準備畫面</button></div>`;
+    if (state.scene === 'start' || state.scene === 'intermission') {
+      const box = document.createElement('div');
+      box.innerHTML = standbyTimerForm(state.scene, state.scene === 'start' ? '開場倒數' : '休息倒數');
+      ctx.append(box);
+      bindStandbyTimerForms(box);
+    }
     if (qualifier) {
       const controls = document.createElement('div');
       controls.className = 'actions';
@@ -663,6 +736,7 @@
       <label class="field">Transition<select id="transition">${options(['shutter','crystal-beam','cut'],b.transition)}</select></label>
       <button class="btn" id="testTransition">Run transition</button>
       <button class="btn" id="frames">${b.showCaptureFrames ? 'Hide' : 'Show'} capture frames</button></div>
+      ${standbyTimerForm('start', '開場倒數', '-adv')}
       <form id="processing" class="actions">${field('Processing message','processingMessage',b.processingMessage)}
         <button class="btn">Save message</button></form>`;
     $('theme').onchange = e => postAction('set-theme',{theme:e.target.value});
@@ -670,6 +744,7 @@
     $('testTransition').onclick = () => postAction('trigger-transition',{transition:b.transition});
     $('frames').onclick = () => postAction('set-broadcast-options',{showCaptureFrames:!b.showCaptureFrames});
     $('processing').onsubmit = saveForm('set-broadcast-options');
+    bindStandbyTimerForms($('displayOptions'));
     $('sceneCueGroups').innerHTML = Object.entries(StudioScenes).map(([group, scenes]) =>
       `<div><h3>${group}</h3><div class="actions">${Object.entries(scenes).map(([id,label]) =>
         `<button class="btn${id === state.scene ? ' active' : ''}" data-cue="${id}">${label}</button>`).join('')}</div></div>`).join('');
