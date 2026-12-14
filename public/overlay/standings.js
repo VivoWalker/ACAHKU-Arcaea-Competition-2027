@@ -61,7 +61,6 @@
   const RAIL_W = 560;
   const RAIL_GAP = 48;
   const RAIL_Y = 736;
-  const STAGE_READY_Y = 148;
   const CUTLINE_TRANSITION_RANGE = 46;
 
   let revealFrame = 0;
@@ -447,6 +446,22 @@
     const total = waitingIds.length * RAIL_W + (waitingIds.length - 1) * RAIL_GAP;
     const startX = (arenaW - total) * 0.5;
     return { x: startX + idx * (RAIL_W + RAIL_GAP), y: RAIL_Y };
+  }
+
+  function computeNormalReadyY({ fromScoreReveal, targetIdx, hasTop4, drawY, finalDestY, lowerTop }) {
+    if (targetIdx >= 4) {
+      const lowerMinY = hasTop4 ? lowerTop + 16 : 350;
+      const lowerStageY = Math.max(lowerMinY, Math.min(580, finalDestY - 116));
+      if (!fromScoreReveal) return lowerStageY;
+      if (drawY <= finalDestY) {
+        return Math.min(finalDestY, Math.max(drawY, lowerStageY));
+      }
+      return lerp(drawY, finalDestY, 0.35);
+    }
+    if (fromScoreReveal) {
+      return lerp(drawY, finalDestY, 0.35);
+    }
+    return Math.min(360, finalDestY + 80);
   }
 
   function playBatch(board, cue, timeline, st, ctx, onDone) {
@@ -1441,15 +1456,25 @@
         const activePs = states.get(activeId);
         if (activePs && activeNextInfo) {
           const destY = targetIdx < 4 ? targetIdx * ROW_H : LOWER_TOP + (targetIdx - 4 - curOffset) * ROW_H;
-          const readyY = !fromScoreReveal && targetIdx >= 4
-            ? Math.max(350, Math.min(500, destY - 78))
-            : (scrollDur > 0 && fromScoreReveal ? 260 : STAGE_READY_Y);
+          const finalDestY = targetIdx < 4
+            ? targetIdx * ROW_H
+            : LOWER_TOP + (targetIdx - 4 - (phase.toOffset || 0)) * ROW_H;
+          const drawY = fromScoreReveal
+            ? (focusStack.ys[drawIds.indexOf(activeId)] ?? ARENA_H * 0.4)
+            : RAIL_Y;
+          const readyY = computeNormalReadyY({
+            fromScoreReveal,
+            targetIdx,
+            hasTop4: Boolean(prevStage && prevStage.rows.length >= 4),
+            drawY,
+            finalDestY,
+            lowerTop: LOWER_TOP,
+          });
           let srcX = 0;
           let srcY = readyY;
           let srcTall = 0.25;
           let srcRail = 0;
           if (fromScoreReveal) {
-            const drawY = focusStack.ys[drawIds.indexOf(activeId)] ?? ARENA_H * 0.4;
             const liftReady = smoothstep((localT - 190) / 340);
             srcX = 0;
             srcY = lerp(drawY, readyY, liftReady);
@@ -1468,7 +1493,8 @@
           const pulse = sweepP > 0 && sweepP < 1 ? 0.008 * Math.sin(Math.PI * sweepP) : 0;
           const readyScale = flyP > 0 ? lerp(1.03, 1, flyP) : lerp(1, 1.03, smoothstep(localT / 280));
           activePs.visible = true;
-          activePs.x = flyP > 0 ? srcX * (1 - flyP) - 16 * Math.sin(Math.PI * flyP) : srcX;
+          const arcAmp = Math.min(16, Math.abs(destY - srcY) * 0.2);
+          activePs.x = flyP > 0 ? srcX * (1 - flyP) - arcAmp * Math.sin(Math.PI * flyP) : srcX;
           activePs.y = lerp(srcY, destY, flyP);
           activePs.scale = readyScale + pulse;
           activePs.opacity = 1;
