@@ -902,26 +902,27 @@
       const p = entry && player(st, entry.playerId);
       return `<div class="award-person">${p ? `<b>${esc(checkIn(p))}</b>` : ''}${title(p?.name || 'TBD')}</div>`;
     };
-    const medal = rank => {
-      const place = ['1st', '2nd', '3rd'][rank - 1];
-      const prize = prizes[rank - 1];
-      return `<article class="award award-${rank}">
-        <div class="award-medal">${rank}</div>
-        <div class="award-label">${title(prize?.label || place)}</div>
-        ${person(standings.find(row => row.place === place))}
-        <p>${esc(prize?.prize || '')}</p>
-      </article>`;
-    };
-    const group = (place, count) => {
+    const group = (place, count, prize) => {
       const rows = standings.filter(row => row.place === place);
-      return `<article><div class="award-place-label">${place}</div>
-        ${Array.from({ length: count }, (_, i) => person(rows[i])).join('')}</article>`;
+      return `<article class="${prize ? 'award-prize' : ''}">
+        <div class="award-place-label">${place}</div>
+        <div>${Array.from({ length: count }, (_, i) => person(rows[i])).join('')}
+          ${prize?.prize ? `<p>${esc(prize.prize)}</p>` : ''}
+        </div>
+      </article>`;
     };
     return `${top(st, 'Final Standings', 'Double Elimination')}
       <section class="awards">
-        <div class="podium">${[2, 1, 3].map(medal).join('')}</div>
-        <div class="award-places">${group('4th', 1)}${group('5th–6th', 2)}${group('7th–8th', 2)}</div>
-        ${prizes[3]?.prize ? `<p class="award-gift">${esc(prizes[3].place)}　·　${esc(prizes[3].prize)}</p>` : ''}
+        <div class="award-champion">
+          <div class="award-label">${title(prizes[0]?.label || 'Champion')}</div>
+          ${person(standings.find(row => row.place === '1st'))}
+          <p>${esc(prizes[0]?.prize || '')}</p>
+        </div>
+        <div class="award-places">
+          ${group('2nd', 1, prizes[1])}${group('3rd', 1, prizes[2])}
+          ${group('4th', 1)}${group('5th–6th', 2)}${group('7th–8th', 2)}
+          ${prizes[3]?.prize ? `<p class="award-gift">${esc(prizes[3].place)}　·　${esc(prizes[3].prize)}</p>` : ''}
+        </div>
       </section>`;
   }
 

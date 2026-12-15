@@ -986,89 +986,62 @@ img { display: block; object-fit: cover; }
 .track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
 .track-info p {font-size:26px;color:#62516d}
 
-/* Final standings: display elimination places, independent of bracket seeding. */
+/* Final standings use the Light backdrop and actual elimination places. */
 [data-scene="final-standings"] #sceneBg {
-  background:
-    linear-gradient(#21162f80,#21162fd9 42%,#21162fa6),
-    url('/assets/arcaea/bg/main_glass.png') center/cover,
-    radial-gradient(ellipse at 50% 25%,#d497783b,transparent 44%),
-    linear-gradient(#18102c35,#25173370 42%,#19102bee 78%),
-    url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover;
+  background:linear-gradient(105deg,#f5f1ff88,#fffafde8 48%,#f7f3ffde),
+    #faf6ff url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
 }
 [data-scene="final-standings"] .arc-topbar {font:400 28px var(--arc-font-ui)}
 [data-scene="final-standings"] .arc-topbar strong {font-weight:400}
 #sceneViewport .awards {
-  inset:62px 0 0;text-align:center;font:400 32px/1.2 var(--arc-font-ui);
-  background:linear-gradient(transparent 36%,#241630bb 53%,#21163399 63%,transparent 72%);
+  inset:62px 0 0;overflow:hidden;display:grid;grid-template-columns:816px 1fr;
+  color:#382143;font:400 32px/1.2 var(--arc-font-ui);
 }
-.awards .podium,.award-places {
-  display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:38px;padding:0 72px;
+.award-champion {position:relative;isolation:isolate;text-align:center;padding:500px 58px 0}
+.award-champion::before {
+  content:'';position:absolute;z-index:-1;inset:-80px -25px 0 -90px;
+  background:url('/assets/standby/framed-illustration.png') center bottom/cover no-repeat;
+  transform:rotate(175deg);
+  mask-image:linear-gradient(0deg,black 32%,transparent 70%),linear-gradient(90deg,transparent,black 21%);
+  mask-composite:intersect;
 }
-.awards .podium {height:655px}
-.award {
-  --metal:#d2eaff;--tint:#769ccc;--size:139px;
-  position:relative;padding-top:112px;isolation:isolate;
+.award-champion::after {
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(transparent 26%,#fffaff55 37%,#fffbffeb 62%,#f8f5ff99 86%,transparent);
 }
-.award-1 {--metal:#ffeab7;--tint:#ffc377;--size:182px;padding-top:56px}
-.award-3 {--metal:#ffc9b2;--tint:#eb8865}
-.award::before {
-  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
-  background:linear-gradient(transparent,color-mix(in srgb,var(--tint) 17%,transparent) 51%,transparent 95%);
-  clip-path:polygon(6% 0,94% 0,94% 69%,50% 100%,6% 69%);
+.award-champion .award-label {
+  display:flex;align-items:center;justify-content:center;gap:22px;
+  color:#54385c;font:400 66px var(--arc-font-score);text-shadow:0 0 8px white;
 }
-.award-medal {
-  height:270px;display:grid;place-items:center;isolation:isolate;position:relative;
-  font:400 108px/1 var(--arc-font-score);color:var(--metal);text-shadow:0 2px 6px #0d071a;
+.award-label .title {font:inherit}
+.award-label::before,.award-label::after {
+  content:'';height:2px;flex:1;background:linear-gradient(90deg,transparent,#8d5b91);
 }
-.award-1 .award-medal {
-  font-size:144px;
+.award-label::after {transform:scaleX(-1)}
+.award-person {display:flex;align-items:center;gap:20px}
+.award-person b {flex:none;color:#72547d;font:400 30px var(--arc-font-display)}
+.award-person .title {font:400 45px/1.25 var(--arc-font-ui)}
+.award-champion .award-person {
+  justify-content:center;flex-direction:column-reverse;gap:6px;height:168px;margin:12px 0 30px;
 }
-.award-1::after {
-  content:'';position:absolute;z-index:-1;inset:0;opacity:.78;
-  background:url('/assets/arcaea/fx/burst.png') center -70px/525px no-repeat;
-  mask-image:radial-gradient(circle at 50% 191px,black 115px,transparent 245px);
+.award-champion .award-person .title {font-size:96px;max-width:100%}
+.award-champion p {font-size:31px;color:#553e64}
+.award-places {padding:62px 70px 0 36px}
+.award-places article {
+  display:grid;grid-template-columns:176px 1fr;align-items:center;
+  border-bottom:1px solid #76568655;
 }
-.award-medal::before,.award-medal::after {
-  content:'';position:absolute;z-index:-1;width:var(--size);height:var(--size);
-  transform:rotate(45deg);border:3px solid var(--metal);
-  background:linear-gradient(135deg,#171028aa,#20142ffa 65%,#482750bb),
-    url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover;
-  box-shadow:inset 0 0 32px var(--tint),0 0 18px color-mix(in srgb,var(--tint) 55%,transparent);
-}
-.award-medal::after {
-  background:none;box-shadow:none;transform:rotate(45deg) scale(1.1);
-  border-width:1px;opacity:.75;outline:1px solid var(--metal);outline-offset:-17px;
-}
-.award-label,.award-place-label {
-  display:flex;align-items:center;justify-content:center;gap:20px;
-  color:var(--metal);font-size:35px;
-}
-.award-label .title {font:inherit;max-width:85%}
-.award-label::before,.award-label::after,.award-place-label::before,.award-place-label::after {
-  content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,currentColor);
-}
-.award-label::after,.award-place-label::after {transform:scaleX(-1)}
-.award-1 .award-label {font-size:46px;margin-top:26px}
-.award-person {
-  display:flex;align-items:center;justify-content:center;gap:18px;height:100px;padding-inline:20px;
-}
-.award-person b {flex:none;color:var(--metal);font:400 31px var(--arc-font-display)}
-.award-person .title {font:400 55px/1.3 var(--arc-font-ui);text-shadow:0 2px 6px #120922}
-.award-1 .award-person {height:120px}
-.award-1 .award-person .title {font-size:74px}
-.award p {font-size:27px;color:#ede3f6}
-.award-1 p {color:var(--metal)}
-.award-places {
-  --metal:#ddd0ef;background:linear-gradient(90deg,transparent,#1b122caa 14% 86%,transparent);
-  border-block:1px solid #ddd3ff44;padding-block:28px 36px;
-}
-.award-place-label {font-size:32px;margin:0 45px 18px}
-.award-places .award-person {height:74px}
-.award-places .title {font-size:40px}
-.award-places b {font-size:26px}
-.award-places article:first-child .award-person {height:148px}
-.award-gift {font-size:25px;line-height:78px;color:#d7cce8}
-
+.award-place-label {text-align:center;font:400 46px var(--arc-font-score);color:#694c78}
+.award-places .award-person {height:112px;justify-content:space-between;padding-right:34px}
+.award-places .award-person b {order:1}
+.award-places .award-person+.award-person {border-top:1px solid #76568633}
+.award-places .award-prize {height:148px;background:linear-gradient(90deg,transparent,#e6dcf488 32%,transparent)}
+.award-prize .award-person {height:78px}
+.award-prize .title {font-size:52px}
+.award-prize p {font-size:28px;color:#675575}
+.award-prize .award-place-label {font-size:62px}
+.award-places .award-prize:first-child {border-top:1px solid #76568655;background:linear-gradient(90deg,transparent,#d5e8fc88 32%,transparent)}
+.award-gift {font-size:26px;line-height:84px;color:#675575;text-align:center}
 
 /* One composited motion per layer. The FSM opens only after the covered frame. */
 #countdownLayer:not(:empty) {position:absolute;inset:0;z-index:10;background:#1a142579;display:grid;place-content:center;justify-items:center;gap:90px}
