@@ -126,29 +126,24 @@
     window.StandingsBoard.mount(viewport, standingsContext({ replaced }));
   }
 
+  function waitingContext() {
+    return {
+      R, M, esc, score,
+      top, title, art, matchLevel, chart, player, checkIn, rounds,
+      qualifierInfo,
+      cfg,
+      now,
+      fitLabels: fitMatchLabels,
+      getCurrentState: () => currentState,
+    };
+  }
+
+  function stopWaitingMotion() {
+    window.QualifierWaiting?.stop();
+  }
+
   function qualifierWaiting(st) {
-    const { group, round, songs } = qualifierInfo(st);
-    const rank = st.derived.qualifierRankings[round];
-    return `${top(st, 'Qualifiers  /  ' + rounds[round], group.label)}
-      <section class="qwait">
-        <div>
-          <h2>Up next</h2>
-          <div class="roster">${group.players.map((p, i) => `
-            <div>${portrait(p, i)}<div><span>#${esc(p.checkInNo)}　${ptt(p)}</span>${title(p.name)}</div></div>`
-          ).join('') || '<p>Awaiting players</p>'}</div>
-          <h2>Track list</h2>
-          ${songs.map((s, i) => songRow(s, 'Track 0' + (i + 1))).join('')}
-        </div>
-        <div>
-          <h2>Live standings <small>Top 4 advance</small></h2>
-          ${rank.rows.slice(0, 10).map((row, i) => `
-            <div class="rank-row ${row.advances ? 'above' : ''} ${i === 3 ? 'cutline' : ''}">
-              <b>${esc(row.rank)}</b>${title(row.name)}
-              <span>${row.dq ? 'DQ' : row.songsPlayed + ' / 3'}</span>
-              <strong class="number">${score(row.total)}</strong>
-            </div>`).join('') || '<p>Awaiting results</p>'}
-        </div>
-      </section>`;
+    return window.QualifierWaiting.render(st, waitingContext());
   }
 
   function qualifierMatch(st) {
@@ -229,7 +224,7 @@
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
-      '.qs .title, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
@@ -240,7 +235,13 @@
       const css = getComputedStyle(el);
       const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
       const ratio = (el.clientWidth - padding - 2) / (el.scrollWidth - padding);
-      return Math.max(el.closest('.link-gap') ? 14 : el.closest('.draw-player') ? 18 : 22, Math.floor(parseFloat(css.fontSize) * ratio));
+      const min = el.closest('.link-gap') ? 14
+        : el.closest('.qw-upnext-row') ? 28
+        : el.matches('.qw-track-meta p') ? 17
+        : el.closest('.qw-track-meta') ? 20
+        : el.closest('.draw-player') ? 18
+        : 22;
+      return Math.max(min, Math.floor(parseFloat(css.fontSize) * ratio));
     });
     labels.forEach((el, i) => {
       if (sizes[i]) el.style.fontSize = sizes[i] + 'px';
@@ -717,6 +718,11 @@
         window.StandingsBoard?.isRevealActive(viewport, currentState, cfg, now)) {
       return;
     }
+    if (renderedScene === 'qualifier-waiting' && viewport.querySelector('.qw')) {
+      window.QualifierWaiting.update(viewport, currentState, waitingContext());
+      renderedHtml = sceneHtml(currentState, renderedScene);
+      return;
+    }
 
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
@@ -724,12 +730,15 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       stopStandingsMotion();
+      stopWaitingMotion();
       viewport.innerHTML = html;
-      if (['qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;
     }
+    if (renderedScene === 'qualifier-waiting') window.QualifierWaiting.mount(viewport, waitingContext());
+    else stopWaitingMotion();
     if (renderedScene === 'qualifier-standings') animateStandings(replaced);
     else stopStandingsMotion();
     const covered = transition.getState() === 'COVERED';
