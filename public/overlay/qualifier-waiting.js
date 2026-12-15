@@ -188,7 +188,7 @@
       <div class="qs-player">
         <b${badge.length >= 4 ? ' class="is-long"' : ''}>${esc(badge)}</b>
         ${title(r.name)}
-        ${r.status ? `<em class="qw-status">${esc(r.status)}</em>` : ''}
+        ${r.status ? `<small class="qw-status">${esc(r.status)}</small>` : ''}
       </div>
       <output>${score(r.total)}</output>
     </div>`;

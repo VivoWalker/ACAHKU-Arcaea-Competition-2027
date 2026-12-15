@@ -289,7 +289,7 @@ test('QualifierWaiting.render enforces no PTT, no score gap, no truncation, song
   let tiePub = buildPublicState(tieState);
   let tieHtml = QW.render(tiePub, makeCtx(tiePub));
   assert.match(tieHtml, /class="qs-cut tie"/);
-  assert.equal((tieHtml.match(/class="qw-status">Tiebreak<\/em>/g) || []).length, 2);
+  assert.equal((tieHtml.match(/<small class="qw-status">Tiebreak<\/small>/g) || []).length, 2);
   assert.equal((tieHtml.match(/class="qs-row qw-row above"/g) || []).length, 3);
   assert.equal((tieHtml.match(/class="qs-row qw-row tie"/g) || []).length, 2);
 
