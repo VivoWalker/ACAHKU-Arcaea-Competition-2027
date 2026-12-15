@@ -184,6 +184,27 @@ img { display: block; object-fit: cover; }
 #sceneViewport .standby-scene.is-soon .sb-timer-soon { opacity: 1; visibility: visible; }
 #sceneViewport .standby-scene.is-notimer .sb-timer-run,
 #sceneViewport .standby-scene.is-notimer .sb-timer-soon { opacity: 0; visibility: hidden; display: none; }
+/* Shift the schedule together before showing the opening countdown. */
+#sceneViewport .standby-scene.is-opening :is(.sb-date,.sb-notimer) {
+  transition: transform 760ms cubic-bezier(.4,0,.2,1) 320ms;
+}
+#sceneViewport .is-opening:not(.is-notimer) :is(.sb-date,.sb-notimer) {
+  transform: translateY(calc(-50% + 134px));
+  transition-delay: 0ms;
+}
+/* Keep the last digits mounted through the reverse fade. */
+#sceneViewport .standby-scene.is-opening :is(.sb-timer-run,.sb-timer-soon) {
+  display: block;
+  transition: opacity 320ms ease, visibility 0s linear 320ms;
+}
+#sceneViewport .is-opening.is-running .sb-timer-run,
+#sceneViewport .is-opening.is-soon .sb-timer-soon {
+  transition: opacity 430ms ease 610ms, visibility 0s linear 610ms;
+}
+#sceneViewport .standby-scene.is-opening .sb-timer-label { top: 47%; }
+#sceneViewport .standby-scene.is-opening .sb-timer-clock { top: 55%; }
+#sceneViewport .standby-scene.is-opening .sb-timer-clock:not(.is-hms) { font-size: 106px; }
+#sceneViewport .standby-scene.is-opening .sb-timer-soon { top: 54%; }
 #sceneViewport .standby-scene [hidden] { display: none !important; }
 
 #sceneViewport .standby-scene .sb-logos {
@@ -211,26 +232,10 @@ img { display: block; object-fit: cover; }
   transform: scale(1.12);
 }
 #sceneViewport .standby-scene .sb-date {
-  top: 49%;
+  top: 53.5%;
   font: 400 36px/1.2 var(--arc-font-ui);
   letter-spacing: .08em;
 }
-#sceneViewport .standby-scene.is-opening .sb-footer {
-  top: 77.5%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  max-width: 760px;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-  font: 400 26px/1.3 var(--arc-font-ui);
-  color: #503761;
-}
-#sceneViewport .standby-scene.is-opening.is-notimer .sb-footer { display: none; }
-#sceneViewport .standby-scene.is-opening:not(.is-notimer) .sb-notimer { display: none; }
-#sceneViewport .standby-scene.is-opening.is-notimer .sb-date { top: 53.5%; }
 #sceneViewport .standby-scene.is-opening .sb-notimer {
   top: 63%;
   display: flex;
