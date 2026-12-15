@@ -334,6 +334,184 @@
     return clock?.reducedPage?.offset ?? 0;
   }
 
+  function waitingStandingsScroll(startedAt, count, now) {
+    const smooth = (v) => {
+      const x = Math.max(0, Math.min(1, v));
+      return x * x * (3 - 2 * x);
+    };
+    const holdStart = 5000;
+    const holdEnd = 3000;
+    const fadeOut = 450;
+    const reset = 80;
+    const fadeIn = 450;
+    const distance = Math.max(0, (Number(count) || 0) - 8);
+    if (distance <= 0) {
+      return {
+        active: false,
+        phase: 'static',
+        cycle: 0,
+        cycleElapsed: 0,
+        cycleDuration: 0,
+        holdStart,
+        scrollDuration: 0,
+        holdEnd,
+        fadeOut,
+        reset,
+        fadeIn,
+        distance: 0,
+        offset: 0,
+        opacity: 1,
+        maskFade: 0,
+        reducedOffset: 0,
+        reducedPages: [0],
+        reducedCycleDuration: 0,
+        nextChangeIn: null,
+        reducedNextChangeIn: null,
+      };
+    }
+
+    const scrollDuration = Math.max(6000, distance * 1600);
+    const cycleDuration = holdStart + scrollDuration + holdEnd + fadeOut + reset + fadeIn;
+    const elapsed = Math.max(0, Number.isFinite(startedAt) ? now - startedAt : 0);
+    const cycle = Math.floor(elapsed / cycleDuration);
+    const t = elapsed - cycle * cycleDuration;
+
+    const scrollEnd = holdStart + scrollDuration;
+    const holdEndEnd = scrollEnd + holdEnd;
+    const fadeOutEnd = holdEndEnd + fadeOut;
+    const resetEnd = fadeOutEnd + reset;
+
+    let phase = 'fade-in';
+    let offset = 0;
+    let opacity = 1;
+    let maskFade = 0;
+    let nextChangeIn = 0;
+
+    if (t < holdStart) {
+      phase = 'hold-start';
+      nextChangeIn = holdStart - t;
+    } else if (t < scrollEnd) {
+      phase = 'scroll';
+      const u = (t - holdStart) / scrollDuration;
+      offset = distance * u * u * (3 - 2 * u);
+      maskFade = Math.max(0, Math.min(1, offset * 2, (distance - offset) * 2));
+    } else if (t < holdEndEnd) {
+      phase = 'hold-end';
+      offset = distance;
+      nextChangeIn = holdEndEnd - t;
+    } else if (t < fadeOutEnd) {
+      phase = 'fade-out';
+      offset = distance;
+      opacity = 1 - smooth((t - holdEndEnd) / fadeOut);
+    } else if (t < resetEnd) {
+      phase = 'reset';
+      offset = 0;
+      opacity = 0;
+    } else {
+      phase = 'fade-in';
+      offset = 0;
+      opacity = smooth((t - resetEnd) / fadeIn);
+    }
+
+    const reducedPages = [0];
+    for (let off = 4; off < distance; off += 4) reducedPages.push(off);
+    reducedPages.push(distance);
+    const pageStep = Math.max(3500, Math.round(scrollDuration / Math.max(1, reducedPages.length - 1)));
+    const reducedCycleDuration = holdStart + pageStep * (reducedPages.length - 1);
+    const rt = elapsed - Math.floor(elapsed / reducedCycleDuration) * reducedCycleDuration;
+    let reducedOffset = 0;
+    let reducedNextChangeIn = holdStart - rt;
+    if (rt >= holdStart) {
+      const idx = Math.min(reducedPages.length - 1, 1 + Math.floor((rt - holdStart) / pageStep));
+      reducedOffset = reducedPages[idx];
+      reducedNextChangeIn = holdStart + idx * pageStep - rt;
+    }
+
+    return {
+      active: true,
+      phase,
+      cycle,
+      cycleElapsed: t,
+      cycleDuration,
+      holdStart,
+      scrollDuration,
+      holdEnd,
+      fadeOut,
+      reset,
+      fadeIn,
+      distance,
+      offset,
+      opacity,
+      maskFade,
+      reducedOffset,
+      reducedPages,
+      reducedCycleDuration,
+      nextChangeIn,
+      reducedNextChangeIn,
+    };
+  }
+
+  function waitingOnDeckPage(startedAt, pageCount, now, reduced = false) {
+    const count = Math.max(0, Math.floor(Number(pageCount) || 0));
+    if (count <= 1) {
+      return { active: false, pageIndex: 0, phase: 'static', opacity: 1, nextChangeIn: null };
+    }
+    const smooth = (v) => {
+      const x = Math.max(0, Math.min(1, v));
+      return x * x * (3 - 2 * x);
+    };
+    const hold = 6000;
+    const fadeOut = 450;
+    const reset = 80;
+    const fadeIn = 450;
+    const slotMs = hold + fadeOut + reset + fadeIn;
+    const elapsed = Math.max(0, Number.isFinite(startedAt) ? now - startedAt : 0);
+    const totalCycle = count * slotMs;
+    const t = elapsed - Math.floor(elapsed / totalCycle) * totalCycle;
+    const slot = Math.floor(t / slotMs);
+    const local = t - slot * slotMs;
+
+    if (reduced) {
+      return { active: true, pageIndex: slot, phase: 'hold', opacity: 1, nextChangeIn: slotMs - local };
+    }
+
+    if (local < fadeIn) {
+      const initial = elapsed < fadeIn;
+      return {
+        active: true,
+        pageIndex: slot,
+        phase: initial ? 'hold' : 'fade-in',
+        opacity: initial ? 1 : smooth(local / fadeIn),
+        nextChangeIn: initial ? hold + fadeIn - local : 0,
+      };
+    }
+    if (local < fadeIn + hold) {
+      return {
+        active: true,
+        pageIndex: slot,
+        phase: 'hold',
+        opacity: 1,
+        nextChangeIn: fadeIn + hold - local,
+      };
+    }
+    if (local < fadeIn + hold + fadeOut) {
+      return {
+        active: true,
+        pageIndex: slot,
+        phase: 'fade-out',
+        opacity: 1 - smooth((local - fadeIn - hold) / fadeOut),
+        nextChangeIn: 0,
+      };
+    }
+    return {
+      active: true,
+      pageIndex: (slot + 1) % count,
+      phase: 'reset',
+      opacity: 0,
+      nextChangeIn: 0,
+    };
+  }
+
   function formatScore(n) {
     if (n === null || n === undefined || !Number.isFinite(Number(n))) return '—';
     const clamped = Math.max(0, Math.round(Number(n)));
@@ -552,6 +730,8 @@
     standingsReducedFrames,
     standingsScroll,
     standingsReducedOffset,
+    waitingStandingsScroll,
+    waitingOnDeckPage,
     formatScore,
     formatScoreDiff,
     computeGrade,
