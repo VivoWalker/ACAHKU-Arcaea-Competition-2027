@@ -87,11 +87,6 @@
     return { group, round, songs: ids.map(id => chart(st, id)), slot: q.currentSongSlot };
   }
 
-  function songRow(s, label, placeholder = 'Pending') {
-    return `<div class="song-row">${s ? art(s) : '<div class="secret">?</div>'}
-      <div><span>${esc(label)}</span>${title(s?.title || placeholder)}</div>${matchLevel(s)}</div>`;
-  }
-
   function standingsContext(extra = {}) {
     return {
       R, M, esc, score,
@@ -165,29 +160,361 @@
     </div>`;
   }
 
-  function duel(st, m, totals) {
-    return `<div class="duel">${m.players.map((id, i) => {
-      const p = player(st, id);
-      return `<div class="duelist ${side(i)}">
-        ${portrait(p, i)}
-        <span>${esc(checkIn(p))}　${ptt(p)}</span>
-        ${title(p?.name || 'TBD')}
-        <div class="number">${score(totals[i])}</div>
-        <span>Match total</span>
-      </div>`;
-    }).join('')}<div class="versus"><b>VS</b></div></div>`;
+  const LOBBY_ROW_HEIGHT = 168;
+  let lobbyState = null;
+
+  function lobbySource(st, m, i) {
+    return i === 2 || m.isGrandFinal ? source(st, m, i) : 'Pick · ' + source(st, m, i);
+  }
+
+  function lobbySongKey(song, i) {
+    if (!song) return i === 2 ? 'locked:secret' : 'pending:' + i;
+    return [
+      'song',
+      song.id ?? '',
+      song.title ?? '',
+      song.artist ?? '',
+      song.art ?? '',
+      song.difficulty ?? '',
+      song.level ?? '',
+      song.plus ? '1' : '0',
+      song.bpm ?? '',
+      song.totalNotes ?? '',
+    ].join('|');
+  }
+
+  function lobbyModel(st) {
+    const m = match(st);
+    const slot = Math.max(0, Math.min(2, Number(st.tournament?.currentSongSlot) || 0));
+    const players = [0, 1].map((i) => player(st, m.players?.[i]));
+    const totals = [0, 1].map((i) =>
+      R.previousTrackTotal(m.scores?.[i] || [], slot, st.broadcast?.liveScores?.[m.players?.[i]])
+    );
+    const showScores = slot > 0 && totals.every(Number.isFinite);
+    const songs = [0, 1, 2].map((i) => songAt(st, m, i));
+    const activeSong = songs[slot] || null;
+    const rowKeys = songs.map((s, i) => lobbySongKey(s, i) + '|' + lobbySource(st, m, i));
+    const stageKey = lobbySongKey(activeSong, slot);
+    return { m, slot, players, totals, showScores, songs, activeSong, rowKeys, stageKey };
+  }
+
+  function lobbyStageHtml(song, slot) {
+    if (!song) {
+      const locked = slot === 2;
+      const media = locked
+        ? '<div class="de-jacket-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div>'
+        : '<div class="de-jacket-pending" aria-hidden="true">?</div>';
+      return `<div class="de-jacket-frame">${media}</div>
+        <strong class="title de-stage-title">${locked ? 'Secret Track' : 'Pending'}</strong>`;
+    }
+    const artist = song.artist ? `<p class="de-stage-artist">${esc(song.artist)}</p>` : '';
+    const bpmText = song.bpm != null ? String(song.bpm).trim() : '';
+    const hasBpm = bpmText !== '' && bpmText !== '—';
+    const hasNotes = song.totalNotes != null && Number.isFinite(Number(song.totalNotes)) && Number(song.totalNotes) > 0;
+    const spec = hasBpm || hasNotes
+      ? `<div class="de-stage-spec">${hasBpm ? `<span>BPM ${esc(bpmText)}</span>` : ''}${hasNotes ? `<span>${esc(song.totalNotes)} NOTES</span>` : ''}</div>`
+      : '';
+    return `<div class="de-jacket-frame"><img class="de-jacket-img" alt="" src="${esc(song.art || '/assets/placeholders/jacket-conflict.svg')}"></div>
+      <strong class="title de-stage-title">${esc(song.title)}</strong>${artist}${spec}`;
+  }
+
+  function lobbyRowInnerHtml(st, m, song, i) {
+    let media;
+    if (song) {
+      media = `<img class="de-row-jacket" alt="" src="${esc(song.art || '/assets/placeholders/jacket-conflict.svg')}">`;
+    } else if (i === 2) {
+      media = '<div class="de-row-lock" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div>';
+    } else {
+      media = '<div class="de-row-pending" aria-hidden="true">?</div>';
+    }
+    const trackTitle = song?.title || (i === 2 ? 'Secret Track' : 'Pending');
+    return `<i class="de-row-num">0${i + 1}</i>
+      <div class="de-row-art">${media}</div>
+      <div class="de-row-meta"><strong class="title de-row-title">${esc(trackTitle)}</strong><p class="de-row-source">${esc(lobbySource(st, m, i))}</p></div>
+      <div class="de-row-level">${matchLevel(song)}</div>`;
   }
 
   function waiting(st) {
-    const m = match(st);
-    const ev = st.derived.matchEvaluations[m.id];
-    return `${top(st, m.title, 'Match lobby')}
-      <section class="lobby">
-        ${duel(st, m, [ev.p1Total, ev.p2Total])}
-        <div class="picks">${m.songs.map((id, i) =>
-          songRow(songAt(st, m, i), source(st, m, i), i === 2 ? 'Secret track' : 'Pending')
-        ).join('')}</div>
-      </section>`;
+    const { m, slot, players, totals, showScores, songs, activeSong } = lobbyModel(st);
+    const badge = (p, i) => `<div class="de-badge side-${i}"><span>${esc(checkIn(p))}</span></div>`;
+    const info = (p, i) => {
+      const pText = ptt(p);
+      return `<div class="de-player side-${i}">
+        <strong class="title de-player-name">${esc(p?.name || 'TBD')}</strong>
+        <p class="de-player-ptt"${pText ? '' : ' hidden'}>${esc(pText)}</p>
+      </div>`;
+    };
+    const scoreBox = (i) => `<div class="de-score side-${i}" aria-hidden="${showScores ? 'false' : 'true'}">
+      <span class="de-score-label">${showScores ? 'Total Score' : ''}</span>
+      <output class="de-score-val">${showScores ? score(totals[i]) : ''}</output>
+    </div>`;
+    return `<div class="de-lobby ${showScores ? 'is-scored' : ''}" data-match-id="${esc(m.id)}" data-slot="${slot}">
+      ${matchHeader(st, m.title, slot)}
+      <div class="de-banner">
+        ${badge(players[0], 0)}${info(players[0], 0)}${scoreBox(0)}
+        <div class="de-vs-slot"><div class="link-vs">VS</div></div>
+        ${scoreBox(1)}${info(players[1], 1)}${badge(players[1], 1)}
+      </div>
+      <div class="de-main">
+        <div class="de-stage"><div class="de-stage-content">${lobbyStageHtml(activeSong, slot)}</div></div>
+        <div class="de-tracklist">
+          <div class="de-tracklist-head"><span>Track List</span><i></i></div>
+          <div class="de-rows">
+            <div class="de-row-highlight" aria-hidden="true" style="transform:translate3d(0,${slot * LOBBY_ROW_HEIGHT}px,0)"></div>
+            ${[0, 1, 2].map((i) => `<div class="de-row${i === slot ? ' is-active' : ''}" data-track-slot="${i}">${lobbyRowInnerHtml(st, m, songs[i], i)}</div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function stopLobbyMotion() {
+    if (!lobbyState) return;
+    lobbyState.stageToken += 1;
+    try { lobbyState.highlightAnim?.cancel(); } catch {}
+    try { lobbyState.stageAnim?.cancel(); } catch {}
+    for (const anim of lobbyState.scoreAnims) {
+      try { anim.cancel(); } catch {}
+    }
+    lobbyState = null;
+  }
+
+  function initLobbyState(st) {
+    stopLobbyMotion();
+    if (!viewport.querySelector('.de-lobby')) return;
+    const { m, slot, showScores, rowKeys, stageKey } = lobbyModel(st);
+    lobbyState = {
+      matchId: m.id,
+      slot,
+      showScores,
+      rowKeys,
+      stageKey,
+      stageToken: 0,
+      highlightAnim: null,
+      stageAnim: null,
+      scoreAnims: [],
+    };
+  }
+
+  function lobbyCurrentTranslateY(el, fallback) {
+    const raw = (typeof getComputedStyle === 'function' && getComputedStyle(el)?.transform) || el?.style?.transform || '';
+    if (!raw || raw === 'none') return fallback;
+    if (typeof DOMMatrix === 'function') {
+      try {
+        const m = new DOMMatrix(raw);
+        if (Number.isFinite(m.m42)) return m.m42;
+      } catch {}
+    }
+    const m3d = /translate3d\([^,]+,\s*([-\d.]+)px/.exec(raw);
+    if (m3d) return Number(m3d[1]) || 0;
+    const mat = /matrix\(([^)]+)\)/.exec(raw);
+    if (mat) {
+      const y = Number(mat[1].split(',')[5]);
+      if (Number.isFinite(y)) return y;
+    }
+    return fallback;
+  }
+
+  function lobbyCurrentOpacity(el, fallback = 1) {
+    const raw = (typeof getComputedStyle === 'function' && getComputedStyle(el)?.opacity) ?? el?.style?.opacity;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  function lobbyPreloadArt(src) {
+    if (!src || typeof Image !== 'function') return Promise.resolve();
+    return new Promise((resolve) => {
+      const img = new Image();
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 350);
+      img.onload = () => {
+        if (typeof img.decode === 'function') img.decode().catch(() => {}).finally(done);
+        else done();
+      };
+      img.onerror = done;
+      img.src = src;
+      if (img.complete) done();
+    });
+  }
+
+  function updateLobby(st) {
+    const model = lobbyModel(st);
+    const root = viewport.querySelector('.de-lobby');
+    if (!root || !lobbyState || lobbyState.matchId !== model.m.id) {
+      stopLobbyMotion();
+      viewport.innerHTML = waiting(st);
+      fitMatchLabels();
+      initLobbyState(st);
+      return;
+    }
+
+    let needsFit = false;
+    const setText = (el, value) => {
+      if (el && el.textContent !== value) {
+        el.textContent = value;
+        return true;
+      }
+      return false;
+    };
+
+    const topbar = root.querySelector('.arc-topbar');
+    if (topbar) {
+      if (setText(topbar.querySelector('div'), st.event?.title || '')) needsFit = true;
+      if (setText(topbar.querySelector('strong'), model.m.title || '')) needsFit = true;
+      setText(topbar.querySelector('span b'), `${model.slot + 1} / 3`);
+    }
+
+    root.dataset.slot = String(model.slot);
+    const wasScored = root.classList.contains('is-scored');
+    if (wasScored !== model.showScores) {
+      root.classList.toggle('is-scored', model.showScores);
+      needsFit = true;
+    }
+
+    [0, 1].forEach((i) => {
+      const p = model.players[i];
+      if (setText(root.querySelector(`.de-badge.side-${i} span`), checkIn(p))) needsFit = true;
+      if (setText(root.querySelector(`.de-player.side-${i} .de-player-name`), p?.name || 'TBD')) needsFit = true;
+      const pttEl = root.querySelector(`.de-player.side-${i} .de-player-ptt`);
+      if (pttEl) {
+        const pText = ptt(p);
+        pttEl.hidden = !pText;
+        if (pttEl.textContent !== pText) pttEl.textContent = pText;
+      }
+    });
+
+    if (model.showScores !== lobbyState.showScores) {
+      for (const anim of lobbyState.scoreAnims) {
+        try { anim.cancel(); } catch {}
+      }
+      lobbyState.scoreAnims = [];
+    }
+    [0, 1].forEach((i) => {
+      const box = root.querySelector(`.de-score.side-${i}`);
+      if (!box) return;
+      const labelEl = box.querySelector('.de-score-label');
+      const valEl = box.querySelector('.de-score-val');
+      if (model.showScores) {
+        setText(labelEl, 'Total Score');
+        setText(valEl, score(model.totals[i]));
+        box.setAttribute('aria-hidden', 'false');
+        if (!lobbyState.showScores && !cfg.reducedMotion && typeof box.animate === 'function') {
+          const anim = box.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 260,
+            easing: 'cubic-bezier(0.22, 0.72, 0.2, 1)',
+            fill: 'backwards',
+          });
+          lobbyState.scoreAnims.push(anim);
+          anim.onfinish = () => {
+            if (lobbyState) lobbyState.scoreAnims = lobbyState.scoreAnims.filter((a) => a !== anim);
+          };
+        }
+      } else {
+        box.setAttribute('aria-hidden', 'true');
+        setText(labelEl, '');
+        setText(valEl, '');
+      }
+    });
+    lobbyState.showScores = model.showScores;
+
+    const rows = [...root.querySelectorAll('.de-row')];
+    rows.forEach((row, i) => {
+      row.classList.toggle('is-active', i === model.slot);
+      if (model.rowKeys[i] !== lobbyState.rowKeys[i]) {
+        row.innerHTML = lobbyRowInnerHtml(st, model.m, model.songs[i], i);
+        lobbyState.rowKeys[i] = model.rowKeys[i];
+        needsFit = true;
+      }
+    });
+
+    if (model.slot !== lobbyState.slot) {
+      const highlight = root.querySelector('.de-row-highlight');
+      const toY = model.slot * LOBBY_ROW_HEIGHT;
+      if (highlight) {
+        const fromY = lobbyCurrentTranslateY(highlight, lobbyState.slot * LOBBY_ROW_HEIGHT);
+        if (lobbyState.highlightAnim) {
+          highlight.style.transform = `translate3d(0,${fromY}px,0)`;
+          try { lobbyState.highlightAnim.cancel(); } catch {}
+          lobbyState.highlightAnim = null;
+        }
+        if (cfg.reducedMotion || typeof highlight.animate !== 'function') {
+          highlight.style.transform = `translate3d(0,${toY}px,0)`;
+        } else {
+          const anim = highlight.animate(
+            [
+              { transform: `translate3d(0,${fromY}px,0)` },
+              { transform: `translate3d(0,${toY}px,0)` },
+            ],
+            { duration: 360, easing: 'cubic-bezier(0.42, 0, 0.22, 1)', fill: 'forwards' }
+          );
+          lobbyState.highlightAnim = anim;
+          anim.onfinish = () => {
+            if (!lobbyState || lobbyState.highlightAnim !== anim) return;
+            highlight.style.transform = `translate3d(0,${toY}px,0)`;
+            lobbyState.highlightAnim = null;
+            try { anim.cancel(); } catch {}
+          };
+        }
+      }
+      lobbyState.slot = model.slot;
+    }
+
+    if (model.stageKey !== lobbyState.stageKey) {
+      const content = root.querySelector('.de-stage-content');
+      const token = ++lobbyState.stageToken;
+      lobbyState.stageKey = model.stageKey;
+      if (content) {
+        const fromOpacity = lobbyCurrentOpacity(content, 1);
+        if (lobbyState.stageAnim) {
+          content.style.opacity = String(fromOpacity);
+          try { lobbyState.stageAnim.cancel(); } catch {}
+          lobbyState.stageAnim = null;
+        }
+        if (cfg.reducedMotion || typeof content.animate !== 'function') {
+          content.innerHTML = lobbyStageHtml(model.activeSong, model.slot);
+          content.style.opacity = '1';
+          needsFit = true;
+        } else {
+          const artReady = model.activeSong
+            ? lobbyPreloadArt(model.activeSong.art || '/assets/placeholders/jacket-conflict.svg')
+            : Promise.resolve();
+          const fadeOut = content.animate(
+            [{ opacity: fromOpacity }, { opacity: 0 }],
+            { duration: 150, easing: 'ease-out', fill: 'forwards' }
+          );
+          lobbyState.stageAnim = fadeOut;
+          const nextSong = model.activeSong;
+          const nextSlot = model.slot;
+          Promise.all([fadeOut.finished.catch(() => {}), artReady]).then(() => {
+            if (!lobbyState || lobbyState.stageToken !== token || renderedScene !== 'double-elimination-waiting') return;
+            content.style.opacity = '0';
+            if (lobbyState.stageAnim === fadeOut) lobbyState.stageAnim = null;
+            try { fadeOut.cancel(); } catch {}
+            content.innerHTML = lobbyStageHtml(nextSong, nextSlot);
+            fitMatchLabels();
+            const fadeIn = content.animate(
+              [{ opacity: 0 }, { opacity: 1 }],
+              { duration: 260, easing: 'cubic-bezier(0.22, 0.72, 0.2, 1)', fill: 'forwards' }
+            );
+            lobbyState.stageAnim = fadeIn;
+            fadeIn.onfinish = () => {
+              if (!lobbyState || lobbyState.stageToken !== token || lobbyState.stageAnim !== fadeIn) return;
+              content.style.opacity = '1';
+              lobbyState.stageAnim = null;
+              try { fadeIn.cancel(); } catch {}
+            };
+          });
+        }
+      }
+    }
+
+    if (needsFit) fitMatchLabels();
   }
 
   function matchLevel(s) {
@@ -218,27 +545,41 @@
 
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
   function fitMatchLabels() {
+    for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
       '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
-      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
+      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
+      '.de-lobby .arc-topbar :is(div,strong), .de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
     for (const el of labels) el.style.removeProperty('font-size');
+    const wrapEls = new Set();
     const sizes = labels.map(el => {
       if (el.matches('.focus-chart .title')) return el.scrollHeight > el.clientHeight + 6 ? 40 : el.clientHeight > 100 ? 50 : null;
+      if (el.matches('.de-lobby .de-stage-title')) return el.scrollHeight > el.clientHeight + 6 ? 32 : null;
       if (el.scrollWidth <= el.clientWidth) return null;
       const css = getComputedStyle(el);
       const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
       const ratio = (el.clientWidth - padding - 2) / (el.scrollWidth - padding);
+      if (el.matches('.de-lobby .de-row-title')) {
+        const fitted = Math.floor(parseFloat(css.fontSize) * ratio);
+        if (fitted >= 28) return fitted;
+        wrapEls.add(el);
+        return 28;
+      }
       const min = el.closest('.link-gap') ? 14
         : el.closest('.qw-upnext-row') ? 28
         : el.matches('.qw-track-meta p') ? 17
         : el.closest('.qw-track-meta') ? 20
         : el.closest('.draw-player') ? 18
+        : el.matches('.de-player-name') ? 32
+        : el.matches('.de-badge span') ? 20
+        : el.matches('.de-row-source') ? 18
         : 22;
       return Math.max(min, Math.floor(parseFloat(css.fontSize) * ratio));
     });
     labels.forEach((el, i) => {
+      if (wrapEls.has(el)) el.classList.add('is-wrap');
       if (sizes[i]) el.style.fontSize = sizes[i] + 'px';
     });
   }
@@ -721,6 +1062,11 @@
       renderedHtml = sceneHtml(currentState, renderedScene);
       return;
     }
+    if (renderedScene === 'double-elimination-waiting' && viewport.querySelector('.de-lobby')) {
+      updateLobby(currentState);
+      renderedHtml = sceneHtml(currentState, renderedScene);
+      return;
+    }
 
     const html = sceneHtml(currentState, renderedScene);
     const replaced = html !== renderedHtml;
@@ -730,14 +1076,20 @@
       window.StandbyScene?.stop();
       stopStandingsMotion();
       stopWaitingMotion();
+      stopLobbyMotion();
       viewport.innerHTML = html;
-      if (['qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;
     }
     if (renderedScene === 'qualifier-waiting') window.QualifierWaiting.mount(viewport, waitingContext());
     else stopWaitingMotion();
+    if (renderedScene === 'double-elimination-waiting') {
+      if (replaced) initLobbyState(currentState);
+    } else {
+      stopLobbyMotion();
+    }
     if (renderedScene === 'qualifier-standings') animateStandings(replaced);
     else stopStandingsMotion();
     const covered = transition.getState() === 'COVERED';
@@ -847,7 +1199,10 @@
   window.addEventListener('songpreview', () => {
     if (renderedScene === 'song-selection' || renderedScene === 'grand-final-announcement') paint();
   });
-  window.addEventListener('pagehide', () => window.StandbyScene?.stop());
+  window.addEventListener('pagehide', () => {
+    window.StandbyScene?.stop();
+    stopLobbyMotion();
+  });
 
   // Embedded previews leave a free HTTP/1.1 connection for the operator's commands.
   if (query.get('preview') === '1' && window.parent !== window) {
