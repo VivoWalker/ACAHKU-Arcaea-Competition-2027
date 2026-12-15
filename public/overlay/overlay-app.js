@@ -10,7 +10,8 @@
   const countdown = document.getElementById('countdownLayer');
   const shutter = document.getElementById('shutterMount');
   const query = new URLSearchParams(location.search);
-  const pinnedScene = query.get('scene');
+  const pinnedScene = query.get('scene') || canvas.dataset.pinnedScene || null;
+  if (pinnedScene) canvas.dataset.scene = pinnedScene;
   const cfg = M.applyEnvironmentFromQuery(canvas);
   canvas.classList.toggle('reduced', cfg.reducedMotion);
   if (cfg.bg === 'checker') document.body.classList.add('bg-checker');
@@ -38,25 +39,7 @@
   }
 
   function standby(st, pause = false) {
-    const ev = st.event;
-    const m = match(st);
-    const next = m.players.map((id) => player(st, id)?.name);
-    return `<section class="hero">
-      <div class="orb" aria-hidden="true"><i></i></div>
-      <div class="hero-copy">
-        <p>${esc(pause ? ev.title : (ev.organiserZH || ev.subtitle))}</p>
-        <h1>${esc(pause ? 'Intermission' : ev.title)}</h1>
-        <div class="rule"></div>
-        <p class="notice">${esc(pause ? st.broadcast.intermissionNote : [ev.date, ev.time, ev.message].filter(Boolean).join('  ·  '))}</p>
-        <p>${esc(ev.venue)}</p>
-      </div>
-      <div class="rundown">
-        <div>${title('Qualifiers')}<span>${st.derived.plan === 'plan-b' ? 'Group A  /  Group B' : 'Stage 1  /  Revival'}</span></div>
-        <div>${title('Double Elimination')}<span>${next.every(Boolean) ? esc(next.join('   vs   ')) : 'Top 8  ·  14 matches'}</span></div>
-        <div>${title('Grand Final')}<span>Audience picks  /  Host pick</span></div>
-      </div>
-      <div class="prizes">${ev.prizes.slice(0, 4).map((p) => `<div><b>${esc(p.place)}</b>${title(p.prize)}</div>`).join('')}</div>
-    </section>`;
+    return window.StandbyScene.render(pause);
   }
 
   function feature(st, section, headline, note, song, loading = false) {
@@ -676,6 +659,9 @@
   function revealResults() {
 
     if (renderedScene === 'bracket') window.BracketMap.resume(viewport);
+    if (renderedScene === 'start' || renderedScene === 'intermission') {
+      window.StandbyScene?.enter(viewport, cfg);
+    }
     if (cfg.reducedMotion || renderedScene !== 'song-result') return;
     const { currentMatchId, currentSongSlot } = currentState.tournament;
     const key = JSON.stringify([currentMatchId, currentSongSlot]);
@@ -723,6 +709,7 @@
     // Capture only the already visible map, before rendering the confirmed draw.
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
+      window.StandbyScene?.stop();
       stopStandingsMotion();
       viewport.innerHTML = html;
       if (['qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
@@ -733,6 +720,13 @@
     if (renderedScene === 'qualifier-standings') animateStandings(replaced);
     else stopStandingsMotion();
     const covered = transition.getState() === 'COVERED';
+    if (renderedScene === 'start' || renderedScene === 'intermission') {
+      window.StandbyScene?.sync(viewport, currentState, renderedScene === 'intermission', {
+        cfg, now, replaced, covered,
+      });
+    } else {
+      window.StandbyScene?.stop();
+    }
     if (renderedScene === 'bracket' && bracketCue) {
       // Measure and prepare the plates behind the shutter, before its first open frame.
       window.BracketMap.play(viewport, currentState, bracketCue, covered, paint, previousMap);
@@ -755,8 +749,15 @@
     if (!st) return;
     const previous = currentState;
     if (!previous) {
-      // Keep the first cut to gameplay from triggering another font swap.
-      for (const face of ['500 27px ArcaeaExo','600 34px ArcaeaExo','700 54px ArcaeaGeosans']) {
+      // Keep the first cut to gameplay and standby from triggering another font swap.
+      for (const face of [
+        '300 58px ArcaeaGeosans',
+        '400 28px ArcaeaL2',
+        '400 24px ArcaeaNotoSC',
+        '500 27px ArcaeaExo',
+        '600 34px ArcaeaExo',
+        '700 54px ArcaeaGeosans',
+      ]) {
         document.fonts.load(face).catch(() => {});
       }
     }
@@ -825,6 +826,7 @@
   window.addEventListener('songpreview', () => {
     if (renderedScene === 'song-selection' || renderedScene === 'grand-final-announcement') paint();
   });
+  window.addEventListener('pagehide', () => window.StandbyScene?.stop());
 
   // Embedded previews leave a free HTTP/1.1 connection for the operator's commands.
   if (query.get('preview') === '1' && window.parent !== window) {
