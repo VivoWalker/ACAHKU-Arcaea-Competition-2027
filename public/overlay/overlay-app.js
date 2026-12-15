@@ -42,7 +42,7 @@
     return window.StandbyScene.render(pause);
   }
 
-  function feature(st, section, headline, note, song, loading = false) {
+  function feature(st, section, headline, note, song) {
     return `${top(st, section)}
       <section class="feature">
         ${song ? art(song) : '<div class="orb"><i></i></div>'}
@@ -51,9 +51,21 @@
           ${title(headline)}
           <div class="rule"></div>
           <p>${esc(note)}</p>
-          ${loading ? '<div class="progress"></div>' : ''}
         </div>
       </section>`;
+  }
+
+  function scoreCheck(st, qualifier) {
+    const section = qualifier ? 'Qualifier Round' : 'Double Elimination';
+    const detail = qualifier ? st.derived.linkPlayGroups[st.qualifier.currentGroupIndex]?.label : match(st).title;
+    const message = st.broadcast.processingMessage?.trim();
+    const legacyDefault = 'Verifying LinkPlay Results & Calculating Scores...';
+    const custom = message && message !== legacyDefault && message !== '统计中';
+    return `<div class="score-check">
+      ${top(st, section, detail)}
+      <p>${custom ? esc(message) : '统计中<small lang="en">Calculating Scores</small>'}</p>
+      <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>`;
   }
 
   function tiebreak(st, qualifier) {
@@ -207,7 +219,7 @@
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
-      '.qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
@@ -550,7 +562,7 @@
       case 'double-elimination-waiting': return waiting(st);
       case 'double-elimination-match': return gameplay(st);
       case 'qualifier-processing':
-      case 'double-elimination-processing': return feature(st, 'Results', scene.startsWith('qualifier') ? 'Qualifier standings' : 'Match scores', st.broadcast.processingMessage, null, true);
+      case 'double-elimination-processing': return scoreCheck(st, scene === 'qualifier-processing');
       case 'qualifier-tiebreak-announcement': return tiebreak(st, true);
       case 'double-elimination-tiebreak-announcement': return tiebreak(st, false);
       case 'song-selection': return selection(st);
@@ -719,7 +731,7 @@
       stopStandingsMotion();
       stopWaitingMotion();
       viewport.innerHTML = html;
-      if (['qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
       animateSelection();
       renderedHtml = html;
