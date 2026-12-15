@@ -356,7 +356,8 @@
       scrollTimer = 0;
       if (!rootEl.isConnected) return;
       const state = R.waitingOnDeckPage(startedAt, model.onDeckPages.length, ctx.now(), reduced);
-      if (state.pageIndex !== shownPage && (reduced || state.phase === 'reset')) {
+      // Mount and throttled frames can skip the entire transparent reset.
+      if (state.pageIndex !== shownPage) {
         shownPage = state.pageIndex;
         deckStage.dataset.page = String(shownPage);
         deckStage.innerHTML = renderOnDeckPage(model.onDeckPages[shownPage], ctx);

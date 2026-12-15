@@ -7,9 +7,9 @@ import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildPublicState } from '../lib/tournament-engine.js';
 import { validateImport } from '../lib/recovery.js';
 
-function loadWaitingModule() {
+function loadWaitingModule(timers = {}) {
   const window = {};
-  runInNewContext(readFileSync(new URL('../public/overlay/qualifier-waiting.js', import.meta.url), 'utf8'), { window });
+  runInNewContext(readFileSync(new URL('../public/overlay/qualifier-waiting.js', import.meta.url), 'utf8'), { window, ...timers });
   return window.QualifierWaiting;
 }
 
@@ -314,4 +314,30 @@ test('QualifierWaiting.render enforces no PTT, no score gap, no truncation, song
   const emptyHtml = QW.render(emptyPub, makeCtx(emptyPub));
   assert.match(emptyHtml, /Awaiting players/);
   assert.match(emptyHtml, /Awaiting results/);
+});
+
+test('On Deck restores the server page on mount and after missing the transparent reset', () => {
+  let resume;
+  const waiting = loadWaitingModule({
+    clearTimeout() {}, cancelAnimationFrame() {},
+    setTimeout(fn) { resume = fn; return 1; },
+    requestAnimationFrame(fn) { fn(); return 1; },
+  });
+  const state = buildPublicState(applyAction(setupRoster(18),
+    { type: 'set-scene', scene: 'qualifier-waiting' }, { now: 1000 }));
+  const deck = { dataset: { page: '0' }, style: {} };
+  const root = { isConnected: true, querySelector: () => deck };
+  state.broadcast.waitingStartedAt = 1000;
+  state.serverNow = 9000;
+  waiting.mount({ querySelector: () => root }, { ...makeCtx(state), getCurrentState: () => state });
+  assert.equal(deck.dataset.page, '1');
+  assert.match(deck.innerHTML, /data-group="4"/);
+  assert.equal(deck.style.opacity, '1.0000');
+
+  // Resume during the following hold, skipping all fade and reset frames.
+  state.serverNow = 16000;
+  resume();
+  assert.equal(deck.dataset.page, '0');
+  assert.match(deck.innerHTML, /data-group="1"/);
+  assert.doesNotMatch(deck.innerHTML, /data-group="4"/);
 });
