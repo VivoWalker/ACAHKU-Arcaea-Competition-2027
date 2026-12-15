@@ -348,7 +348,7 @@ class MockText {
   get textContent() { return this._text; }
 }
 
-function createHarness({ reduced = false, manualImages = false } = {}) {
+function createHarness({ reduced = false, manualImages = false, clock = Date } = {}) {
   const canvas = new MockElement('div', { id: 'canvas', 'data-scene': 'double-elimination-waiting' });
   const viewport = new MockElement('div', { id: 'sceneViewport' });
   const countdown = new MockElement('div', { id: 'countdownLayer' });
@@ -443,7 +443,7 @@ function createHarness({ reduced = false, manualImages = false } = {}) {
     Array,
     Set,
     Math,
-    Date,
+    Date: clock,
     getComputedStyle: (el) => ({
       transform: el?.style?.transform || 'none',
       opacity: el?.style?.opacity ?? '1',
@@ -827,4 +827,39 @@ test('Relocking a host track removes the displayed jacket immediately, even duri
     await h.flushMicrotasks();
     assert.ok(!stage.innerHTML.includes(cover));
   }
+});
+
+test('Host reveal seeks to server time, even with delayed SSE and a pending jacket', async () => {
+  const start = 100000;
+  function receive(age, transportLag = 0) {
+    let local = 5000;
+    const h = createHarness({ manualImages: true, clock: { now: () => local } });
+    const state = makeMatchState({ slot: 2 });
+    h.emit({ ...buildPublicState(state), serverNow: start });
+    local += age;
+    Object.assign(state.tournament.matches[0].songSelection, { hostRevealed: true, revealedAt: start });
+    const pub = buildPublicState(state);
+    h.emit({ ...pub, serverNow: start + age - transportLag });
+    const stage = h.viewport.querySelector('.de-stage-content');
+    const title = pub.library.find(s => s.id === pub.tournament.matches[0].songs[2]).title;
+    return { stage, title, advance: ms => { local += ms; }, flush: h.flushMicrotasks };
+  }
+
+  const early = receive(60);
+  const out = early.stage.animations[0];
+  assert.equal(out.options.delay, -60);
+  early.advance(115);
+  out.finish();
+  await early.flush();
+  assert.equal(early.stage.querySelector('.de-stage-title').textContent, early.title);
+  assert.equal(early.stage.animations[1].options.delay, -25);
+
+  const mid = receive(270, 200);
+  assert.equal(mid.stage.querySelector('.de-stage-title').textContent, mid.title);
+  assert.equal(mid.stage.animations.length, 1);
+  assert.equal(mid.stage.animations[0].options.delay, -120);
+
+  const late = receive(500, 500);
+  assert.equal(late.stage.querySelector('.de-stage-title').textContent, late.title);
+  assert.equal(late.stage.animations.length, 0);
 });

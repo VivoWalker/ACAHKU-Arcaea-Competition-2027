@@ -290,6 +290,8 @@
       rowKeys,
       stageKey,
       displayedSlot: slot,
+      hostRevealed: m.songSelection.hostRevealed,
+      clockOffset,
       stageToken: 0,
       highlightAnim: null,
       stageAnim: null,
@@ -466,6 +468,13 @@
       lobbyState.slot = model.slot;
     }
 
+    // A delayed SSE sample must not rewind the clock of an already open lobby.
+    lobbyState.clockOffset = Math.max(lobbyState.clockOffset, clockOffset);
+    const { hostRevealed, revealedAt } = model.m.songSelection;
+    const timedReveal = model.slot === 2 && !lobbyState.hostRevealed &&
+      hostRevealed && model.activeSong && Number.isFinite(revealedAt);
+    lobbyState.hostRevealed = hostRevealed;
+
     // A pending fade can still contain Track 3 after the operator changes slot.
     const hideHost = lobbyState.displayedSlot === 2 && !model.songs[2] &&
       root.querySelector('.de-stage-content .de-jacket-img');
@@ -481,42 +490,44 @@
           try { lobbyState.stageAnim.cancel(); } catch {}
           lobbyState.stageAnim = null;
         }
-        if (hideHost || cfg.reducedMotion || typeof content.animate !== 'function') {
+        const outMs = 150;
+        const inMs = 260;
+        const elapsed = () => Math.max(0, Date.now() + owner.clockOffset - revealedAt);
+        const age = timedReveal ? elapsed() : 0;
+        const snap = hideHost || cfg.reducedMotion || typeof content.animate !== 'function';
+        const swap = () => {
+          if (lobbyState !== owner || owner.stageToken !== token || renderedScene !== 'double-elimination-waiting') return;
+          owner.stageAnim?.cancel();
+          owner.stageAnim = null;
           owner.displayedSlot = model.slot;
           content.innerHTML = lobbyStageHtml(model.activeSong, model.slot);
           content.style.opacity = '1';
-          needsFit = true;
+          fitMatchLabels();
+          const intoFade = timedReveal ? Math.max(0, elapsed() - outMs) : 0;
+          if (snap || intoFade >= inMs) return;
+          const fadeIn = content.animate(
+            [{ opacity: 0 }, { opacity: 1 }],
+            { duration: inMs, delay: -intoFade, easing: 'cubic-bezier(0.22, 0.72, 0.2, 1)' }
+          );
+          owner.stageAnim = fadeIn;
+          fadeIn.onfinish = () => {
+            if (owner.stageAnim === fadeIn) owner.stageAnim = null;
+          };
+        };
+        if (snap || age >= outMs) {
+          swap();
+          needsFit = false; // swap already measured the updated banner and rows
         } else {
-          const artReady = model.activeSong
+          // The revealed row already requests the jacket. Decode time must not gate the cue.
+          const artReady = !timedReveal && model.activeSong
             ? lobbyPreloadArt(model.activeSong.art || '/assets/placeholders/jacket-conflict.svg')
             : Promise.resolve();
           const fadeOut = content.animate(
             [{ opacity: fromOpacity }, { opacity: 0 }],
-            { duration: 150, easing: 'ease-out', fill: 'forwards' }
+            { duration: outMs, delay: -age, easing: 'ease-out', fill: 'forwards' }
           );
-          lobbyState.stageAnim = fadeOut;
-          const nextSong = model.activeSong;
-          const nextSlot = model.slot;
-          Promise.all([fadeOut.finished.catch(() => {}), artReady]).then(() => {
-            if (lobbyState !== owner || owner.stageToken !== token || renderedScene !== 'double-elimination-waiting') return;
-            content.style.opacity = '0';
-            if (lobbyState.stageAnim === fadeOut) lobbyState.stageAnim = null;
-            try { fadeOut.cancel(); } catch {}
-            owner.displayedSlot = nextSlot;
-            content.innerHTML = lobbyStageHtml(nextSong, nextSlot);
-            fitMatchLabels();
-            const fadeIn = content.animate(
-              [{ opacity: 0 }, { opacity: 1 }],
-              { duration: 260, easing: 'cubic-bezier(0.22, 0.72, 0.2, 1)', fill: 'forwards' }
-            );
-            lobbyState.stageAnim = fadeIn;
-            fadeIn.onfinish = () => {
-              if (lobbyState !== owner || owner.stageToken !== token || lobbyState.stageAnim !== fadeIn) return;
-              content.style.opacity = '1';
-              lobbyState.stageAnim = null;
-              try { fadeIn.cancel(); } catch {}
-            };
-          });
+          owner.stageAnim = fadeOut;
+          Promise.all([fadeOut.finished.catch(() => {}), artReady]).then(swap);
         }
       }
     }
