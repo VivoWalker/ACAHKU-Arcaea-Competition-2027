@@ -673,8 +673,11 @@ img { display: block; object-fit: cover; }
   width: 90%; text-align: center; white-space: nowrap; margin: 0;
   color: #392347; font: 400 68px/1.3 var(--arc-font-ui);
 }
+.score-check small {
+  display: block; margin-top: 6px; font-size: 36px; color: #685375;
+}
 .check-pulse {
-  position: absolute; top: calc(50% + 76px); left: 35%; width: 30%;
+  position: absolute; top: calc(50% + 108px); left: 35%; width: 30%;
   display: flex; align-items: center; gap: 25px;
 }
 .check-pulse::before, .check-pulse::after {
@@ -697,8 +700,8 @@ img { display: block; object-fit: cover; }
 :is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) #sceneBg {
   background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;
 }
-:is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar {font:400 28px var(--arc-font-ui)}
-:is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong {font-weight:400}
+:is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar, .score-check .arc-topbar {font:400 28px var(--arc-font-ui)}
+:is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong, .score-check .arc-topbar strong {font-weight:400}
 #sceneViewport :is(.results,.totals) {
   inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
   background:
