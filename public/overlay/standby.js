@@ -147,7 +147,7 @@
         <div class="sb-row sb-kicker" data-sb="kicker"></div>
         <div class="sb-row sb-wordmark" data-sb="wordmark"></div>
         <div class="sb-row sb-subtitle" data-sb="subtitle"></div>
-        <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('#ffffff', 560, 'sbDiv', '0.62', '0.72', '0.58')}</div>
+        <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('currentColor', 560, 'sbDiv', '0.62', '0.72', '0.58')}</div>
         ${details}
         <div class="sb-timer-run" data-sb="timer-run">
           <div class="sb-row sb-timer-label">${verb} in</div>

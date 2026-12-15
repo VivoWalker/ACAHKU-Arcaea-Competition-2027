@@ -69,7 +69,10 @@ img { display: block; object-fit: cover; }
 .arc-topbar span { text-align: right; padding-right: 64px; color: inherit; }
 
 /* Standby, intermission and single-focus cues. */
-#canvas[data-scene="start"] #sceneBg,
+#canvas[data-scene="start"] #sceneBg {
+  background:linear-gradient(92deg,#f7f1ffa8,#fffafded 25%,#faf6ffeb 36%,#f4efff99 54%,#d8d7ff44),
+    #faf6ff url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+}
 #canvas[data-scene="intermission"] #sceneBg { background: #0b0e44; }
 #sceneViewport .standby-scene {
   inset: 0;
@@ -218,7 +221,7 @@ img { display: block; object-fit: cover; }
   right: 0;
   margin: 0 auto;
   font: 400 26px/1.3 var(--arc-font-ui);
-  color: #f0e9ff;
+  color: #503761;
 }
 #sceneViewport .standby-scene.is-opening.is-notimer .sb-footer { display: none; }
 #sceneViewport .standby-scene.is-opening:not(.is-notimer) .sb-notimer { display: none; }
@@ -237,11 +240,11 @@ img { display: block; object-fit: cover; }
 #sceneViewport .standby-scene.is-opening .sb-notimer-hours {
   font: 300 54px/1.1 var(--arc-font-score);
   letter-spacing: 0.05em;
-  color: #f0e9ff;
+  color: #503761;
 }
 #sceneViewport .standby-scene.is-opening .sb-event-msg {
   font: 400 25px/1.35 var(--arc-font-ui);
-  color: #f0e9ff;
+  color: #503761;
   white-space: normal;
   text-wrap: balance;
   max-width: 580px;
@@ -318,6 +321,18 @@ img { display: block; object-fit: cover; }
   color: #ffffff;
 }
 #sceneViewport .standby-scene.is-intermission.is-notimer .sb-break-title { top: 59%; }
+
+/* Keep the poster sky at the frame edge and clear the opening title. */
+#sceneViewport .standby-scene.is-opening .sb-bg {
+  mask-image:linear-gradient(105deg,transparent 34%,#0002 53%,#0008 78%);
+}
+#sceneViewport .standby-scene.is-opening .sb-copy {color:#382346}
+#sceneViewport .standby-scene.is-opening :is(.sb-wordmark,.sb-timer-clock,.sb-timer-soon) {color:inherit}
+#sceneViewport .standby-scene.is-opening :is(.sb-kicker,.sb-subtitle,.sb-timer-label) {color:#654a74}
+#sceneViewport .standby-scene.is-opening .sb-logos::before {
+  background:linear-gradient(transparent,#71548a99 20% 80%,transparent);
+}
+#sceneViewport .standby-scene.is-opening .sb-ambient g {fill:#9168ae}
 
 .reduced .standby-scene .sb-ambient { display: none; }
 .reduced .standby-scene .sb-dawn-warm { opacity: 0 !important; transition: none !important; }
