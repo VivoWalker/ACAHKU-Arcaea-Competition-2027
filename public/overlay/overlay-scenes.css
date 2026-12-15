@@ -403,17 +403,15 @@ img { display: block; object-fit: cover; }
 .qwait { display: grid; grid-template-columns: 1.08fr 1fr; gap: 64px; align-content: center; }
 .qwait h2 { margin-bottom: 18px; }
 .roster { height: 250px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; margin-bottom: 40px; }
-.roster > div, .song-row, .rank-row, .finalists > div {
+.roster > div, .rank-row, .finalists > div {
   display: flex; align-items: center; gap: 20px; padding: 12px 24px;
   background: var(--panel); border-left: 5px solid var(--accent); clip-path: var(--edge);
 }
 .roster .portrait { width: 84px; }
-.roster span, .song-row span { color: var(--accent); font-size: 25px; }
+.roster span { color: var(--accent); font-size: 25px; }
 .roster .title { font-size: 32px; }
-.song-row { margin-bottom: 14px; height: 130px; }
-.song-row > div:not(.secret), .rank-row .title { flex: 1; }
-.song-row img, .secret { width: 100px; }
-.secret { line-height: 100px; flex: none; text-align: center; background: #fff1; color: var(--gold); font-size: 48px; }
+.rank-row .title { flex: 1; }
+.secret { width: 100px; line-height: 100px; flex: none; text-align: center; background: #fff1; color: var(--gold); font-size: 48px; }
 .rank-row { margin-bottom: 7px; height: 72px; border: 0; clip-path: none; }
 .rank-row b { width: 60px; text-align: center; }
 .rank-row span { font-size: 24px; width: 72px; }
@@ -576,21 +574,141 @@ img { display: block; object-fit: cover; }
 .match-track aside>div {min-width:0}
 
 
-/* Match lobby */
-.duel {position:relative;display:grid;grid-template-columns:1fr 1fr;gap:28px}
-.duelist {text-align:center;background:linear-gradient(120deg,#276070,var(--night) 78%);border-top:5px solid var(--accent);clip-path:var(--edge)}
-.conflict {background:linear-gradient(240deg,#724a93,var(--night) 78%);border-color:#daaafa}
-.duelist {height:550px;padding:40px 84px}
-.duelist img {width:190px;margin:0 auto 16px}
-.duelist .title {font-size:56px}
-.duelist .number {font-size:86px}
 .winner {border-color:var(--gold);color:var(--gold)}
-.versus {display:grid;place-items:center;transform:rotate(45deg);border:3px solid white;color:var(--ink);background:var(--paper);outline:2px solid #fff9;outline-offset:8px}
-.versus {position:absolute;width:102px;height:102px;left:calc(50% - 51px);top:calc(50% - 51px);font-size:45px}
-.versus b {transform:rotate(-45deg)}
-.picks {display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:38px}
-.picks .song-row {height:270px;flex-direction:column;justify-content:center;gap:6px;text-align:center;position:relative}
-.picks .song-row>div:not(.secret) {flex:none;width:100%}
+
+/* Match lobby */
+[data-scene="double-elimination-waiting"] #sceneBg {
+  background:
+    linear-gradient(102deg,rgba(28,17,46,.34) 0%,rgba(34,21,52,.62) 34%,rgba(30,19,46,.88) 54%,rgba(39,25,60,.92) 100%),
+    url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover;
+}
+.de-lobby {
+  position:absolute;inset:0;font:400 32px/1.2 var(--arc-font-ui);color:#fff;
+  --badge:linear-gradient(135deg,#234b63,#3b2849 60%,#804579);
+}
+.de-lobby .arc-topbar {
+  height:68px;grid-template-columns:1fr 660px 1fr;box-shadow:0 4px 18px #29193566;
+  border:0;font:400 32px var(--arc-font-ui);
+}
+.de-lobby .arc-topbar div {background:none;padding:0 26px 0 62px;font-weight:500;line-height:68px}
+.de-lobby .arc-topbar strong {
+  background:linear-gradient(90deg,#372840,#665072,#372840);
+  font:400 32px/68px var(--arc-font-ui);padding:0 46px;
+  clip-path:polygon(0 0,100% 0,calc(100% - 38px) 100%,38px 100%);
+}
+.de-lobby .arc-topbar b {
+  display:inline-block;background:#493459;color:white;padding:6px 28px;margin-left:12px;
+  clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%);
+  font:500 28px var(--arc-font-display);
+}
+.de-banner {
+  position:absolute;left:0;right:0;top:125px;height:178px;padding:0 76px;
+  display:grid;grid-template-columns:120px minmax(0,1fr) 280px 244px 280px minmax(0,1fr) 120px;column-gap:0;align-items:center;
+  border-block:1px solid rgba(232,224,245,.78);
+  background:linear-gradient(90deg,rgba(47,71,111,.84) 0%,rgba(37,49,83,.88) 18%,rgba(37,28,58,.92) 42%,rgba(37,28,58,.92) 58%,rgba(57,36,80,.90) 82%,rgba(78,44,102,.88) 100%);
+}
+.de-badge {
+  width:120px;height:120px;display:grid;place-items:center;
+  background:url('/assets/arcaea/player/rating_0.png') center/contain no-repeat;
+  font:500 34px/1 var(--arc-font-display);text-shadow:0 2px 4px #190e21;
+}
+.de-badge.side-1 {background-image:url('/assets/arcaea/player/rating_2.png')}
+#sceneViewport .de-lobby .de-badge span {max-width:78px;text-align:center;color:#fff}
+.de-player {min-width:0;display:flex;flex-direction:column;justify-content:center}
+.de-player.side-0 {padding:0 12px 0 24px;text-align:left}
+.de-player.side-1 {padding:0 24px 0 12px;text-align:right}
+.de-lobby .de-player-name {
+  font:400 64px/1.15 var(--arc-font-ui);color:#fff;text-shadow:0 2px 6px rgba(15,8,24,.6);
+  transition:font-size 260ms cubic-bezier(.42,0,.22,1);
+}
+.de-lobby .de-player-name.is-fitted {transition:none}
+.de-lobby.is-scored .de-player-name {font-size:48px}
+#sceneViewport .de-lobby .de-player-ptt {margin-top:6px;font:400 28px/1.2 var(--arc-font-ui);color:#86e2f7}
+#sceneViewport .de-lobby .de-player.side-1 .de-player-ptt {color:#e4c8f6}
+#sceneViewport .de-lobby .de-player-ptt[hidden] {display:none}
+.de-vs-slot {position:relative;height:100%}
+.de-lobby .de-vs-slot .link-vs {top:50%;color:#fff}
+.de-score {text-align:center}
+.de-score[aria-hidden="true"] {opacity:0;visibility:hidden}
+#sceneViewport .de-lobby .de-score-label {
+  display:block;margin-bottom:6px;font:400 24px/1.2 var(--arc-font-ui);color:rgba(236,228,248,.86);
+}
+.de-score-val {
+  display:block;font:400 54px/1.08 var(--arc-font-score);font-variant-numeric:tabular-nums;
+  color:#fff;letter-spacing:.01em;text-shadow:0 2px 6px rgba(14,8,24,.55);white-space:nowrap;
+}
+
+.de-stage {position:absolute;left:48px;top:378px;width:700px;text-align:center}
+.de-jacket-frame {
+  width:414px;height:414px;margin:0 auto;padding:18px;
+  background:url('/assets/arcaea/song-select/song_jacket_back_dark.png') center/contain no-repeat;
+}
+.de-jacket-img {
+  width:100%;height:100%;transform:rotate(-4deg);
+  border:3px solid #fff;box-shadow:0 6px 20px rgba(20,12,34,.58);object-fit:cover;
+}
+.de-jacket-locked,.de-jacket-pending {
+  width:100%;height:100%;transform:rotate(-4deg);
+  background:#211831;border:1.5px solid rgba(235,228,248,.65);box-shadow:0 6px 20px rgba(20,12,34,.58);
+  display:grid;place-items:center;
+}
+.de-jacket-locked img {width:106px;height:auto;object-fit:contain}
+.de-jacket-pending {font:300 132px/1 var(--arc-font-score);color:rgba(222,208,240,.72)}
+#sceneViewport .de-lobby .de-stage-title {
+  margin:26px auto 0;max-width:680px;font:600 40px/1.22 var(--arc-font-ui);color:#fff;
+  text-shadow:0 2px 10px rgba(16,10,28,.65);
+  white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+#sceneViewport .de-lobby .de-stage-artist {margin:10px auto 0;max-width:640px;font:400 30px/1.25 var(--arc-font-ui);color:#d8cce8}
+.de-stage-spec {
+  position:relative;width:584px;margin:24px auto 0;padding-top:18px;
+  display:flex;justify-content:center;align-items:center;gap:32px;
+  border-top:1px solid rgba(222,195,237,.42);
+  font:500 24px/1.25 var(--arc-font-display);color:#f4eeff;letter-spacing:.03em;
+}
+.de-stage-spec::before {
+  content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;margin-left:-5px;
+  transform:rotate(45deg);background:#fff;
+}
+#sceneViewport .de-lobby .de-stage-spec > span {display:inline-block;overflow:visible;color:inherit}
+
+.de-tracklist {position:absolute;left:817px;top:395px;width:1030px}
+.de-tracklist-head {display:flex;align-items:center;gap:22px;height:52px;margin-bottom:34px}
+#sceneViewport .de-lobby .de-tracklist-head span {flex:none;overflow:visible;font:400 42px/1 var(--arc-font-ui);color:#fff}
+.de-tracklist-head i {flex:1;height:1px;background:rgba(222,195,237,.36)}
+.de-rows {position:relative;border-top:1px solid rgba(222,195,237,.34)}
+.de-row-highlight {
+  position:absolute;left:0;right:0;top:0;height:168px;pointer-events:none;z-index:0;
+  border-left:4px solid #efcbff;box-shadow:inset 0 -2px 0 #d99bff;
+  background:linear-gradient(90deg,rgba(132,85,178,.56) 0%,rgba(124,78,170,.50) 48%,rgba(86,54,122,.24) 84%,rgba(56,36,84,.04) 100%);
+  will-change:transform;
+}
+.de-row {
+  position:relative;z-index:1;height:168px;display:grid;
+  grid-template-columns:78px 126px minmax(0,1fr) 175px;align-items:center;
+  border-bottom:1px solid rgba(222,195,237,.32);
+}
+.de-row-num {font:300 44px/1 var(--arc-font-score);text-align:center;color:rgba(214,200,232,.72);transition:color 240ms ease}
+.de-row.is-active .de-row-num {color:#fff}
+.de-row-art {width:116px;height:116px;justify-self:start}
+.de-row-jacket {width:116px;height:116px;border:1px solid rgba(255,255,255,.78);box-shadow:0 3px 10px rgba(18,10,32,.45)}
+.de-row-lock,.de-row-pending {
+  width:116px;height:116px;background:#211831;border:1px solid rgba(226,218,240,.55);display:grid;place-items:center;
+}
+.de-row-lock img {width:56px;height:auto;object-fit:contain}
+.de-row-pending {font:300 54px/1 var(--arc-font-score);color:rgba(222,208,240,.7)}
+.de-row-meta {min-width:0;padding:0 18px 0 14px}
+.de-lobby .de-row-title {font:400 36px/1.22 var(--arc-font-ui);color:#fff}
+#sceneViewport .de-lobby .de-row-title.is-wrap {
+  white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15;
+}
+#sceneViewport .de-lobby .de-row-source {margin-top:8px;font:400 24px/1.2 var(--arc-font-ui);color:#c9bbd9}
+.de-row.is-active .de-row-source {color:#e6daf5}
+.de-lobby .de-row-level {display:flex;align-items:center;justify-content:flex-start;width:175px;height:100%;overflow:visible}
+.de-lobby .de-row-level .match-level[data-difficulty] {
+  width:auto;height:auto;justify-content:flex-start;transform:scale(.92);transform-origin:left center;
+}
+.reduced .de-lobby * {transition:none!important}
 
 
 /* Round palettes follow the displayed scene, including during shutter transitions. */
