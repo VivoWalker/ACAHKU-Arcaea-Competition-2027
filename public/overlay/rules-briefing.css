@@ -54,6 +54,11 @@
   white-space: nowrap;
 }
 
+:where(.rb) span,
+:where(.rb) p {
+  color: inherit;
+}
+
 .rb-topbar-wrap {
   position: relative;
   z-index: 20;
