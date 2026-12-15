@@ -55,32 +55,12 @@
       </section>`;
   }
 
-  function scoreCheck(st, qualifier) {
-    const q = qualifier ? qualifierInfo(st) : null;
-    const m = qualifier ? null : match(st);
-    const slot = q ? q.slot : st.tournament.currentSongSlot;
-    const song = q ? q.songs[slot] : songAt(st, m, slot);
-    const label = q ? 'Qualifiers　·　' + rounds[q.round] + '　·　' + q.group.label : m.title;
-    const players = q ? q.group.players : m.players.map(id => player(st, id));
-    const pending = !q && slot === 2 ? 'Secret track' : 'Pending track';
-    return `<div class="link-match score-check">
-      ${matchHeader(st, label, slot)}
-      <div class="check-ribbon"></div>
-      <div class="check-cover">${song ? art(song) : '<div class="secret">?</div>'}</div>
-      <div class="check-song">
-        ${matchLevel(song)}
-        ${title(song?.title || pending)}
-        <p>${esc(song?.artist || '')}</p>
-      </div>
-      <div class="check-roster">
-        ${players.map(p => `<div class="check-player">
-          <b>${esc(checkIn(p))}</b>${title(p?.name || 'TBD')}
-        </div>`).join('')}
-      </div>
-      <div class="check-message">
-        <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
-        <p>${esc(st.broadcast.processingMessage?.trim() || 'Checking scores…')}</p>
-      </div>
+  function scoreCheck(st) {
+    const message = st.broadcast.processingMessage?.trim();
+    const legacyDefault = 'Verifying LinkPlay Results & Calculating Scores...';
+    return `<div class="score-check">
+      <p>${esc(message && message !== legacyDefault ? message : '统计中')}</p>
+      <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>`;
   }
 
@@ -235,7 +215,7 @@
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
   function fitMatchLabels() {
     const labels = [...viewport.querySelectorAll(
-      '.score-check :is(.title,p), .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span)'
     )];
@@ -577,8 +557,8 @@
       case 'qualifier-match': return qualifierMatch(st);
       case 'double-elimination-waiting': return waiting(st);
       case 'double-elimination-match': return gameplay(st);
-      case 'qualifier-processing': return scoreCheck(st, true);
-      case 'double-elimination-processing': return scoreCheck(st, false);
+      case 'qualifier-processing':
+      case 'double-elimination-processing': return scoreCheck(st);
       case 'qualifier-tiebreak-announcement': return tiebreak(st, true);
       case 'double-elimination-tiebreak-announcement': return tiebreak(st, false);
       case 'song-selection': return selection(st);
