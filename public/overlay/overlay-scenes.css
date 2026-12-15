@@ -596,6 +596,7 @@ img { display: block; object-fit: cover; }
   font:400 64px/1.15 var(--arc-font-ui);color:#fff;text-shadow:0 2px 6px rgba(15,8,24,.6);
   transition:font-size 260ms cubic-bezier(.42,0,.22,1);
 }
+.de-lobby .de-player-name.is-fitted {transition:none}
 .de-lobby.is-scored .de-player-name {font-size:48px}
 #sceneViewport .de-lobby .de-player-ptt {margin-top:6px;font:400 28px/1.2 var(--arc-font-ui);color:#86e2f7}
 #sceneViewport .de-lobby .de-player.side-1 .de-player-ptt {color:#e4c8f6}

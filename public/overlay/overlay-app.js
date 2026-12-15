@@ -289,6 +289,7 @@
       showScores,
       rowKeys,
       stageKey,
+      displayedSlot: slot,
       stageToken: 0,
       highlightAnim: null,
       stageAnim: null,
@@ -465,9 +466,13 @@
       lobbyState.slot = model.slot;
     }
 
-    if (model.stageKey !== lobbyState.stageKey) {
+    // A pending fade can still contain Track 3 after the operator changes slot.
+    const hideHost = lobbyState.displayedSlot === 2 && !model.songs[2] &&
+      root.querySelector('.de-stage-content .de-jacket-img');
+    if (hideHost || model.stageKey !== lobbyState.stageKey) {
       const content = root.querySelector('.de-stage-content');
-      const token = ++lobbyState.stageToken;
+      const owner = lobbyState;
+      const token = ++owner.stageToken;
       lobbyState.stageKey = model.stageKey;
       if (content) {
         const fromOpacity = lobbyCurrentOpacity(content, 1);
@@ -476,7 +481,8 @@
           try { lobbyState.stageAnim.cancel(); } catch {}
           lobbyState.stageAnim = null;
         }
-        if (cfg.reducedMotion || typeof content.animate !== 'function') {
+        if (hideHost || cfg.reducedMotion || typeof content.animate !== 'function') {
+          owner.displayedSlot = model.slot;
           content.innerHTML = lobbyStageHtml(model.activeSong, model.slot);
           content.style.opacity = '1';
           needsFit = true;
@@ -492,10 +498,11 @@
           const nextSong = model.activeSong;
           const nextSlot = model.slot;
           Promise.all([fadeOut.finished.catch(() => {}), artReady]).then(() => {
-            if (!lobbyState || lobbyState.stageToken !== token || renderedScene !== 'double-elimination-waiting') return;
+            if (lobbyState !== owner || owner.stageToken !== token || renderedScene !== 'double-elimination-waiting') return;
             content.style.opacity = '0';
             if (lobbyState.stageAnim === fadeOut) lobbyState.stageAnim = null;
             try { fadeOut.cancel(); } catch {}
+            owner.displayedSlot = nextSlot;
             content.innerHTML = lobbyStageHtml(nextSong, nextSlot);
             fitMatchLabels();
             const fadeIn = content.animate(
@@ -504,7 +511,7 @@
             );
             lobbyState.stageAnim = fadeIn;
             fadeIn.onfinish = () => {
-              if (!lobbyState || lobbyState.stageToken !== token || lobbyState.stageAnim !== fadeIn) return;
+              if (lobbyState !== owner || owner.stageToken !== token || lobbyState.stageAnim !== fadeIn) return;
               content.style.opacity = '1';
               lobbyState.stageAnim = null;
               try { fadeIn.cancel(); } catch {}
@@ -552,9 +559,17 @@
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
       '.de-lobby .arc-topbar :is(div,strong), .de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
-    for (const el of labels) el.style.removeProperty('font-size');
+    // Measure names at their destination size, never halfway through the CSS transition.
+    const probes = labels.map(el => {
+      if (!el.matches('.de-player-name')) return el;
+      const probe = el.cloneNode(true);
+      probe.style.cssText = 'position:absolute;visibility:hidden;transition:none;width:' + el.clientWidth + 'px';
+      el.parentNode.appendChild(probe);
+      return probe;
+    });
+    for (const el of probes) el.style.removeProperty('font-size');
     const wrapEls = new Set();
-    const sizes = labels.map(el => {
+    const sizes = probes.map(el => {
       if (el.matches('.focus-chart .title')) return el.scrollHeight > el.clientHeight + 6 ? 40 : el.clientHeight > 100 ? 50 : null;
       if (el.matches('.de-lobby .de-stage-title')) return el.scrollHeight > el.clientHeight + 6 ? 32 : null;
       if (el.scrollWidth <= el.clientWidth) return null;
@@ -579,6 +594,11 @@
       return Math.max(min, Math.floor(parseFloat(css.fontSize) * ratio));
     });
     labels.forEach((el, i) => {
+      if (probes[i] !== el) {
+        probes[i].remove();
+        el.classList.toggle('is-fitted', Boolean(sizes[i]));
+        if (!sizes[i]) el.style.removeProperty('font-size');
+      }
       if (wrapEls.has(el)) el.classList.add('is-wrap');
       if (sizes[i]) el.style.fontSize = sizes[i] + 'px';
     });

@@ -143,6 +143,18 @@ class MockElement {
     this.attrs[name] = String(val);
   }
 
+  cloneNode(deep) {
+    const clone = new MockElement(this.tagName, this.attrs);
+    if (deep) clone.textContent = this.textContent;
+    return clone;
+  }
+
+  remove() {
+    if (!this.parentNode) return;
+    this.parentNode.children = this.parentNode.children.filter(child => child !== this);
+    this.parentNode = null;
+  }
+
   appendChild(child) {
     child.parentNode = this;
     this.children.push(child);
@@ -799,4 +811,20 @@ test('Ordinary SSE updates preserve .de-lobby DOM without replaying animations; 
     hr.viewport.querySelector('.de-stage-title').textContent,
     r2.library.find((s) => s.id === r2.tournament.matches[0].songs[2]).title
   );
+});
+
+test('Relocking a host track removes the displayed jacket immediately, even during a slot change', async () => {
+  for (const next of [2, 0]) {
+    const h = createHarness({ manualImages: true });
+    h.emit(buildPublicState(makeMatchState({ slot: 2, hostRevealed: true })));
+    const stage = h.viewport.querySelector('.de-stage-content');
+    const cover = stage.querySelector('.de-jacket-img').getAttribute('src');
+    if (next === 0) h.emit(buildPublicState(makeMatchState({ slot: 0, hostRevealed: true })));
+    h.emit(buildPublicState(makeMatchState({ slot: next, hostRevealed: false })));
+    assert.ok(!stage.innerHTML.includes(cover));
+    if (next === 2) assert.equal(stage.querySelector('.de-stage-title').textContent, 'Secret Track');
+    for (const image of h.pendingImages) image.triggerLoad();
+    await h.flushMicrotasks();
+    assert.ok(!stage.innerHTML.includes(cover));
+  }
 });
