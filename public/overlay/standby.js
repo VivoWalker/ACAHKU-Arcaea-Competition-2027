@@ -131,9 +131,6 @@
       : `<div class="sb-row sb-notimer" data-sb="notimer">
           <div class="sb-notimer-hours" data-sb="notimer-hours"></div>
           <div class="sb-event-msg" data-sb="notimer-msg"></div>
-        </div>
-        <div class="sb-row sb-footer" data-sb="footer">
-          <div class="sb-event-msg" data-sb="footer-msg"></div>
         </div>`;
     const verb = pause ? 'Resuming' : 'Starting';
     return `<section class="standby-scene ${pause ? 'is-intermission' : 'is-opening'} is-notimer" data-standby="${pause ? 'intermission' : 'start'}">
@@ -147,7 +144,7 @@
         <div class="sb-row sb-kicker" data-sb="kicker"></div>
         <div class="sb-row sb-wordmark" data-sb="wordmark"></div>
         <div class="sb-row sb-subtitle" data-sb="subtitle"></div>
-        <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('#ffffff', 560, 'sbDiv', '0.62', '0.72', '0.58')}</div>
+        <div class="sb-row sb-divider" aria-hidden="true">${dividerSvg('currentColor', 560, 'sbDiv', '0.62', '0.72', '0.58')}</div>
         ${details}
         <div class="sb-timer-run" data-sb="timer-run">
           <div class="sb-row sb-timer-label">${verb} in</div>
@@ -292,11 +289,8 @@
       const msg = String(ev.message ?? '').trim();
       setText(q('notimer-hours'), hours);
       setText(q('notimer-msg'), msg);
-      setText(q('footer-msg'), msg);
       const notimerEl = q('notimer');
       if (notimerEl) notimerEl.hidden = !hours && !msg;
-      const footerEl = q('footer');
-      if (footerEl) footerEl.hidden = !msg;
     }
 
     const timer = st?.broadcast?.standbyTimers?.[sceneKey] ?? null;
@@ -310,7 +304,6 @@
       if (!hasTimer) {
         rootEl.classList.add('is-notimer');
         rootEl.classList.remove('is-running', 'is-soon');
-        clockEl?.classList.remove('is-hms');
         if (warmEl) warmEl.style.opacity = '0';
         return;
       }
