@@ -563,7 +563,7 @@
   function fitMatchLabels() {
     for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
-      '.awards :is(.title,p), [data-scene="final-standings"] .arc-topbar > *, ' +
+      '.awards .title, [data-scene="final-standings"] .arc-topbar > *, ' +
       '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
@@ -897,31 +897,27 @@
 
   function podium(st) {
     const standings = st.derived.finalStandings;
-    const prizes = st.event.prizes;
     const person = entry => {
       const p = entry && player(st, entry.playerId);
       return `<div class="award-person">${p ? `<b>${esc(checkIn(p))}</b>` : ''}${title(p?.name || 'TBD')}</div>`;
     };
-    const group = (place, count, prize) => {
+    const group = (place, count) => {
       const rows = standings.filter(row => row.place === place);
-      return `<article class="${prize ? 'award-prize' : ''}">
+      return `<article>
         <div class="award-place-label">${place}</div>
         <div>${Array.from({ length: count }, (_, i) => person(rows[i])).join('')}
-          ${prize?.prize ? `<p>${esc(prize.prize)}</p>` : ''}
         </div>
       </article>`;
     };
     return `${top(st, 'Final Standings', 'Double Elimination')}
       <section class="awards">
         <div class="award-champion">
-          <div class="award-label">${title(prizes[0]?.label || 'Champion')}</div>
+          <div class="award-label">${title(st.event.prizes[0]?.label || 'Champion')}</div>
           ${person(standings.find(row => row.place === '1st'))}
-          <p>${esc(prizes[0]?.prize || '')}</p>
         </div>
         <div class="award-places">
-          ${group('2nd', 1, prizes[1])}${group('3rd', 1, prizes[2])}
+          ${group('2nd', 1)}${group('3rd', 1)}
           ${group('4th', 1)}${group('5th–6th', 2)}${group('7th–8th', 2)}
-          ${prizes[3]?.prize ? `<p class="award-gift">${esc(prizes[3].place)}　·　${esc(prizes[3].prize)}</p>` : ''}
         </div>
       </section>`;
   }
