@@ -586,7 +586,7 @@ img { display: block; object-fit: cover; }
 
 #canvas:is([data-scene="double-elimination-waiting"],[data-scene="double-elimination-processing"],
   [data-scene="double-elimination-tiebreak-announcement"],[data-scene="song-selection"],
-  [data-scene="song-result"],[data-scene="result"],[data-scene^="grand-final-"],[data-scene="final-standings"]) {
+  [data-scene="grand-final-announcement"],[data-scene="grand-final-video"],[data-scene="final-standings"]) {
   --scenery:url('/assets/arcaea/bg/bg_select_dark.jpg');
   --haze:linear-gradient(110deg,#17112e66,#33244166,#1b112c99);
   --muted:#ded2ed;
@@ -719,7 +719,6 @@ img { display: block; object-fit: cover; }
 }
 .reduced .check-pulse i { animation: none; }
 
-/* Result scenes share the same backdrop and mirrored score ribbons. */
 [data-scene="double-elimination-processing"] .score-check {background:none}
 [data-scene="double-elimination-processing"] .score-check p {color:#fff}
 [data-scene="double-elimination-processing"] .score-check small {color:var(--muted)}
@@ -728,19 +727,18 @@ img { display: block; object-fit: cover; }
 [data-scene="double-elimination-processing"] .check-pulse::after {
   background:linear-gradient(90deg,transparent,#e6baff);
 }
+
+/* Result scenes share the same backdrop and mirrored score ribbons. */
 :is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) #sceneBg {
-  background:linear-gradient(#20142c66,#291b39cd 42%,#21152eec),var(--scenery) center/cover;
+  background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;
 }
 :is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar, .score-check .arc-topbar {font:400 28px var(--arc-font-ui)}
 :is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong, .score-check .arc-topbar strong {font-weight:400}
 #sceneViewport :is(.results,.totals) {
-  inset:112px 0 0; color:#faf5ff; font:400 32px/1.15 var(--arc-font-ui);
-  isolation:isolate;
-}
-/* Only the first 178px of the banner are dark. Leave the rest transparent. */
-:is(.results,.totals)::before {
-  content:"";position:absolute;inset:0 0 auto;height:178px;z-index:-1;
-  background:url('/assets/arcaea/results/res_banner.png') center top/100% 968px no-repeat;
+  inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
+  background:
+    radial-gradient(ellipse 350px 135px at 50% 832px,#fffffff2 10%,#ffffffbd 60%,transparent),
+    url('/assets/arcaea/results/res_banner.png') center top/100% 100% no-repeat;
 }
 .result-song {
   height:178px; padding:12px 80px 0; display:flex; flex-direction:column; justify-content:center;
@@ -749,17 +747,17 @@ img { display: block; object-fit: cover; }
 .result-song .title {font:400 62px/1.15 var(--arc-font-ui)}
 .result-song p {font-size:36px;color:inherit}
 .result-art {position:absolute;left:50%;transform:translateX(-50%);top:198px;width:560px;text-align:center}
-.result-art p {height:58px;color:#fff;font-size:37px}
+.result-art p {height:58px;color:#53274c;font-size:37px}
 .result-art .jacket,.result-art .secret {width:460px;height:460px;margin:auto;box-shadow:0 3px 16px #281b3966}
 .result-art .secret {display:grid;place-items:center;background:#3c314d;color:white;font:400 132px var(--arc-font-score)}
 .result-grid {position:absolute;top:274px;inset-inline:48px;display:grid;grid-template-columns:repeat(2,630px);justify-content:space-between}
 .result {text-align:center}
 .identity {display:flex;align-items:center;justify-content:center;gap:18px;height:85px;padding:0 20px}
-.identity span {flex:none;color:#90eeff;font:500 36px/1.2 var(--arc-font-display)}
-.result:last-child .identity span {color:#edb4ff}
+.identity span {flex:none;color:#176078;font:500 36px/1.2 var(--arc-font-display)}
+.result:last-child .identity span {color:#74427e}
 .identity .title {font:400 44px/1.2 var(--arc-font-ui)}
 .clear {height:78px;display:grid;place-items:center}
-.clear img {filter:brightness(1.65) drop-shadow(0 0 3px #fff9);width:100%;height:76px;object-fit:contain}
+.clear img {width:100%;height:76px;object-fit:contain}
 .result-line {
   position:relative;height:330px;color:white;isolation:isolate;
   font:400 40px/1 var(--arc-font-score);text-shadow:0 2px 3px #17121e;
@@ -790,10 +788,10 @@ img { display: block; object-fit: cover; }
 /* The EX sprite has double the vertical padding, EX+ has a trailing plus. */
 .grade .grade-ex {object-fit:cover}
 .grade .grade-explus {transform:translateX(-22px)}
-.judgements {margin-top:18px;text-shadow:0 1px 3px #160c20}
+.judgements {margin-top:18px;text-shadow:0 1px 3px white}
 .judgements>div {display:grid;align-items:center;grid-template-columns:1fr 138px 1fr;height:59px}
-.judgements span {color:var(--muted);font-size:34px}
-.judgements>div:first-child span {color:#86ecff}
+.judgements span {color:#50475a;font-size:34px}
+.judgements>div:first-child span {color:#007d93}
 .judgements>div>div {display:flex;align-items:baseline;gap:8px;font:400 51px/1 var(--arc-font-score)}
 .judgements>div>div:first-child {flex-direction:row-reverse}
 .judgements b {font-weight:400}
@@ -822,18 +820,18 @@ img { display: block; object-fit: cover; }
 .totals .link-vs {top:95px;color:white}
 .total-caption {
   position:absolute;top:222px;left:50%;transform:translateX(-50%);
-  line-height:1.45;font-size:55px;color:#fff;text-shadow:0 1px 5px #160c20;
+  line-height:1.45;font-size:55px;color:#443453;text-shadow:0 1px 5px white;
 }
 .track-breakdown {margin:34px 62px 0}
 .track-breakdown>div {
   display:grid;grid-template-columns:1fr 730px 1fr;align-items:center;height:172px;
-  border-top:1px solid var(--divider);
+  border-top:1px solid #66537444;
 }
 .track-score {display:flex;align-items:center;justify-content:center;gap:22px}
 .track-score:last-child {flex-direction:row-reverse}
 .track-score .number {font:400 63px/1.2 var(--arc-font-score);letter-spacing:0}
 .track-score .grade {width:144px;height:88px;padding:0}
-.track-score .grade img {filter:brightness(1.65) drop-shadow(0 0 3px #fff9);width:144px;height:76px}
+.track-score .grade img {width:144px;height:76px}
 .track-score .grade-explus {transform:translateX(-12px)}
 .track-info {display:flex;gap:18px;align-items:center;padding:0 20px}
 .track-info .jacket,.track-info .secret {
@@ -843,7 +841,7 @@ img { display: block; object-fit: cover; }
 .track-meta {font-size:26px}
 .track-info .match-level {margin-left:auto}
 .track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
-.track-info p {font-size:26px;color:var(--muted)}
+.track-info p {font-size:26px;color:#62516d}
 
 /* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
 .finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
