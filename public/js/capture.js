@@ -32,17 +32,12 @@
     const backdrop = scope === 'qualifier' ? `
       <defs>
         <linearGradient id="lane-tint">
-          <stop stop-color="#426793" stop-opacity=".19"/>
-          <stop offset=".5" stop-color="#674987" stop-opacity=".27"/>
-          <stop offset="1" stop-color="#7d3256" stop-opacity=".17"/>
-        </linearGradient>
-        <linearGradient id="lower-shade" x2="0" y2="1">
-          <stop offset=".58" stop-color="#261333" stop-opacity="0"/>
-          <stop offset="1" stop-color="#261333" stop-opacity=".4"/>
+          <stop stop-color="#e6f8ff" stop-opacity=".55"/>
+          <stop offset=".5" stop-color="#fbf6ff" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#ffedf7" stop-opacity=".55"/>
         </linearGradient>
       </defs>
-      <image width="1920" height="1440" y="-252" href="/assets/arcaea/bg/bg_select_dark.jpg"/>
-      <rect width="1920" height="1080" fill="url(#lower-shade)"/>
+      <image width="1920" height="1440" y="-252" href="/assets/arcaea/bg/bg_select_light.jpg"/>
       <rect width="1920" height="1080" fill="url(#lane-tint)"/>` : `
       <defs>
         <linearGradient id="side-blend" gradientUnits="userSpaceOnUse" x1="841" y1="489" x2="1079" y2="591">

@@ -568,68 +568,91 @@ img { display: block; object-fit: cover; }
 .picks .song-row>div:not(.secret) {flex:none;width:100%}
 
 
-/* Song selection uses the same native 1920 × 1080 stage as gameplay. */
+/* Round palettes follow the displayed scene, including during shutter transitions. */
+#canvas[data-scene^="qualifier-"] {
+  --game-bg:#ede9f6;
+  --scenery:url('/assets/arcaea/bg/bg_select_light.jpg');
+  --haze:linear-gradient(105deg,#faf6ff66,#fff9fccc,#eee5ff99);
+}
+[data-scene="qualifier-tiebreak-announcement"] .feature-copy {
+  background:linear-gradient(90deg,transparent,#fffc 20% 80%,transparent);
+  color:#382143;
+}
+[data-scene="qualifier-tiebreak-announcement"] .feature-copy p {color:#544063}
+[data-scene="qualifier-tiebreak-announcement"] .rule {
+  background:linear-gradient(90deg,transparent,#896c9d,transparent);
+}
+[data-scene="qualifier-tiebreak-announcement"] .rule::after {background:#79528d}
+
+#canvas:is([data-scene="double-elimination-waiting"],[data-scene="double-elimination-processing"],
+  [data-scene="double-elimination-tiebreak-announcement"],[data-scene="song-selection"],
+  [data-scene="song-result"],[data-scene="result"],[data-scene^="grand-final-"],[data-scene="final-standings"]) {
+  --scenery:url('/assets/arcaea/bg/bg_select_dark.jpg');
+  --haze:linear-gradient(110deg,#17112e66,#33244166,#1b112c99);
+  --muted:#ded2ed;
+  --divider:#dec3ed55;
+}
 :is([data-scene="song-selection"],[data-scene="grand-final-announcement"]) #sceneBg {
-  background:linear-gradient(105deg,#ded7ff22,#fff7fcaa 34%,#fffafdde 48%,#f8f6ffea 88%,#eee5ffad),
-    url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+  background:linear-gradient(105deg,#24173844,#24173699 34%,#20162ee0 52%,#2e2041e6),
+    var(--scenery) center/cover;
 }
 #sceneViewport .selection {
-  inset:62px 0 0;font:400 30px/1.2 var(--arc-font-ui);color:#382143;
+  inset:62px 0 0;font:400 30px/1.2 var(--arc-font-ui);color:#faf7ff;
 }
 .selection .title {font:inherit}
-.draw-main {height:836px;background:linear-gradient(transparent 55%,#fff9 75%,#f8f2ffce);display:grid;grid-template-columns:800px 1fr;align-items:center;padding-right:56px}
-.focus-chart {text-align:center;padding:0 54px;text-shadow:0 1px 6px white}
+.draw-main {height:836px;background:linear-gradient(transparent 55%,#261a3677 75%,#1f142dee);display:grid;grid-template-columns:800px 1fr;align-items:center;padding-right:56px}
+.focus-chart {text-align:center;padding:0 54px;text-shadow:0 1px 6px #140c24}
 .jacket-frame {
   width:502px;height:502px;margin:0 auto 20px;padding:22px;
-  background:url('/assets/arcaea/song-select/song_jacket_back_light.png') center/contain no-repeat;
+  background:url('/assets/arcaea/song-select/song_jacket_back_dark.png') center/contain no-repeat;
 }
 .jacket-frame .jacket {width:100%;transform:rotate(-4deg);box-shadow:0 5px 18px #25183280;border:3px solid white}
 #sceneViewport .focus-chart .title {
   font-size:60px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
 }
-.focus-chart p {font-size:36px;color:#674f73;margin:6px 0 16px}
+.focus-chart p {font-size:36px;color:var(--muted);margin:6px 0 16px}
 .draw-spec {
   position:relative;display:flex;justify-content:center;align-items:center;gap:36px;
-  border-top:1px solid #66346788;padding-top:16px;font:500 24px/1.3 var(--arc-font-display);
+  border-top:1px solid var(--divider);padding-top:16px;font:500 24px/1.3 var(--arc-font-display);
 }
-.draw-spec > span {color:#392346}
+.draw-spec > span {color:#faf7ff}
 .draw-lineup .match-level {margin:8px auto 0}
 .draw-spec::before {content:"";position:absolute;left:50%;top:-6px;width:10px;height:10px;transform:rotate(45deg);background:white;border:1px solid #693973}
-.draw-wait {font-size:54px;padding:84px 0;background:linear-gradient(90deg,transparent,#ffffffbf,transparent)}
+.draw-wait {font-size:54px;padding:84px 0;background:linear-gradient(90deg,transparent,#241934cc,transparent)}
 #poolGrid {display:grid;grid-template-rows:repeat(8,98px)}
 .draw-card {
   display:grid;grid-template-columns:68px 92px 1fr 144px 192px;align-items:center;
-  position:relative;overflow:hidden;border:0;border-bottom:1px solid #5c3c6959;
+  position:relative;overflow:hidden;border:0;border-bottom:1px solid var(--divider);
   background:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;
 }
 .draw-card:disabled {opacity:1;cursor:default}
 .draw-card:is(.active,.winner,.focused,:enabled:hover) {
-  background:linear-gradient(100deg,transparent,#f6edff99 24%,#e8caffb8 83%,#f6e4ff99);
-  box-shadow:inset 0 -3px #9f56c9;
+  background:linear-gradient(100deg,transparent,#72468c99 24%,#8754a6b8 83%,#59387599);
+  box-shadow:inset 0 -3px #dea4ff;
 }
 .draw-card:is(.active,.winner,.focused)::after {content:"✦";position:absolute;right:0;bottom:-12px;color:#a634de;text-shadow:0 0 8px white}
-.draw-card i {font:400 38px var(--arc-font-score);color:#72657c;text-align:center}
-.draw-art {width:86px;height:86px;position:relative;display:grid;place-items:center;box-shadow:0 2px 6px #38214252;background:#f3edf5}
+.draw-card i {font:400 38px var(--arc-font-score);color:#c8b4db;text-align:center}
+.draw-art {width:86px;height:86px;position:relative;display:grid;place-items:center;box-shadow:0 2px 6px #38214252;background:#49365f}
 .draw-art img {width:100%;height:100%;border:1px solid white}
 .draw-card.banned .draw-art img {filter:grayscale(1);opacity:.78}
 .banned .draw-art::after {content:"";position:absolute;left:0;bottom:0;width:141%;height:3px;background:#b21443;transform-origin:0 100%;transform:rotate(-45deg)}
 .draw-card .title {font-size:36px}
-.draw-card p {font-size:22px;color:#675873}
+.draw-card p {font-size:22px;color:var(--muted)}
 .draw-card>div:nth-child(3) {padding:0 18px}
 /* Keep the same proportions in the compact eight-song list. */
 .draw-level {display:grid;place-content:center;height:94px}
 .draw-level .match-level {transform:scale(.73)}
 .draw-spec .draw-level {width:146px}
-.side-0 {--tone:#106183;--shine:#86efff}
-.side-1 {--tone:#72298c;--shine:#f2acff}
-.draw-status {display:flex;align-items:center;justify-content:center;gap:24px;color:var(--tone);font:500 26px var(--arc-font-display);letter-spacing:3px}
-.banned .draw-status {color:#a3184a}
+.side-0 {--shine:#86efff}
+.side-1 {--shine:#f2acff}
+.draw-status {display:flex;align-items:center;justify-content:center;gap:24px;color:var(--shine);font:500 26px var(--arc-font-display);letter-spacing:3px}
+.banned .draw-status {color:#ff93af}
 .draw-status b {position:relative;display:grid;place-items:center;width:48px;height:48px;font:500 25px var(--arc-font-display);letter-spacing:0}
 .draw-status b::before,.draw-lock b::before {content:"";position:absolute;inset:0;transform:rotate(45deg);border:2px solid}
-.draw-blank {width:72px;height:1px;background:#665076;justify-self:center}
+.draw-blank {width:72px;height:1px;background:#c0a6d4;justify-self:center}
 .draw-reel {position:absolute;inset:0;pointer-events:none}
-.draw-reel>div {display:flex;align-items:center;gap:24px;height:100%;padding-left:68px;background:#f8f5fc;border-bottom:1px solid #dacde2}
+.draw-reel>div {display:flex;align-items:center;gap:24px;height:100%;padding-left:68px;background:#342347;border-bottom:1px solid #dacde2}
 .draw-reel img {width:86px}
 .draw-footer {
   height:182px;display:grid;grid-template-columns:1fr 252px 1fr;align-items:center;padding:0 32px;
@@ -656,11 +679,11 @@ img { display: block; object-fit: cover; }
 #sceneViewport .draw-lock span {display:block;color:white;font-size:26px;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .draw-lineup {
   position:absolute;inset:0 0 182px;display:grid;grid-template-columns:repeat(3,550px);gap:48px;justify-content:center;
-  align-items:center;text-align:center;background:linear-gradient(#fff9,#f7f3ffdf),url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+  align-items:center;text-align:center;background:linear-gradient(#20133077,#261837ed),var(--scenery) center/cover;
 }
 .draw-lineup .jacket {width:470px;margin:28px auto;border:3px solid white;box-shadow:0 4px 14px #42285766}
 .draw-lineup .title {font-size:40px}
-.draw-lineup p {color:#594263;font-size:26px;margin:6px auto 18px}
+.draw-lineup p {color:var(--muted);font-size:26px;margin:6px auto 18px}
 
 .score-check {
   position: absolute; inset: 0;
@@ -697,16 +720,27 @@ img { display: block; object-fit: cover; }
 .reduced .check-pulse i { animation: none; }
 
 /* Result scenes share the same backdrop and mirrored score ribbons. */
+[data-scene="double-elimination-processing"] .score-check {background:none}
+[data-scene="double-elimination-processing"] .score-check p {color:#fff}
+[data-scene="double-elimination-processing"] .score-check small {color:var(--muted)}
+[data-scene="double-elimination-processing"] .check-pulse i {background:#e6baff}
+[data-scene="double-elimination-processing"] .check-pulse::before,
+[data-scene="double-elimination-processing"] .check-pulse::after {
+  background:linear-gradient(90deg,transparent,#e6baff);
+}
 :is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) #sceneBg {
-  background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;
+  background:linear-gradient(#20142c66,#291b39cd 42%,#21152eec),var(--scenery) center/cover;
 }
 :is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar, .score-check .arc-topbar {font:400 28px var(--arc-font-ui)}
 :is([data-scene="song-selection"],[data-scene="grand-final-announcement"],[data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) .arc-topbar strong, .score-check .arc-topbar strong {font-weight:400}
 #sceneViewport :is(.results,.totals) {
-  inset:112px 0 0; color:#392d42; font:400 32px/1.15 var(--arc-font-ui);
-  background:
-    radial-gradient(ellipse 350px 135px at 50% 832px,#fffffff2 10%,#ffffffbd 60%,transparent),
-    url('/assets/arcaea/results/res_banner.png') center top/100% 100% no-repeat;
+  inset:112px 0 0; color:#faf5ff; font:400 32px/1.15 var(--arc-font-ui);
+  isolation:isolate;
+}
+/* Only the first 178px of the banner are dark. Leave the rest transparent. */
+:is(.results,.totals)::before {
+  content:"";position:absolute;inset:0 0 auto;height:178px;z-index:-1;
+  background:url('/assets/arcaea/results/res_banner.png') center top/100% 968px no-repeat;
 }
 .result-song {
   height:178px; padding:12px 80px 0; display:flex; flex-direction:column; justify-content:center;
@@ -715,17 +749,17 @@ img { display: block; object-fit: cover; }
 .result-song .title {font:400 62px/1.15 var(--arc-font-ui)}
 .result-song p {font-size:36px;color:inherit}
 .result-art {position:absolute;left:50%;transform:translateX(-50%);top:198px;width:560px;text-align:center}
-.result-art p {height:58px;color:#53274c;font-size:37px}
+.result-art p {height:58px;color:#fff;font-size:37px}
 .result-art .jacket,.result-art .secret {width:460px;height:460px;margin:auto;box-shadow:0 3px 16px #281b3966}
 .result-art .secret {display:grid;place-items:center;background:#3c314d;color:white;font:400 132px var(--arc-font-score)}
 .result-grid {position:absolute;top:274px;inset-inline:48px;display:grid;grid-template-columns:repeat(2,630px);justify-content:space-between}
 .result {text-align:center}
 .identity {display:flex;align-items:center;justify-content:center;gap:18px;height:85px;padding:0 20px}
-.identity span {flex:none;color:#176078;font:500 36px/1.2 var(--arc-font-display)}
-.result:last-child .identity span {color:#74427e}
+.identity span {flex:none;color:#90eeff;font:500 36px/1.2 var(--arc-font-display)}
+.result:last-child .identity span {color:#edb4ff}
 .identity .title {font:400 44px/1.2 var(--arc-font-ui)}
 .clear {height:78px;display:grid;place-items:center}
-.clear img {width:100%;height:76px;object-fit:contain}
+.clear img {filter:brightness(1.65) drop-shadow(0 0 3px #fff9);width:100%;height:76px;object-fit:contain}
 .result-line {
   position:relative;height:330px;color:white;isolation:isolate;
   font:400 40px/1 var(--arc-font-score);text-shadow:0 2px 3px #17121e;
@@ -756,10 +790,10 @@ img { display: block; object-fit: cover; }
 /* The EX sprite has double the vertical padding, EX+ has a trailing plus. */
 .grade .grade-ex {object-fit:cover}
 .grade .grade-explus {transform:translateX(-22px)}
-.judgements {margin-top:18px;text-shadow:0 1px 3px white}
+.judgements {margin-top:18px;text-shadow:0 1px 3px #160c20}
 .judgements>div {display:grid;align-items:center;grid-template-columns:1fr 138px 1fr;height:59px}
-.judgements span {color:#50475a;font-size:34px}
-.judgements>div:first-child span {color:#007d93}
+.judgements span {color:var(--muted);font-size:34px}
+.judgements>div:first-child span {color:#86ecff}
 .judgements>div>div {display:flex;align-items:baseline;gap:8px;font:400 51px/1 var(--arc-font-score)}
 .judgements>div>div:first-child {flex-direction:row-reverse}
 .judgements b {font-weight:400}
@@ -788,18 +822,18 @@ img { display: block; object-fit: cover; }
 .totals .link-vs {top:95px;color:white}
 .total-caption {
   position:absolute;top:222px;left:50%;transform:translateX(-50%);
-  line-height:1.45;font-size:55px;color:#443453;text-shadow:0 1px 5px white;
+  line-height:1.45;font-size:55px;color:#fff;text-shadow:0 1px 5px #160c20;
 }
 .track-breakdown {margin:34px 62px 0}
 .track-breakdown>div {
   display:grid;grid-template-columns:1fr 730px 1fr;align-items:center;height:172px;
-  border-top:1px solid #66537444;
+  border-top:1px solid var(--divider);
 }
 .track-score {display:flex;align-items:center;justify-content:center;gap:22px}
 .track-score:last-child {flex-direction:row-reverse}
 .track-score .number {font:400 63px/1.2 var(--arc-font-score);letter-spacing:0}
 .track-score .grade {width:144px;height:88px;padding:0}
-.track-score .grade img {width:144px;height:76px}
+.track-score .grade img {filter:brightness(1.65) drop-shadow(0 0 3px #fff9);width:144px;height:76px}
 .track-score .grade-explus {transform:translateX(-12px)}
 .track-info {display:flex;gap:18px;align-items:center;padding:0 20px}
 .track-info .jacket,.track-info .secret {
@@ -809,7 +843,7 @@ img { display: block; object-fit: cover; }
 .track-meta {font-size:26px}
 .track-info .match-level {margin-left:auto}
 .track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
-.track-info p {font-size:26px;color:#62516d}
+.track-info p {font-size:26px;color:var(--muted)}
 
 /* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
 .finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
