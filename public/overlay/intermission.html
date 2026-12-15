@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="conflict">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Intermission · ACAHKU Arcaea Competition 2027</title>
+  <link rel="preload" as="image" href="/assets/standby/intermission-bg.png">
+  <link rel="preload" as="image" href="/assets/standby/framed-illustration.png">
+  <link rel="stylesheet" href="/assets/ui/design-tokens.css">
+  <link rel="stylesheet" href="/assets/ui/fonts.css">
+  <link rel="stylesheet" href="/assets/ui/media.css">
+  <link rel="stylesheet" href="/assets/ui/capture.css">
+  <link rel="stylesheet" href="/overlay/overlay-scenes.css">
+  <link rel="stylesheet" href="/overlay/standings.css">
+  <link rel="stylesheet" href="/overlay/bracket.css">
+</head>
+<body class="bg-game">
+  <div id="stage-root">
+    <div id="canvas" class="arc-app" data-scene="intermission" data-pinned-scene="intermission">
+      <div class="arc-scene-bg" id="sceneBg"></div>
+      <div id="sceneViewport" class="scene-viewport"></div>
+      <div id="countdownLayer" class="cd-overlay" aria-live="polite"></div>
+      <div id="shutterMount" aria-hidden="true"><i></i><i></i></div>
+      <div class="offline-notice" id="offlineNotice">Reconnecting…</div>
+    </div>
+  </div>
+
+  <script src="/js/arcaea-score-rules.js"></script>
+  <script src="/js/arcaea-motion.js"></script>
+  <script src="/js/arcaea-components.js"></script>
+  <script src="/js/capture.js"></script>
+  <script src="/js/broadcast-media.js"></script>
+  <script src="/overlay/standby.js"></script>
+  <script src="/overlay/bracket.js"></script>
+  <script src="/overlay/standings.js"></script>
+  <script src="/overlay/overlay-app.js"></script>
+</body>
+</html>
