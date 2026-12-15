@@ -1007,13 +1007,11 @@ img { display: block; object-fit: cover; }
 }
 .award-champion::after {
   content:'';position:absolute;inset:0;z-index:-1;
-  background:
-    radial-gradient(ellipse 435px 225px at 50% 70%,#ffdf88ad,#ffedb786 58%,transparent),
-    linear-gradient(transparent 26%,#fffaff55 37%,#fffbffeb 62%,#f8f5ff99 86%,transparent);
+  background:linear-gradient(transparent 26%,#fffaff55 37%,#fffbffeb 62%,#f8f5ff99 86%,transparent);
 }
 .award-champion .award-label {
   display:flex;align-items:center;justify-content:center;gap:22px;
-  color:#805722;font:400 66px var(--arc-font-score);text-shadow:0 0 8px white;
+  color:#54385c;font:400 66px var(--arc-font-score);text-shadow:0 0 8px white;
 }
 .award-label .title {font:inherit}
 .award-label::before,.award-label::after {
@@ -1027,7 +1025,6 @@ img { display: block; object-fit: cover; }
   justify-content:center;flex-direction:column-reverse;gap:6px;height:168px;margin:12px 0 30px;
 }
 .award-champion .award-person .title {font-size:96px;max-width:100%}
-.award-champion b {color:#815724}
 .award-places {padding:62px 70px 0 36px}
 .award-places article {
   display:grid;grid-template-columns:176px 1fr;align-items:center;
