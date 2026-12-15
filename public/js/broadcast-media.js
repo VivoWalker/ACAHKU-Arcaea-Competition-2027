@@ -240,7 +240,7 @@
   }
 
   function currentClip(now) {
-    if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline')) return;
+    if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline') || scene === 'rules-briefing') return;
     const { mediaCue, media, previewStartedAt } = state.broadcast;
     if (mediaCue?.scene === scene) {
       const time = Math.max(0, (now - mediaCue.startedAt) / 1000);

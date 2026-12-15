@@ -47,6 +47,18 @@
 .studio-table small {color:var(--studio-muted)}
 .studio-table .btn {white-space:nowrap}
 #tabLibrary .studio-table td:last-child {min-width:200px}
+.briefing-panel {margin-top:14px;padding:14px;border:1px solid var(--studio-border);background:#ffffff08;display:grid;gap:10px}
+.briefing-panel.is-preview {border-color:#f6c563;background:#f6c56312}
+.briefing-mode-bar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.briefing-badge {display:inline-flex;align-items:center;gap:6px;padding:4px 10px;font:600 12px var(--studio-display);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--studio-border);color:var(--studio-cyan);background:#1b2638}
+.briefing-badge.is-preview {color:#2a1904;background:#f6c563;border-color:#f6c563}
+.briefing-plan-bar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:4px;border-top:1px solid var(--studio-border)}
+.briefing-plan-note {font-size:12px;color:var(--studio-muted);flex:1 1 100%}
+.briefing-mc-box {padding:10px 12px;border-left:3px solid var(--studio-cyan);background:#101726;font-size:13px;line-height:1.45;display:grid;gap:4px}
+.briefing-mc-box small {color:var(--studio-cyan);font:600 11px var(--studio-display);letter-spacing:.08em;text-transform:uppercase}
+.briefing-meta {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--studio-muted)}
+.briefing-meta strong {color:#f4f7ff}
+.briefing-preview-toggle {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#f4f7ff;cursor:pointer}
 @media(max-width:940px) {
   .setup-grid,.production-grid,#sceneCueGroups {grid-template-columns:minmax(0,1fr)}
   .tab-bar button {font-size:14px;min-height:44px}

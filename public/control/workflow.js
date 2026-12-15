@@ -6,6 +6,19 @@ function productionStep(state) {
   const cue = (label, target, extra = {}) => ({ label, scene: target, ...extra });
   const bracket = cue('顯示對陣表', 'bracket', { stage: 'double-elimination' });
   if (['intermission', 'arcaea-trailer', 'final-standings'].includes(scene)) return bracket;
+  if (scene === 'rules-briefing') {
+    const b = state.broadcast?.briefing;
+    const plan = d?.briefingLockedPlan || b?.plan || null;
+    if (!b?.stepId || b.stepId === 'F9') return cue('Go to Qualifiers', 'qualifier-waiting', { stage: 'qualifier' });
+    const nextId = typeof RulesBriefingData !== 'undefined' ? RulesBriefingData.getNextStep(b.stepId, plan) : null;
+    if (!nextId) return { label: 'Confirm Plan A or B', briefingMissingPlan: true };
+    const nextStep = RulesBriefingData.getStep(nextId);
+    return {
+      label: `Next · ${nextId}: ${nextStep?.prompt || nextId}`,
+      briefingAction: 'next',
+      fromStepId: b.stepId,
+    };
+  }
   if (state.stage === 'qualifier') {
     if (q.seededTop8.length) return bracket;
     const groups = d.linkPlayGroups;
