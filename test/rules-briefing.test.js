@@ -289,7 +289,7 @@ test('Empty auto roster stays unconfirmed; briefing confirmation never writes qu
 });
 
 test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff fixtures identically', () => {
-  // 1. Plan A 20-player convergence + Stage 1 #5 != Revival #1 + Mira #17 S1#3 -> Seed 3
+  // 1. Plan A 20-player convergence + Stage 1 #5 != Revival #1 + Nozomi #17 S1#3 -> Seed 3
   const pa = RulesBriefingData.PLAN_A_FIXTURE;
   assert.equal(pa.totalPlayers, 20);
   const s1Fifth = pa.stage1Rows[4];
@@ -322,7 +322,7 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
   }
   stA = applyAction(stA, { type: 'confirm-qualifier-stage1' });
   assert.deepEqual(stA.qualifier.stage1Qualified.map((id) => stA.qualifier.players.find((p) => p.id === id).name),
-    ['Nori', 'Ember', 'Mira', 'Vale']);
+    ['Nori', 'Ember', 'Nozomi', 'Hekiru']);
 
   for (const row of pa.revivalRows) {
     const enginePlayer = stA.qualifier.players.find((p) => p.name === row.name);
@@ -371,9 +371,9 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
   const seededNamesB = stB.qualifier.seededTop8.map((entry) => stB.qualifier.players.find((p) => p.id === entry.playerId).name);
   assert.deepEqual(seededNamesB, seededNamesA);
   const miraB = pb.groupARows.findIndex((r) => r.id === 'demo-mira') + 1;
-  assert.equal(miraB, 2); // Mira is A2 in Plan B
+  assert.equal(miraB, 2); // Nozomi is A2 in Plan B
 
-  // 3. Double Elimination 14 matches: dynamic re-pairing + single GF no reset + Vale/Ember/Mira podium
+  // 3. Double Elimination 14 matches: dynamic re-pairing + single GF no reset + Hekiru/Ember/Nozomi podium
   const pIdBySeed = Object.fromEntries(stA.qualifier.seededTop8.map((e) => [e.seed, e.playerId]));
   const demoDeIds = stA.library.filter((s) => s.pool === 'de-pool').map((s) => s.id);
   for (const def of RulesBriefingData.DE_FIXTURE.matches) {
@@ -409,7 +409,7 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
   const finalPlacements = computeDerivedSnapshot(stA).finalStandings;
   assert.deepEqual(
     finalPlacements.slice(0, 3).map((x) => stA.qualifier.players.find((p) => p.id === x.playerId).name),
-    ['Vale', 'Ember', 'Mira'],
+    ['Hekiru', 'Ember', 'Nozomi'],
   );
 });
 
@@ -797,8 +797,9 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     }
   }
 
+  let fullyReadableMs = 0;
   // Sample both crossings at 60 Hz. Check full plate rectangles, not just row order.
-  for (let frame = 0; frame < d10Dur * 0.65 * 60 / 1000; frame++) {
+  for (let frame = 0; frame < d10Dur * 0.86 * 60 / 1000; frame++) {
     const ms = frame * 1000 / 60;
     driveAt(stD10, d10Start + ms);
     const movers = [8, 2, 3, 4].map(seed => q(`[data-reseed-seed="${seed}"]`))
@@ -806,16 +807,22 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
       .map(el => el.style.transform.match(/-?[\d.]+(?=px)/g).map(Number));
     for (const [i, [x, y]] of movers.entries()) {
       for (const [xx, yy] of movers.slice(i + 1)) {
-        assert.ok(Math.abs(x - xx) >= 310 || Math.abs(y - yy) >= 48, `D10 plate collision at ${ms}ms`);
+        assert.ok(Math.abs(x - xx) >= 310 || Math.round(Math.abs(y - yy) * 10) >= 480, `D10 plate collision at ${ms}ms ${JSON.stringify(movers)}`);
       }
     }
-    if (ms < d10Dur * 0.36 || ms >= d10Dur * 0.5) {
+    if (ms < d10Dur * 0.40 || ms >= d10Dur * 0.68) {
       assert.equal(numOp(q('[data-de-reseed-svg]')), 0);
+    }
+    if (numOp(q('[data-de-reseed-svg]')) === 1 &&
+        qAll('.bm-reseed-brackets g').length === 2 &&
+        qAll('.bm-reseed-brackets g').every(label => numOp(label) === 1)) {
+      fullyReadableMs += 1000 / 60;
     }
     qAll('[data-de-conn="r1-wr2"]').forEach(line => assert.equal(numOp(line), 0));
   }
+  assert.ok(fullyReadableMs >= 1000, 'Keep both pairings legible before the plates depart');
 
-  // Verify 0-20% retract & match order [8, 2, 3, 4] gather with Mira continuously visible (replay fresh D10 key to reset to t<1)
+  // Verify 0-20% retract & match order [8, 2, 3, 4] gather with Nozomi continuously visible (replay fresh D10 key to reset to t<1)
   const stD10Check = mkState('D10', 21, d10Start, false);
   driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.12));
   assert.ok(Number(d9Guide.style.strokeDashoffset) > 0, 'd9 guide should retract in 0-20%');
@@ -824,7 +831,7 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   const yMatch3 = parseY(q('[data-reseed-seed="3"]'));
   const yMatch4 = parseY(q('[data-reseed-seed="4"]'));
   assert.ok(yMatch8 < yMatch2 && yMatch2 < yMatch3 && yMatch3 < yMatch4, `Initial gather must be match order [8,2,3,4], got ${[yMatch8, yMatch2, yMatch3, yMatch4]}`);
-  assert.ok(numOp(q('[data-reseed-seed="3"]')) > 0.5, 'Mira plate stays visible during gather');
+  assert.ok(numOp(q('[data-reseed-seed="3"]')) > 0.5, 'Nozomi plate stays visible during gather');
 
   // Verify 20-52% seed sort [2, 3, 4, 8], High vs Low tag, and pool cleared before W-R2 appears
   driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.40));
@@ -837,9 +844,14 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.46));
   assert.ok(numOp(poolEl) === 0 && numOp(wr2M1) === 0, `Waiting pool (${numOp(poolEl)}) clears completely before paired nodes (${numOp(wr2M1)}) appear`);
 
+  assert.ok(numOp(q('[data-reseed-veil]')) > 0.9);
+  assert.ok(q('[data-de-reseed]').style.transform.includes('scale(1.87)'));
+
   // Verify D10 settled: W-R2-M1/M2 populated without [object Object], M2 carries active border, r1-wr2 connectors complete
   driveAt(stD10Check, d10Start + d10Dur + 100);
   assert.equal(numOp(poolEl), 0);
+  assert.equal(numOp(q('[data-reseed-veil]')), 0);
+  assert.equal(q('[data-de-reseed]').style.transform, 'none');
   assert.equal(numOp(wr2M1), 1);
   assert.equal(numOp(wr2M2), 1);
   assert.equal(wr2M2.classList.contains('bm-active'), true, 'D10 settled marks W-R2-M2 ready for D11 focus without jump');
@@ -849,7 +861,7 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     assert.equal(Number(c.style.strokeDashoffset), 0);
   });
 
-  // D11 at t=0 matches D10 settled (no premature Vale/Mira arrival, no wr2-wf/lr1-lr2 lines, bm-active preserved)
+  // D11 at t=0 matches D10 settled (no premature Hekiru/Nozomi arrival, no wr2-wf/lr1-lr2 lines, bm-active preserved)
   const d11Start = 30_000;
   const d11Dur = RulesBriefingData.STEPS.D11.durationMs;
   const stD11 = mkState('D11', 3, d11Start, false);
@@ -858,16 +870,21 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   assert.equal(numOp(q('[data-d11-text]')), 0, 'D11 focus text hidden at t=0');
   assert.equal(numOp(q('[data-d11-win]')), 0, 'D11 winner trail hidden at t=0');
   assert.equal(numOp(q('[data-d11-lose]')), 0, 'D11 loser trail hidden at t=0');
-  assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '0', 'Vale not yet in W-F at D11 t=0');
-  assert.equal(q('[data-de-plate="L-R2-M2-0"]').dataset.populated, '0', 'Mira not yet in L-R2-M2 at D11 t=0');
+  assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '0', 'Hekiru not yet in W-F at D11 t=0');
+  assert.equal(q('[data-de-plate="L-R2-M2-0"]').dataset.populated, '0', 'Nozomi not yet in L-R2-M2 at D11 t=0');
   assert.equal(numOp(q('[data-de-plate="W-F-0"]')), 1, 'W-F empty top slot does not snap off at D11 t=0');
   qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 0));
   qAll('[data-de-conn="lr1-lr2"]').forEach((c) => assert.equal(numOp(c), 0));
 
-  driveAt(stD11, d11Start + d11Dur * 0.08);
+  driveAt(stD11, d11Start + d11Dur * 0.069);
   assert.equal(q('[data-de-plate="W-R2-M2-0"]').style.transform, 'none');
   assert.ok(numOp(q('[data-match="W-R1-M1"]')) < 0.1);
-  driveAt(stD11, d11Start + d11Dur * 0.70);
+  for (const fraction of [0.62, 0.70, 0.72]) {
+    driveAt(stD11, d11Start + d11Dur * fraction);
+    assert.equal(numOp(q('[data-d11-lose-jewel]')), 0);
+    assert.equal(numOp(q('[data-d11-lose-arr]')), 1);
+    assert.equal(numOp(q('[data-d11-win-arr]')), 1);
+  }
   for (const route of ['win', 'lose']) {
     assert.equal(Number(q(`[data-d11-${route}-path]`).style.strokeDashoffset), 0);
   }
@@ -878,10 +895,10 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   assert.ok(numOp(q('[data-match="W-R1-M1"]')) <= 0.15, 'Unrelated map nodes dim during D11 focus');
   assert.ok(q('[data-de-plate="W-R2-M2-0"]').style.transform.includes('scale(2)'), 'Focus plates zoom to 2x');
   assert.equal(numOp(q('[data-d11-win]')), 1, 'Blue winner trail stays preserved alongside drop trail');
-  assert.equal(numOp(q('[data-d11-lose]')), 1, 'Red drop trail plays for Mira');
+  assert.equal(numOp(q('[data-d11-lose]')), 1, 'Red drop trail plays for Nozomi');
   qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 0));
 
-  // D11 settled: return completed, Vale -> W-F, Mira -> L-R2-M2, wr2-wf & lr1-lr2 drawn, zero [object Object]
+  // D11 settled: return completed, Hekiru -> W-F, Nozomi -> L-R2-M2, wr2-wf & lr1-lr2 drawn, zero [object Object]
   driveAt(stD11, d11Start + d11Dur + 100);
   assert.equal(numOp(q('[data-de-shade]')), 0);
   assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '1');

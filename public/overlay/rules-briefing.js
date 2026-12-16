@@ -10,6 +10,31 @@ window.RulesBriefing = (function () {
   const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
   const seg = (t, start, end) => (end <= start ? (t >= start ? 1 : 0) : smoothstep((t - start) / (end - start)));
 
+  // Smooth acceleration, with a longer deceleration for the final approach.
+  const glide = (t, start, end) => {
+    const u = clamp((t - start) / (end - start), 0, 1);
+    return u * u * (6 - 8 * u + 3 * u * u);
+  };
+
+  // Stretch only the reading interval. Everything is seekable from elapsed time.
+  function briefingTime(step, t) {
+    if (step === 'D10') {
+      // Gather, focus, sort, read both pairs, land, reconnect.
+      if (t < 0.16) return t * 0.185 / 0.16;
+      if (t < 0.24) return lerp(0.185, 0.20, (t - 0.16) / 0.08);
+      if (t < 0.40) return t - 0.04;
+      if (t < 0.68) return lerp(0.36, 0.50, (t - 0.40) / 0.28);
+      if (t < 0.86) return lerp(0.50, 0.65, (t - 0.68) / 0.18);
+      return lerp(0.65, 1, (t - 0.86) / 0.14);
+    }
+    if (step === 'D11') {
+      if (t < 0.61) return t * 0.70 / 0.61;
+      if (t < 0.73) return lerp(0.70, 0.72, (t - 0.61) / 0.12);
+      return lerp(0.72, 1, (t - 0.73) / 0.27);
+    }
+    return step === 'D9' ? t : smoothstep(t);
+  }
+
   let rafId = 0;
   let activeKey = null;
   let prevAppliedStep = null;
@@ -204,7 +229,7 @@ window.RulesBriefing = (function () {
   function buildPlanADom(ctx) {
     const fix = ctx.D.PLAN_A_FIXTURE;
     // Key players rendered dynamically so cards fly across stages without swapping identities:
-    // Top 4 (Nori, Ember, Mira #17, Vale) + Stage 1 #5..#9 (Aoi #104, Rin, Echo, Sora, Lyn) + Hana #2 (Revival #5)
+    // Top 4 (Nori, Ember, Nozomi #17, Hekiru) + Stage 1 #5..#9 (Aoi #104, Rin, Echo, Sora, Lyn) + Hana #2 (Revival #5)
     const trackedIds = [
       'demo-nori', 'demo-ember', 'demo-mira', 'demo-vale',
       'demo-aoi', 'demo-rin', 'demo-echo', 'demo-sora', 'demo-lyn', 'demo-hana',
@@ -897,7 +922,7 @@ window.RulesBriefing = (function () {
 
     const reseedPlatesHtml = [8, 2, 3, 4].map((seed) => {
       const p = pBySeed[seed];
-      return plateHtml(p, '', `S${seed}`, `data-reseed-seed="${seed}" style="opacity:0;visibility:hidden"`);
+      return plateHtml(p, '', `Seed ${seed}`, `data-reseed-seed="${seed}" style="opacity:0;visibility:hidden"`);
     }).join('');
 
     const extraMoversHtml = `
@@ -938,19 +963,20 @@ window.RulesBriefing = (function () {
         </div>
         <div class="bm-scrub-shade" data-de-shade></div>
 
+        <div class="bm-reseed-veil" data-reseed-veil aria-hidden="true"></div>
         <div class="bm-reseed-layer" data-de-reseed>
           ${reseedPlatesHtml}
           ${extraMoversHtml}
           <svg class="bm-reseed-brackets" width="1920" height="1080" data-de-reseed-svg style="opacity:0" aria-hidden="true">
-            <path d="M 868 307 H 966 V 487 H 868" />
-            <text x="976" y="403">2v8</text>
-            <path d="M 868 367 H 894 V 427 H 868" />
-            <text x="904" y="403">3v4</text>
+            <path pathLength="1" stroke-dasharray="1" d="M 868 307 H 966 Q 976 307 976 317 V 477 Q 976 487 966 487 H 868" />
+            <path pathLength="1" stroke-dasharray="1" d="M 868 367 H 894 Q 902 367 902 375 V 419 Q 902 427 894 427 H 868" />
+            <g transform="translate(976 337)"><polygon points="-6,0 0,-6 6,0 0,6"/><text x="10" y="7">2 vs 8</text></g>
+            <g transform="translate(902 397)"><polygon points="-6,0 0,-6 6,0 0,6"/><text x="10" y="7">3 vs 4</text></g>
           </svg>
           <div class="bm-reseed-tag" data-de-reseed-tag style="opacity:0">High vs Low</div>
         </div>
 
-        <!-- D11 Focus Detail (W-R2-M2: Mira #17 vs Vale #8) -->
+        <!-- D11 Focus Detail (W-R2-M2: Nozomi #17 vs Hekiru #8) -->
         <div class="bm-detail" data-detail="d11" style="opacity:0">
           <div class="bm-focus-text" data-d11-text style="opacity:0">
             <div class="bm-source"><em>Winners' R2 · Match 2</em></div>
@@ -973,7 +999,7 @@ window.RulesBriefing = (function () {
           </div>
         </div>
 
-        <!-- D14 Focus Detail (L-F: Mira #17 vs Vale #8) -->
+        <!-- D14 Focus Detail (L-F: Nozomi #17 vs Hekiru #8) -->
         <div class="bm-detail" data-detail="d14" style="opacity:0">
           <div class="bm-focus-text" data-d14-text style="opacity:0">
             <div class="bm-source"><em>Losers' Bracket Final</em></div>
@@ -1073,8 +1099,8 @@ window.RulesBriefing = (function () {
     const pos = BM.positions || OFFICIAL_POSITIONS;
     const fm = D.DE_FIXTURE.featuredMatch;
     const step = D.getStep(stepId);
-    // Each segment eases independently. Keep the cue boundaries in server time.
-    const t = ['D9', 'D10', 'D11'].includes(stepId) ? rawT : smoothstep(rawT);
+    // Map elapsed server time to the choreography shared by the plates and paths.
+    const t = briefingTime(stepId, rawT);
     const stepIdx = D.PLAN_A_SEQUENCE.indexOf(stepId);
     const d1Idx = D.PLAN_A_SEQUENCE.indexOf('D1');
     const rel = stepIdx - d1Idx; // 0:D1, 1..7:D2..D8, 8:D9, 9:D10, 10:D11, 11:D12, 12:D13, 13:D14
@@ -1084,7 +1110,9 @@ window.RulesBriefing = (function () {
       const prior = rel === 9 ? D.STEPS.D9 : rel === 10 ? D.STEPS.D10 : null;
       const prompt = prior && t < 0.04 ? prior.prompt : step.prompt;
       if (cueEl.textContent !== prompt) cueEl.textContent = prompt;
-      cueEl.style.opacity = String(prior ? 1 - seg(t, 0, 0.04) + seg(t, 0.04, 0.09) : 1);
+      const change = prior ? seg(t, 0, 0.04) - glide(t, 0.04, 0.11) : 0;
+      cueEl.style.opacity = String(1 - change);
+      cueEl.style.transform = `translateX(${change * 24}px)`;
     }
 
     const bmEl = root.querySelector('[data-de-bm]');
@@ -1167,8 +1195,8 @@ window.RulesBriefing = (function () {
 
     // Reseed phase thresholds (shared by D9/D10)
     const d11FocusOutP = rel === 10 ? seg(t, 0.72, 0.80) : 0;
-    const d11ReturnP = rel === 10 ? seg(t, 0.74, 0.88) : 0;
-    const d11ZoomInP = rel === 10 ? (t <= 0.74 ? seg(t, 0.08, 0.21) : 1 - d11ReturnP) : 0;
+    const d11ReturnP = rel === 10 ? glide(t, 0.74, 0.88) : 0;
+    const d11ZoomInP = rel === 10 ? (t <= 0.74 ? glide(t, 0.08, 0.22) : 1 - d11ReturnP) : 0;
     const d11BgAlpha = rel === 10 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.08)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
 
     const d14ReturnP = rel === 13 ? seg(t, 0.74, 0.88) : 0;
@@ -1183,6 +1211,21 @@ window.RulesBriefing = (function () {
       shadeEl.style.opacity = String(shOp);
     }
 
+    // Keep the travelling plates in one coordinate system while pulling focus.
+    const closeUp = rel === 9 ? glide(rawT, 0.13, 0.245) - seg(rawT, 0.735, 0.86) : 0;
+    const movers = root.querySelector('[data-de-reseed]');
+    if (movers) {
+      const pan = 255 - 160 * seg(rawT, 0.32, 0.43);
+      movers.style.transform = closeUp > 0
+        ? `translate(${pan * closeUp}px, ${153 * closeUp}px) scale(${1 + closeUp * 0.87})`
+        : 'none';
+    }
+    const veil = root.querySelector('[data-reseed-veil]');
+    if (veil) veil.style.opacity = String(closeUp);
+    root.querySelectorAll('.bm-heading').forEach(el => {
+      el.style.opacity = String(focusBgAlpha);
+    });
+
     // ---- Pool & Reseed layer state (D9..D10) ----
     const poolEl = root.querySelector('[data-pool="W-R2"]');
     const poolSpacer = root.querySelector('[data-de-pool-spacer]');
@@ -1194,8 +1237,8 @@ window.RulesBriefing = (function () {
         spacerH = 72;
       } else if (rel === 9) {
         // Pool fades cleanly out BEFORE W-R1 winners converge into match order and BEFORE W-R2-M1/M2 fade in
-        poolOp = t <= 0.18 ? lerp(1, 0, seg(t, 0.06, 0.18)) : 0;
-        spacerH = lerp(72, 180, seg(t, 0.02, 0.18));
+        poolOp = 1 - seg(t, 0, 0.07);
+        spacerH = lerp(72, 90, seg(t, 0, 0.07));
       }
       setVis(poolEl, poolOp);
       if (poolSpacer) poolSpacer.style.height = `${spacerH.toFixed(1)}px`;
@@ -1204,8 +1247,15 @@ window.RulesBriefing = (function () {
     // Reseed moving plates (S8, S2, S3, S4) coordinates across D9 & D10
     // Use separate horizontal lanes whenever seed 8 passes the other plates.
     // Keep the full 310px plate and its jewel clear of both neighbouring rounds.
-    const lane = (seed, progress) => (seed === 8 ? 180 : -160) *
-      (seg(progress, 0, 0.27) - seg(progress, 0.73, 1));
+    const lane = (seed, u) => {
+      const arc = Math.sin(Math.PI * u);
+      // Round both bends while preserving clearance during the vertical pass.
+      return (seed === 8 ? 180 : -160) * (1 - (1 - arc * arc) ** 6);
+    };
+    const travel = progress => {
+      const u = clamp((progress - 0.075) / 0.85, 0, 1);
+      return u ** 3 * (10 - 15 * u + 6 * u * u);
+    };
     const wr1Sources = {
       8: [56, 211],
       2: [56, 287],
@@ -1231,8 +1281,8 @@ window.RulesBriefing = (function () {
       let outOp = 1;
 
       if (rel === 8 && seed === 3) {
-        // D9: Mira glides smoothly into W-R2 · Pairing center [550, 373]
-        const pFly = seg(t, 0.25, 0.82);
+        // D9: Nozomi glides smoothly into W-R2 · Pairing center [550, 373]
+        const pFly = glide(t, 0.25, 0.84);
         op = seg(t, 0.22, 0.34);
         x = lerp(wr1Sources[3][0], 550, pFly);
         y = lerp(wr1Sources[3][1], 373, pFly) - Math.sin(pFly * Math.PI) * 28;
@@ -1241,23 +1291,24 @@ window.RulesBriefing = (function () {
           op = 1;
           if (t < 0.20) {
             // Stage 1 (0..20%): Gather into match order [8, 2, 3, 4]
-            const pGather = seg(t, 0.02, 0.20);
+            const delay = { 8: 0, 2: 0.008, 3: 0, 4: 0.016 }[seed];
+            const pGather = glide(t, 0.02 + delay, 0.185);
             if (seed === 3) {
               x = 550;
               y = lerp(373, matchOrderY[3], pGather);
             } else {
-              op = seg(t, 0.00, 0.06);
+              op = seg(t, delay, delay + 0.06);
               x = lerp(wr1Sources[seed][0], 550, pGather);
-              y = lerp(wr1Sources[seed][1], matchOrderY[seed], pGather);
+              y = lerp(wr1Sources[seed][1], matchOrderY[seed], pGather) + (seed === 4 ? 12 : -12) * Math.sin(Math.PI * pGather);
             }
           } else if (t < 0.50) {
             const sort = clamp((t - 0.20) / 0.16, 0, 1);
             x = 550 + lane(seed, sort);
-            y = lerp(matchOrderY[seed], seedOrderY[seed], seg(sort, 0.25, 0.75));
+            y = lerp(matchOrderY[seed], seedOrderY[seed], travel(sort));
           } else {
-            const land = (t - 0.50) / 0.15;
+            const land = clamp((t - 0.50) / 0.15, 0, 1);
             x = 550 + lane(seed, land);
-            y = lerp(seedOrderY[seed], landTargets[seed][1], seg(land, 0.25, 0.75));
+            y = lerp(seedOrderY[seed], landTargets[seed][1], travel(land));
             outOp = 1 - seg(t, 0.48, 0.62);
           }
         }
@@ -1265,13 +1316,28 @@ window.RulesBriefing = (function () {
       setVis(rp, op);
       rp.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
       if (outEl) outEl.style.opacity = String(outOp);
+      // Highlight the extremes first, then the two remaining seeds.
+      const offset = seed === 2 || seed === 8 ? 0 : 0.031;
+      const highlight = rel === 9 ? seg(t, 0.36 + offset, 0.38 + offset) - seg(t, 0.48, 0.50) : 0;
+      rp.style.setProperty('--pair-light', String(highlight));
     });
 
     const brkSvg = root.querySelector('[data-de-reseed-svg]');
     const brkTag = root.querySelector('[data-de-reseed-tag]');
     const brkOp = rel === 9 ? seg(t, 0.36, 0.38) - seg(t, 0.48, 0.50) : 0;
     setVis(brkSvg, brkOp);
-    setVis(brkTag, rel === 9 ? seg(t, 0.18, 0.23) - seg(t, 0.46, 0.50) : 0);
+    if (brkSvg) {
+      brkSvg.querySelectorAll('path').forEach((line, i) => {
+        line.style.strokeDashoffset = String(1 - glide(t, 0.36 + i * 0.031, 0.395 + i * 0.031));
+      });
+      brkSvg.querySelectorAll('g').forEach((label, i) => {
+        label.style.opacity = String(seg(t, 0.375 + i * 0.031, 0.395 + i * 0.031));
+      });
+    }
+    const tagIn = glide(t, 0.115, 0.20);
+    const tagOut = seg(t, 0.48, 0.50);
+    setVis(brkTag, rel === 9 ? tagIn - tagOut : 0);
+    if (brkTag) brkTag.style.transform = `translateX(${18 * (tagIn - 1 + tagOut)}px)`;
 
     // ---- D12 / D13 Losers progression floating movers ----
     const movePlateHelper = (attrVal, show, fromX, fromY, toX, toY, pMove, arcY = 0) => {
@@ -1520,7 +1586,7 @@ window.RulesBriefing = (function () {
       if (rel === 8) {
         setSvgStroke(d9Guide, true, seg(t, 0.24, 0.78), 1);
       } else if (rel === 9) {
-        const ret = seg(t, 0.00, 0.16);
+        const ret = glide(t, 0.00, 0.16);
         setSvgStroke(d9Guide, ret < 1, 1 - ret, 1 - ret);
       } else {
         setSvgStroke(d9Guide, false, 0, 0);
@@ -1532,7 +1598,7 @@ window.RulesBriefing = (function () {
         setSvgStroke(p, show, drawP, op);
       });
     };
-    updateConnGroup('r1-wr2', rel > 9 || (rel === 9 && t >= 0.65), rel === 9 ? seg(t, 0.65, 1) : 1, focusBgAlpha);
+    updateConnGroup('r1-wr2', rel > 9 || (rel === 9 && t >= 0.65), rel === 9 ? glide(t, 0.66, 1) : 1, focusBgAlpha);
     updateConnGroup('wr2-wf', rel > 10 || (rel === 10 && t >= 0.88), rel === 10 ? seg(t, 0.88, 1) : 1, d14BgAlpha);
     updateConnGroup('lr1-lr2', rel > 10 || (rel === 10 && t >= 0.88), rel === 10 ? seg(t, 0.88, 1) : 1, d14BgAlpha);
     updateConnGroup('lr2-lr3', rel > 11 || (rel === 11 && t >= 0.72), rel === 11 ? seg(t, 0.72, 1) : 1, d14BgAlpha);
@@ -1559,21 +1625,21 @@ window.RulesBriefing = (function () {
         const textOp = t <= 0.70 ? seg(t, 0.14, 0.24) : 1 - d11FocusOutP;
         if (d11Text) d11Text.style.opacity = String(textOp);
 
-        const pWinDraw = seg(t, 0.22, 0.44);
+        const pWinDraw = glide(t, 0.22, 0.44);
         setVis(winRoute, t >= 0.22 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
         setSvgStroke(winPath, t >= 0.22, pWinDraw, 1);
         if (winJewel) {
           winJewel.style.offsetDistance = `${(pWinDraw * 100).toFixed(1)}%`;
-          winJewel.style.opacity = String(t >= 0.22 && t <= 0.46 ? Math.min(seg(t, 0.22, 0.26), 1 - seg(t, 0.42, 0.46)) : 0);
+          winJewel.style.opacity = String(t >= 0.22 && t <= 0.46 ? Math.min(seg(t, 0.22, 0.26), 1 - seg(t, 0.395, 0.44)) : 0);
         }
         if (winArr) winArr.style.opacity = String(t >= 0.36 ? (t <= 0.72 ? seg(t, 0.36, 0.45) : 1 - d11FocusOutP) : 0);
 
-        const pLoseDraw = seg(t, 0.48, 0.70);
+        const pLoseDraw = glide(t, 0.48, 0.70);
         setVis(loseRoute, t >= 0.46 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
         setSvgStroke(losePath, t >= 0.46, pLoseDraw, 1);
         if (loseJewel) {
           loseJewel.style.offsetDistance = `${(pLoseDraw * 100).toFixed(1)}%`;
-          loseJewel.style.opacity = String(t >= 0.48 && t <= 0.72 ? Math.min(seg(t, 0.48, 0.52), 1 - seg(t, 0.68, 0.72)) : 0);
+          loseJewel.style.opacity = String(t >= 0.48 && t <= 0.72 ? Math.min(seg(t, 0.48, 0.52), 1 - seg(t, 0.655, 0.70)) : 0);
         }
         if (loseArr) loseArr.style.opacity = String(t >= 0.62 ? (t <= 0.72 ? seg(t, 0.62, 0.70) : 1 - d11FocusOutP) : 0);
       }

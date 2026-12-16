@@ -165,8 +165,8 @@
   const TOP8_PROFILES = Object.freeze([
     { seed: 1, id: 'demo-nori', checkInNo: 4, name: 'Nori' },
     { seed: 2, id: 'demo-ember', checkInNo: 11, name: 'Ember' },
-    { seed: 3, id: 'demo-mira', checkInNo: 17, name: 'Mira' },
-    { seed: 4, id: 'demo-vale', checkInNo: 8, name: 'Vale' },
+    { seed: 3, id: 'demo-mira', checkInNo: 17, name: 'Nozomi' },
+    { seed: 4, id: 'demo-vale', checkInNo: 8, name: 'Hekiru' },
     { seed: 5, id: 'demo-rin', checkInNo: 22, name: 'Rin' },
     { seed: 6, id: 'demo-echo', checkInNo: 5, name: 'Echo' },
     { seed: 7, id: 'demo-sora', checkInNo: 13, name: 'Sora' },
@@ -210,7 +210,7 @@
 
   function buildPlanAFixture() {
     // Stage 1 ranks (strictly decreasing, zero ties):
-    // 1: Nori (Seed 1), 2: Ember (Seed 2), 3: Mira #17 (Seed 3), 4: Vale (Seed 4) -> Top 4 advance
+    // 1: Nori (Seed 1), 2: Ember (Seed 2), 3: Nozomi #17 (Seed 3), 4: Hekiru (Seed 4) -> Top 4 advance
     // 5: Aoi_Vesper_Chronicle (104) -> dropped in Revival to Revival #5 (overtaken by Rin/Echo/Sora/Lyn!)
     // 6..9: Rin (Seed 5), Echo (Seed 6), Sora (Seed 7), Lyn (Seed 8)
     // 10..20: remaining 11 players
@@ -288,8 +288,8 @@
     // 24 players in shuffled Call Order (Order 1..24) and scrambled checkInNo.
     // Odd Call Order (index 0,2,4... -> Order 1,3,5...) => Group A
     // Even Call Order (index 1,3,5... -> Order 2,4,6...) => Group B
-    // Group A includes Nori (A1 -> Seed 1), Mira #17 (A2 -> Seed 3), Rin (A3 -> Seed 5), Sora (A4 -> Seed 7).
-    // Group B includes Ember (B1 -> Seed 2), Vale (B2 -> Seed 4), Echo (B3 -> Seed 6), Lyn (B4 -> Seed 8).
+    // Group A includes Nori (A1 -> Seed 1), Nozomi #17 (A2 -> Seed 3), Rin (A3 -> Seed 5), Sora (A4 -> Seed 7).
+    // Group B includes Ember (B1 -> Seed 2), Hekiru (B2 -> Seed 4), Echo (B3 -> Seed 6), Lyn (B4 -> Seed 8).
     const callOrderIds = [
       'demo-mira',  // Order 1  (#17) -> A (A2 -> Seed 3)
       'demo-vale',  // Order 2  (#8)  -> B (B2 -> Seed 4)
@@ -380,7 +380,7 @@
     featuredMatch: {
       id: 'W-R1-M3',
       title: 'Winners R1 · Match 3',
-      p1: TOP8_PROFILES[2], // Seed 3 Mira #17
+      p1: TOP8_PROFILES[2], // Seed 3 Nozomi #17
       p2: TOP8_PROFILES[5], // Seed 6 Echo #5
       candidateIds: ['de-1', 'de-2', 'de-4', 'de-5', 'de-8', 'de-22', 'de-9', 'de-32'],
       p1BanIndex: 1,  // Candidate 02: Axium Divergence (de-2)
@@ -398,7 +398,7 @@
       id: 'GF',
       title: 'Grand Final',
       p1: TOP8_PROFILES[1], // Seed 2 Ember (Winners' Champion)
-      p2: TOP8_PROFILES[3], // Seed 4 Vale (Losers' Champion)
+      p2: TOP8_PROFILES[3], // Seed 4 Hekiru (Losers' Champion)
       candidateIds: ['de-15', 'de-34', 'de-28', 'de-16', 'de-39', 'de-25', 'de-27', 'de-42'],
       aud1Index: 0, // Candidate 01: World Ender (de-15) -> Track 1
       aud2Index: 3, // Candidate 04: Testify (de-16) -> Track 2
@@ -408,9 +408,9 @@
       p1Total: 29890000,
       p2Total: 29945000,
       podium: {
-        first: TOP8_PROFILES[3],  // Seed 4 Vale -> Champion
+        first: TOP8_PROFILES[3],  // Seed 4 Hekiru -> Champion
         second: TOP8_PROFILES[1], // Seed 2 Ember -> Runner-up
-        third: TOP8_PROFILES[2],  // Seed 3 Mira #17 -> 3rd Place
+        third: TOP8_PROFILES[2],  // Seed 3 Nozomi #17 -> 3rd Place
       },
     },
     matches: [
@@ -662,7 +662,7 @@
       id: 'D1', chapter: 'double-elimination',
       prompt: 'High vs Low',
       durationMs: 1400,
-      mcCue: 'Winners Round 1 pairs seeds 1v8, 2v7, 3v6, and 4v5. Let us follow Seed 3 Mira (#17) vs Seed 6 Echo.',
+      mcCue: 'Winners Round 1 pairs seeds 1v8, 2v7, 3v6, and 4v5. Let us follow Seed 3 Nozomi (#17) vs Seed 6 Echo.',
     },
     D2: {
       id: 'D2', chapter: 'double-elimination',
@@ -709,19 +709,19 @@
     D9: {
       id: 'D9', chapter: 'double-elimination',
       prompt: 'Win → Stay in Winners',
-      durationMs: 2200,
+      durationMs: 3300,
       mcCue: 'Seed 3 wins in Winners R1 and advances along the cyan path toward Winners R2.',
     },
     D10: {
       id: 'D10', chapter: 'double-elimination',
       prompt: 'Reseed',
-      durationMs: 4800,
+      durationMs: 9600,
       mcCue: 'Every bracket round dynamically re-pairs survivors highest-seed vs lowest-seed—even after upsets (2v8, 3v4).',
     },
     D11: {
       id: 'D11', chapter: 'double-elimination',
       prompt: 'First loss → Losers',
-      durationMs: 4200,
+      durationMs: 7200,
       mcCue: 'In Winners R2, a first defeat does not eliminate Seed 3—they drop via the rose path into Losers Bracket.',
     },
     D12: {
