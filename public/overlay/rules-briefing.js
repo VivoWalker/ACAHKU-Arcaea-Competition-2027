@@ -28,11 +28,33 @@ window.RulesBriefing = (function () {
       return lerp(0.65, 1, (t - 0.86) / 0.14);
     }
     if (step === 'D11') {
+      // Reserve the last 22% for the parallel winners once the focus has settled.
+      if (t >= 0.78) return lerp(0.88, 1, (t - 0.78) / 0.22);
+      const focusEnd = 0.73 + (0.88 - 0.72) * 0.27 / 0.28;
+      t *= focusEnd / 0.78;
       if (t < 0.61) return t * 0.70 / 0.61;
       if (t < 0.73) return lerp(0.70, 0.72, (t - 0.61) / 0.12);
       return lerp(0.72, 1, (t - 0.73) / 0.27);
     }
-    return step === 'D9' ? t : smoothstep(t);
+    return ['D9', 'D12', 'D13', 'D14'].includes(step) ? t : smoothstep(t);
+  }
+
+  // The number grows from the leading dot. The plate and name stay masked until then.
+  function unfold(el, progress) {
+    if (!el) return;
+    const badge = glide(progress, 0, 0.36);
+    const scroll = glide(progress, 0.31, 1);
+    el.style.setProperty('--badge-scale', String(badge));
+    el.style.setProperty('--unroll', String(scroll));
+  }
+
+  function resultFlash(el, kind, progress) {
+    if (!el) return;
+    const strength = seg(progress, 0, 0.21) - seg(progress, 0.26, 1);
+    el.style.setProperty('--desaturate', String(0.85 * (1 - strength)));
+    el.style.setProperty('--result-fill', strength > 0
+      ? `rgb(${kind === 'win' ? '15 198 121' : kind === 'out' ? '237 49 83' : '245 155 37'} / ${strength * 0.78})`
+      : 'transparent');
   }
 
   let rafId = 0;
@@ -908,9 +930,18 @@ window.RulesBriefing = (function () {
       `<path class="bm-guide" data-guide-stub="${field}" d="M${x} ${y} H${end} m-10 -7 l10 7 -10 7"/>`
     ).join('');
 
-    const d9GuideD = mkCurve(356, 435, 566, 397);
+    const d9GuideD = mkCurve(356, 435, 575, 397);
+    const gathers = [[8,235,307], [2,311,367], [4,559,487]];
+    const dot = (id, d) => `<i class="bm-cue-dot" data-dot="${id}" style="offset-path:path('${d}');opacity:0"></i>`;
+    const poolPaths = gathers.map(([seed,y,end]) =>
+      `<path pathLength="1" stroke-dasharray="1" data-gather="${seed}" d="${mkCurve(356,y,575,end)}" style="opacity:0"/>`).join('');
+    const drop = 'M1360 421 Q1520 421 1520 638 H1190 Q1150 638 1150 700 V880 Q1150 910 1248 910';
+    const dots = dot('pool', d9GuideD) + dot('drop', drop)
+      + gathers.map(([seed,y,end]) => dot('seed' + seed, mkCurve(356,y,575,end))).join('')
+      + connSpecs.filter(([group]) => ['wr2-wf','lr1-lr2','lr2-lr3','wf-gf','lr3-lf'].includes(group))
+        .map(([,from,side,to,slot]) => dot(to + '-' + slot, mkConn(from,side,to,slot))).join('');
     const connPaths = connSpecs.map(([group, fromId, fromSide, toId, toSide, purple]) =>
-      `<path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-de-conn="${group}" data-to="${ctx.esc(toId)}" class="${purple ? 'bm-purple' : ''}" d="${mkConn(fromId, fromSide, toId, toSide)}" style="opacity:0"/>`
+      `<path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-de-conn="${group}" data-slot="${toId}-${toSide}" data-to="${ctx.esc(toId)}" class="${purple ? 'bm-purple' : ''}" d="${mkConn(fromId, fromSide, toId, toSide)}" style="opacity:0"/>`
     ).join('');
 
     const nodesHtml = fix.matches.map((m) => nodeHtml(m.id)).join('');
@@ -924,13 +955,6 @@ window.RulesBriefing = (function () {
       const p = pBySeed[seed];
       return plateHtml(p, '', `Seed ${seed}`, `data-reseed-seed="${seed}" style="opacity:0;visibility:hidden"`);
     }).join('');
-
-    const extraMoversHtml = `
-      ${plateHtml(pBySeed[1], 'bm-win', '', 'data-losers-mover="nori" style="opacity:0;visibility:hidden"')}
-      ${plateHtml(pBySeed[3], 'bm-win', '', 'data-losers-mover="mira" style="opacity:0;visibility:hidden"')}
-      ${plateHtml(pBySeed[4], '', '', 'data-losers-mover="vale" style="opacity:0;visibility:hidden"')}
-      ${plateHtml(pBySeed[2], 'bm-win', '', 'data-losers-mover="ember" style="opacity:0;visibility:hidden"')}
-    `;
 
     // Focus details (D11 W-R2-M2 and D14 L-F) using exact official BracketMap coordinates & trails
     const d11WinD = mkCurve(880, 602, 1334, 292);
@@ -957,7 +981,10 @@ window.RulesBriefing = (function () {
             ${stubPaths}
             <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-guide="d9" d="${d9GuideD}" style="opacity:0"/>
             ${connPaths}
+            ${poolPaths}
+            <path pathLength="1" stroke-dasharray="1" data-drop d="${drop}" style="opacity:0"/>
           </svg>
+          ${dots}
           ${poolHtml}
           ${nodesHtml}
         </div>
@@ -966,7 +993,6 @@ window.RulesBriefing = (function () {
         <div class="bm-reseed-veil" data-reseed-veil aria-hidden="true"></div>
         <div class="bm-reseed-layer" data-de-reseed>
           ${reseedPlatesHtml}
-          ${extraMoversHtml}
           <svg class="bm-reseed-brackets" width="1920" height="1080" data-de-reseed-svg style="opacity:0" aria-hidden="true">
             <path pathLength="1" stroke-dasharray="1" d="M 868 307 H 966 Q 976 307 976 317 V 477 Q 976 487 966 487 H 868" />
             <path pathLength="1" stroke-dasharray="1" d="M 868 367 H 894 Q 902 367 902 375 V 419 Q 902 427 894 427 H 868" />
@@ -987,7 +1013,7 @@ window.RulesBriefing = (function () {
             <svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
               <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d11WinD}" data-d11-win-path/>
             </svg>
-            <b class="bm-flight" style="offset-path:path('${d11WinD}');opacity:0" data-d11-win-jewel>8</b>
+            <b class="bm-flight" style="offset-path:path('${d11WinD}');opacity:0" data-d11-win-jewel></b>
             <div class="bm-arrival" data-d11-win-arr style="opacity:0"><em>Winners' Bracket Final</em></div>
           </div>
           <div class="bm-route bm-purple bm-second" data-d11-lose style="--row:478px;opacity:0">
@@ -1010,7 +1036,7 @@ window.RulesBriefing = (function () {
             <svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
               <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d14WinD}" data-d14-win-path/>
             </svg>
-            <b class="bm-flight" style="offset-path:path('${d14WinD}');opacity:0" data-d14-win-jewel>8</b>
+            <b class="bm-flight" style="offset-path:path('${d14WinD}');opacity:0" data-d14-win-jewel></b>
             <div class="bm-arrival" data-d14-win-arr style="opacity:0"><em>Grand Finals</em></div>
           </div>
           <div class="bm-route bm-purple bm-second" data-d14-lose style="--row:478px;opacity:0">
@@ -1193,6 +1219,21 @@ window.RulesBriefing = (function () {
     const winPlate = (tag = '', extra = {}) => ({ populated: true, mode: 'win', tag, opacity: 1, transform: 'none', ...extra });
     const outPlate = (tag = '', extra = {}) => ({ populated: true, mode: 'out', tag, opacity: 1, transform: 'none', ...extra });
 
+    const lead = (id, draw, expand) => {
+      const dot = root.querySelector(`[data-dot="${id}"]`);
+      if (!dot) return;
+      dot.style.offsetDistance = `${100 * draw}%`;
+      dot.style.opacity = String(seg(draw, 0, 0.04) * (1 - seg(expand, 0, 0.16)));
+    };
+    // Reset on every seek, including Previous and a new session on the same DOM.
+    root.querySelectorAll('[data-dot]').forEach(dot => { dot.style.opacity = '0'; });
+    root.querySelectorAll('[data-de-plate]').forEach(el => {
+      unfold(el, 1);
+      resultFlash(el, 'win', 0);
+    });
+    const slotEl = id => root.querySelector(`[data-de-plate="${id}"]`);
+    const outcome = (id, kind, start, duration) => resultFlash(slotEl(id), kind, (t - start) / duration);
+
     // Reseed phase thresholds (shared by D9/D10)
     const d11FocusOutP = rel === 10 ? seg(t, 0.72, 0.80) : 0;
     const d11ReturnP = rel === 10 ? glide(t, 0.74, 0.88) : 0;
@@ -1212,10 +1253,10 @@ window.RulesBriefing = (function () {
     }
 
     // Keep the travelling plates in one coordinate system while pulling focus.
-    const closeUp = rel === 9 ? glide(rawT, 0.13, 0.245) - seg(rawT, 0.735, 0.86) : 0;
+    const closeUp = rel === 9 ? glide(rawT, 0.16, 0.24) - seg(rawT, 0.805, 0.86) : 0;
     const movers = root.querySelector('[data-de-reseed]');
     if (movers) {
-      const pan = 255 - 160 * seg(rawT, 0.32, 0.43);
+      const pan = 95;
       movers.style.transform = closeUp > 0
         ? `translate(${pan * closeUp}px, ${153 * closeUp}px) scale(${1 + closeUp * 0.87})`
         : 'none';
@@ -1245,77 +1286,61 @@ window.RulesBriefing = (function () {
     }
 
     // Reseed moving plates (S8, S2, S3, S4) coordinates across D9 & D10
-    // Use separate horizontal lanes whenever seed 8 passes the other plates.
-    // Keep the full 310px plate and its jewel clear of both neighbouring rounds.
-    const lane = (seed, u) => {
-      const arc = Math.sin(Math.PI * u);
-      // Round both bends while preserving clearance during the vertical pass.
-      return (seed === 8 ? 180 : -160) * (1 - (1 - arc * arc) ** 6);
-    };
-    const travel = progress => {
-      const u = clamp((progress - 0.075) / 0.85, 0, 1);
-      return u ** 3 * (10 - 15 * u + 6 * u * u);
-    };
-    const wr1Sources = {
-      8: [56, 211],
-      2: [56, 287],
-      3: [56, 411],
-      4: [56, 535],
-    };
+    // The raised Seed 8 is the only card allowed to pass over another row.
+    // Its neighbours close the gap in sequence as its centre passes each slot.
+    const sorting = t < 0.50;
+    const u = sorting ? clamp((t - 0.20) / 0.16, 0, 1) : clamp((t - 0.50) / 0.105, 0, 1);
+    const lift = rel === 9 ? glide(u, 0, 0.18) - seg(u, 0.83, 1) : 0;
+    const poolDraw = glide(t, 0.24, 0.55);
+    const poolExpand = clamp((t - 0.55) / 0.32, 0, 1);
+    if (rel === 8) lead('pool', poolDraw, poolExpand);
     const matchOrderY = { 8: 283, 2: 343, 3: 403, 4: 463 };
     const seedOrderY  = { 2: 283, 3: 343, 4: 403, 8: 463 };
-    const landTargets = {
-      2: [550, 225],
-      8: [550, 273],
-      3: [550, 473],
-      4: [550, 521],
-    };
+    const landingY = { 2: 225, 8: 273, 3: 473, 4: 521 };
 
     [8, 2, 3, 4].forEach((seed) => {
       const rp = root.querySelector(`[data-reseed-seed="${seed}"]`);
       if (!rp) return;
       const outEl = rp.querySelector('output');
       let op = 0;
-      let x = wr1Sources[seed][0];
-      let y = wr1Sources[seed][1];
+      let y = 373;
       let outOp = 1;
-
+      let expand = 1;
+      const raised = seed === 8 ? lift : 0;
+      const gather = root.querySelector(`[data-gather="${seed}"]`);
+      if (gather) setSvgStroke(gather, false);
       if (rel === 8 && seed === 3) {
-        // D9: Nozomi glides smoothly into W-R2 · Pairing center [550, 373]
-        const pFly = glide(t, 0.25, 0.84);
-        op = seg(t, 0.22, 0.34);
-        x = lerp(wr1Sources[3][0], 550, pFly);
-        y = lerp(wr1Sources[3][1], 373, pFly) - Math.sin(pFly * Math.PI) * 28;
-      } else if (rel === 9) {
-        if (t < 0.65) {
-          op = 1;
-          if (t < 0.20) {
-            // Stage 1 (0..20%): Gather into match order [8, 2, 3, 4]
-            const delay = { 8: 0, 2: 0.008, 3: 0, 4: 0.016 }[seed];
-            const pGather = glide(t, 0.02 + delay, 0.185);
-            if (seed === 3) {
-              x = 550;
-              y = lerp(373, matchOrderY[3], pGather);
-            } else {
-              op = seg(t, delay, delay + 0.06);
-              x = lerp(wr1Sources[seed][0], 550, pGather);
-              y = lerp(wr1Sources[seed][1], matchOrderY[seed], pGather) + (seed === 4 ? 12 : -12) * Math.sin(Math.PI * pGather);
-            }
-          } else if (t < 0.50) {
-            const sort = clamp((t - 0.20) / 0.16, 0, 1);
-            x = 550 + lane(seed, sort);
-            y = lerp(matchOrderY[seed], seedOrderY[seed], travel(sort));
+        expand = poolExpand;
+        op = t >= 0.55 ? 1 : 0;
+      } else if (rel === 9 && t < 0.65) {
+        op = 1;
+        if (t < 0.20) {
+          if (seed === 3) {
+            y = lerp(373, matchOrderY[3], glide(t, 0.015, 0.115));
           } else {
-            const land = clamp((t - 0.50) / 0.15, 0, 1);
-            x = 550 + lane(seed, land);
-            y = lerp(seedOrderY[seed], landTargets[seed][1], travel(land));
-            outOp = 1 - seg(t, 0.48, 0.62);
+            const delay = {8: 0, 2: 0.009, 4: 0.018}[seed];
+            const draw = glide(t, 0.026 + delay, 0.095 + delay);
+            expand = clamp((t - 0.095 - delay) / 0.072, 0, 1);
+            lead('seed' + seed, draw, expand);
+            setSvgStroke(gather, true, draw, 1 - seg(t, 0.14, 0.185));
+            y = matchOrderY[seed];
+            op = expand > 0 ? 1 : 0;
           }
+        } else {
+          const delay = sorting ? {2: 0.16, 3: 0.32, 4: 0.48} : {2: 0.17, 3: 0.42, 4: 0.22};
+          const move = seed === 8 ? seg(u, 0.14, 0.86) : glide(u, delay[seed], delay[seed] + 0.45);
+          y = sorting ? lerp(matchOrderY[seed], seedOrderY[seed], move)
+            : lerp(seedOrderY[seed], landingY[seed], move);
+          y -= 11 * raised;
+          outOp = 1 - seg(t, 0.52, 0.61);
         }
       }
       setVis(rp, op);
-      rp.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      if (outEl) outEl.style.opacity = String(outOp);
+      unfold(rp, expand);
+      rp.style.zIndex = raised > 0 ? '2' : '0';
+      rp.style.filter = raised > 0 ? `drop-shadow(0 ${9 * raised}px ${8 * raised}px rgb(26 12 52 / ${0.65 * raised}))` : 'none';
+      rp.style.transform = `translate3d(550px, ${y.toFixed(1)}px, 0) scale(${1 + 0.055 * raised})`;
+      if (outEl) outEl.style.opacity = String(outOp * seg(expand, 0.65, 1));
       // Highlight the extremes first, then the two remaining seeds.
       const offset = seed === 2 || seed === 8 ? 0 : 0.031;
       const highlight = rel === 9 ? seg(t, 0.36 + offset, 0.38 + offset) - seg(t, 0.48, 0.50) : 0;
@@ -1339,40 +1364,8 @@ window.RulesBriefing = (function () {
     setVis(brkTag, rel === 9 ? tagIn - tagOut : 0);
     if (brkTag) brkTag.style.transform = `translateX(${18 * (tagIn - 1 + tagOut)}px)`;
 
-    // ---- D12 / D13 Losers progression floating movers ----
-    const movePlateHelper = (attrVal, show, fromX, fromY, toX, toY, pMove, arcY = 0) => {
-      const el = root.querySelector(`[data-losers-mover="${attrVal}"]`);
-      if (!el) return;
-      const op = show ? (pMove <= 0.06 ? seg(pMove, 0, 0.06) : (pMove >= 0.92 ? lerp(1, 0, (pMove - 0.92) / 0.08) : 1)) : 0;
-      setVis(el, op);
-      const x = lerp(fromX, toX, pMove);
-      const y = lerp(fromY, toY, pMove) - Math.sin(pMove * Math.PI) * arcY;
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-    };
-
-    if (rel === 11) {
-      const p12 = seg(t, 0.22, 0.70);
-      const active12 = t >= 0.22 && t < 0.70;
-      movePlateHelper('nori', active12, pos['L-R2-M1'][0], pos['L-R2-M1'][1] - 48, pos['L-R3'][0], pos['L-R3'][1] - 48, p12, 18);
-      movePlateHelper('mira', active12, pos['L-R2-M2'][0], pos['L-R2-M2'][1] - 48, pos['L-R3'][0], pos['L-R3'][1], p12, -16);
-      movePlateHelper('vale', false, 0, 0, 0, 0, 0);
-      movePlateHelper('ember', false, 0, 0, 0, 0, 0);
-    } else if (rel === 12) {
-      const p13 = seg(t, 0.22, 0.70);
-      const active13 = t >= 0.22 && t < 0.70;
-      movePlateHelper('nori', false, 0, 0, 0, 0, 0);
-      movePlateHelper('mira', active13, pos['L-R3'][0], pos['L-R3'][1], pos['L-F'][0], pos['L-F'][1] - 48, p13, 18);
-      movePlateHelper('vale', active13, pos['W-F'][0], pos['W-F'][1], pos['L-F'][0], pos['L-F'][1], p13, -36);
-      movePlateHelper('ember', active13, pos['W-F'][0], pos['W-F'][1] - 48, pos['GF'][0], pos['GF'][1] - 48, p13, 22);
-    } else {
-      movePlateHelper('nori', false, 0, 0, 0, 0, 0);
-      movePlateHelper('mira', false, 0, 0, 0, 0, 0);
-      movePlateHelper('vale', false, 0, 0, 0, 0, 0);
-      movePlateHelper('ember', false, 0, 0, 0, 0, 0);
-    }
-
     // ---- W-R1 Nodes (M1, M2, M3, M4) ----
-    const r1SettledAll = rel >= 10 || (rel === 9 && t >= 0.14);
+    const r1SettledAll = rel >= 10 || (rel === 9 && t >= 0.01);
     const m3Settled = rel >= 9 || (rel === 8 && t >= 0.25);
 
     updateNode('W-R1-M1', {
@@ -1404,7 +1397,7 @@ window.RulesBriefing = (function () {
     const wr2Vis = wr2ShowPaired ? wr2PairedInP : wr2PlaceOp;
     const wr2PlatePop = wr2ShowPaired;
     const wr2NodePlatesReady = rel >= 10 || (rel === 9 && t >= 0.65);
-    const wr2DoneAll = rel >= 11 || (rel === 10 && d11ReturnP > 0.35);
+    const wr2DoneAll = rel >= 11 || (rel === 10 && t >= 0.85);
 
     updateNode('W-R2-M1', {
       visible: (rel === 10 ? d11BgAlpha : focusBgAlpha) * wr2Vis,
@@ -1445,7 +1438,7 @@ window.RulesBriefing = (function () {
     const lr1Vis = rel === 9
       ? 1 - seg(t, 0.49, 0.54) + seg(t, 0.54, 0.65)
       : focusBgAlpha;
-    const lr1Done = rel >= 11 || (rel === 10 && t >= 0.76);
+    const lr1Done = rel >= 11 || (rel === 10 && t >= 0.85);
 
     updateNode('L-R1-M1', {
       visible: lr1Vis,
@@ -1459,11 +1452,11 @@ window.RulesBriefing = (function () {
     });
 
     // ---- W-F ----
-    const wfTopPop = rel >= 11 || (rel === 10 && t >= 0.76);
+    const wfTopPop = rel >= 11 || (rel === 10 && t >= 0.93);
     const wfValeArrived = rel >= 11 || (rel === 10 && t >= 0.36);
     const wfDone = rel >= 13 || (rel === 12 && t >= 0.24);
     const wfTopAlpha = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : 1;
-    const wfBotAlpha = rel === 10 ? (wfValeArrived ? seg(t, 0.36, 0.46) : 0) : 1;
+    const wfBotAlpha = rel !== 10 || wfValeArrived ? 1 : 0;
     const wfBotZoom = rel === 10 && wfValeArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
     const wfBotTransform = wfBotZoom > 0 ? `translate(${230 * wfBotZoom}px, ${-148 * wfBotZoom}px) scale(${lerp(1, 1.8, wfBotZoom)})` : 'none';
 
@@ -1480,7 +1473,7 @@ window.RulesBriefing = (function () {
     });
 
     // ---- L-R2-M1 & L-R2-M2 ----
-    const lr2Pop = rel >= 11 || (rel === 10 && t >= 0.76);
+    const lr2Pop = rel >= 11 || (rel === 10 && t >= 0.93);
     const lr2MiraArrived = rel >= 11 || (rel === 10 && t >= 0.62);
     const lr2Done = rel >= 12 || (rel === 11 && t >= 0.24);
     const lr2VisOther = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : focusBgAlpha;
@@ -1514,7 +1507,7 @@ window.RulesBriefing = (function () {
       visible: rel === 10 ? d11BgAlpha : focusBgAlpha,
       active: rel === 12 && t < 0.70,
       p0: !lr3Pop ? emptyPlate() : (lr3Done ? outPlate('4th') : neutral({ opacity: lr3PopAlpha })),
-      p1: !lr3Pop ? emptyPlate() : (lr3Done ? winPlate() : neutral({ opacity: lr3PopAlpha })),
+      p1: !lr3Pop || (rel === 11 && t < 0.61) ? emptyPlate() : (lr3Done ? winPlate() : neutral({ opacity: lr3PopAlpha })),
     });
 
     // ---- L-F ----
@@ -1549,10 +1542,10 @@ window.RulesBriefing = (function () {
     });
 
     // ---- GF ----
-    const gfTopPop = rel >= 13 || (rel === 12 && t >= 0.58);
+    const gfTopPop = rel >= 13 || (rel === 12 && t >= 0.59);
     const gfTopAlpha = rel === 12 ? seg(t, 0.58, 0.70) : (rel === 13 ? d14BgAlpha : 1);
     const gfValeArrived = rel === 13 && t >= 0.38;
-    const gfBotAlpha = gfValeArrived ? seg(t, 0.38, 0.46) : 0;
+    const gfBotAlpha = gfValeArrived ? 1 : 0;
     const gfBotZoom = gfValeArrived ? (t <= 0.74 ? 1 : 1 - d14ReturnP) : 0;
     const gfBotTransform = gfBotZoom > 0
       ? `translate(${(1290 - pos.GF[0]) * gfBotZoom}px, ${(292 - 48 * 1.8 / 2 - pos.GF[1]) * gfBotZoom}px) scale(${lerp(1, 1.8, gfBotZoom)})`
@@ -1568,7 +1561,7 @@ window.RulesBriefing = (function () {
         : neutral({ opacity: gfBotAlpha, transform: gfBotTransform, moving: rel === 13, target: rel === 13 }),
     });
 
-    // ---- Guide Stubs & Official Overview Connectors (drawn ONLY strictly after landing!) ----
+    // Overview guides and persistent connections. Active arrivals below drive their own line.
     const showStub = (field, cond, fadeOp = 1) => {
       const el = root.querySelector(`[data-guide-stub="${field}"]`);
       if (el) el.style.opacity = cond ? String(fadeOp * 0.72 * focusBgAlpha) : '0';
@@ -1584,7 +1577,7 @@ window.RulesBriefing = (function () {
     const d9Guide = root.querySelector('[data-guide="d9"]');
     if (d9Guide) {
       if (rel === 8) {
-        setSvgStroke(d9Guide, true, seg(t, 0.24, 0.78), 1);
+        setSvgStroke(d9Guide, true, poolDraw, 1);
       } else if (rel === 9) {
         const ret = glide(t, 0.00, 0.16);
         setSvgStroke(d9Guide, ret < 1, 1 - ret, 1 - ret);
@@ -1606,6 +1599,60 @@ window.RulesBriefing = (function () {
     updateConnGroup('lr3-lf', rel > 12 || (rel === 12 && t >= 0.72), rel === 12 ? seg(t, 0.72, 1) : 1, d14BgAlpha);
     updateConnGroup('lf-gf', rel === 13 && t >= 0.88, rel === 13 ? seg(t, 0.88, 1) : 0, 1);
 
+    // Route the overview winners using the actual bracket paths, including lower rounds.
+    const arrival = (id, start, end, finish, drop = false) => {
+      const draw = glide(t, start, end);
+      const expand = clamp((t - end) / (finish - end), 0, 1);
+      const path = root.querySelector(drop ? '[data-drop]' : `[data-slot="${id}"]`);
+      setSvgStroke(path, t >= start, draw, drop ? 1 - seg(t, finish, 1) : 1);
+      lead(drop ? 'drop' : id, draw, expand);
+      const target = slotEl(id);
+      if (target && t >= start) {
+        target.style.opacity = String(t >= end ? 1 : 1 - seg(t, start, end));
+        unfold(target, t >= end ? expand : 1);
+      }
+    };
+    setSvgStroke(root.querySelector('[data-drop]'), false);
+    const result = (match, side, start, duration) => {
+      outcome(match + '-' + side, 'win', start, duration);
+      outcome(match + '-' + (1 - side), match.startsWith('L-') ? 'out' : 'drop', start, duration);
+    };
+    if (rel === 8) result('W-R1-M3', 0, 0.23, 0.18);
+    if (rel === 9) {
+      result('W-R1-M1', 1, 0.01, 0.065);
+      result('W-R1-M2', 0, 0.01, 0.065);
+      result('W-R1-M4', 0, 0.01, 0.065);
+    }
+    if (rel === 10) {
+      outcome('W-R2-M2-1', 'win', 0.22, 0.10);
+      outcome('W-R2-M2-0', 'drop', 0.46, 0.10);
+      result('W-R2-M1', 0, 0.85, 0.065);
+      result('L-R1-M1', 0, 0.85, 0.065);
+      result('L-R1-M2', 1, 0.85, 0.065);
+      arrival('W-F-0', 0.88, 0.93, 0.995);
+      arrival('L-R2-M1-0', 0.88, 0.93, 0.995);
+      arrival('L-R2-M2-1', 0.88, 0.93, 0.995);
+      unfold(slotEl('W-F-1'), wfValeArrived ? (t - 0.36) / 0.10 : 1);
+    }
+    if (rel === 11) {
+      result('L-R2-M1', 0, 0.24, 0.18);
+      result('L-R2-M2', 0, 0.24, 0.18);
+      arrival('L-R3-0', 0.31, 0.58, 0.85);
+      arrival('L-R3-1', 0.34, 0.61, 0.88);
+    }
+    if (rel === 12) {
+      result('L-R3', 1, 0.24, 0.17);
+      result('W-F', 0, 0.24, 0.17);
+      arrival('L-F-0', 0.32, 0.58, 0.82);
+      arrival('GF-0', 0.33, 0.59, 0.83);
+      arrival('L-F-1', 0.29, 0.65, 0.89, true);
+    }
+    if (rel === 13) {
+      outcome('L-F-1', 'win', 0.20, 0.12);
+      outcome('L-F-0', 'out', 0.46, 0.15);
+      unfold(slotEl('GF-1'), gfValeArrived ? (t - 0.38) / 0.12 : 1);
+    }
+
     // ---- Focus Detail Overlays (D11 & D14) ----
     const d11Detail = root.querySelector('[data-detail="d11"]');
     if (d11Detail) {
@@ -1625,12 +1672,12 @@ window.RulesBriefing = (function () {
         const textOp = t <= 0.70 ? seg(t, 0.14, 0.24) : 1 - d11FocusOutP;
         if (d11Text) d11Text.style.opacity = String(textOp);
 
-        const pWinDraw = glide(t, 0.22, 0.44);
+        const pWinDraw = glide(t, 0.22, 0.36);
         setVis(winRoute, t >= 0.22 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
         setSvgStroke(winPath, t >= 0.22, pWinDraw, 1);
         if (winJewel) {
           winJewel.style.offsetDistance = `${(pWinDraw * 100).toFixed(1)}%`;
-          winJewel.style.opacity = String(t >= 0.22 && t <= 0.46 ? Math.min(seg(t, 0.22, 0.26), 1 - seg(t, 0.395, 0.44)) : 0);
+          winJewel.style.opacity = String(t >= 0.22 && t <= 0.46 ? Math.min(seg(t, 0.22, 0.26), 1 - seg(t, 0.36, 0.378)) : 0);
         }
         if (winArr) winArr.style.opacity = String(t >= 0.36 ? (t <= 0.72 ? seg(t, 0.36, 0.45) : 1 - d11FocusOutP) : 0);
 
@@ -1660,12 +1707,12 @@ window.RulesBriefing = (function () {
         const lPlace = root.querySelector('[data-d14-place]');
 
         if (d14Text) d14Text.style.opacity = String(t <= 0.70 ? seg(t, 0.14, 0.24) : 1 - d14OutP);
-        const pw = seg(t, 0.20, 0.44);
+        const pw = glide(t, 0.20, 0.38);
         setVis(wRoute, t >= 0.20 ? (t <= 0.72 ? 1 : 1 - d14OutP) : 0);
         setSvgStroke(wPath, t >= 0.20, pw, 1);
         if (wJewel) {
           wJewel.style.offsetDistance = `${(pw * 100).toFixed(1)}%`;
-          wJewel.style.opacity = String(t >= 0.20 && t <= 0.46 ? Math.min(seg(t, 0.20, 0.24), 1 - seg(t, 0.42, 0.46)) : 0);
+          wJewel.style.opacity = String(t >= 0.20 && t <= 0.46 ? Math.min(seg(t, 0.20, 0.24), 1 - seg(t, 0.38, 0.398)) : 0);
         }
         if (wArr) wArr.style.opacity = String(t >= 0.36 ? (t <= 0.72 ? seg(t, 0.36, 0.45) : 1 - d14OutP) : 0);
 
@@ -1687,6 +1734,8 @@ window.RulesBriefing = (function () {
       }
     }
 
+    resultFlash(root.querySelector('[data-de-p1]'), 'win', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
+    resultFlash(root.querySelector('[data-de-p2]'), 'drop', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
     // Selection detail states (D2..D8)
     if (isSelection) {
       const p2Pass = Boolean(opts.passBan2);
@@ -1750,7 +1799,7 @@ window.RulesBriefing = (function () {
       }
 
       const showTotals = rel >= 7; // D8
-      const pScore = showTotals ? easeOutCubic(rawT) : 0;
+      const pScore = showTotals ? easeOutCubic(rawT / 0.72) : 0;
       root.querySelectorAll('[data-de-slot-sc]').forEach((el) => {
         el.style.opacity = showTotals ? String(seg(t, 0, 0.4)) : '0';
       });
@@ -1894,7 +1943,7 @@ window.RulesBriefing = (function () {
         <div class="rb-gf-match-panel">
           <div class="rb-no-reset-pill">One Grand Final · No Bracket Reset</div>
           <div class="rb-sel-players" style="gap:34px">
-            <div class="rb-sel-player">
+            <div class="rb-sel-player" data-gf-runner>
               <div class="rb-sel-pinfo">
                 <span class="rb-seed-chip is-dark">Winners’ Champ</span>
                 ${checkInBadge(ctx, gf.p1.checkInNo, true)}
@@ -1903,9 +1952,9 @@ window.RulesBriefing = (function () {
               <span class="rb-sel-ptotal" data-gf-p1tot style="color:#d8c8ee">—</span>
             </div>
             <span class="rb-sel-vs">VS</span>
-            <div class="rb-sel-player is-winner" data-gf-winnerbox>
+            <div class="rb-sel-player" data-gf-winnerbox>
               <div class="rb-sel-pinfo">
-                <span class="rb-seed-chip is-dark">Champion</span>
+                <span class="rb-seed-chip is-dark" data-gf-result>Losers’ Champ</span>
                 ${checkInBadge(ctx, gf.p2.checkInNo, true)}
                 <span class="rb-sel-pname">${ctx.esc(gf.p2.name)}</span>
               </div>
@@ -1913,7 +1962,7 @@ window.RulesBriefing = (function () {
             </div>
           </div>
           <div class="rb-podium-note" style="text-align:center;font-size:23px">
-            Winners’ Champion falls once in Grand Final → Losers’ Champion wins outright with no reset match.
+            The higher three-track total wins the championship.
           </div>
         </div>
       </div>
@@ -2092,7 +2141,14 @@ window.RulesBriefing = (function () {
     if (matchLayer) {
       matchLayer.style.opacity = num === 7 ? String(seg(t, 0.1, 0.6)) : (num === 8 ? String(lerp(1, 0, seg(t, 0, 0.35))) : '0');
       matchLayer.style.transform = num === 7 ? `scale(${lerp(0.96, 1, t)})` : 'none';
-      const pScore = num === 7 ? easeOutCubic(rawT) : 1;
+      const confirmed = num > 7 || (num === 7 && rawT >= 0.70);
+      const result = root.querySelector('[data-gf-result]');
+      if (result) result.textContent = confirmed ? 'Champion' : 'Losers’ Champ';
+      root.querySelector('[data-gf-winnerbox]')?.classList.toggle('is-winner', confirmed);
+      const pulse = num === 7 ? (rawT - 0.70) / 0.29 : 0;
+      resultFlash(root.querySelector('[data-gf-winnerbox]'), 'win', pulse);
+      resultFlash(root.querySelector('[data-gf-runner]'), 'out', pulse);
+      const pScore = num === 7 ? easeOutCubic(rawT / 0.68) : 1;
       const p1t = root.querySelector('[data-gf-p1tot]');
       const p2t = root.querySelector('[data-gf-p2tot]');
       if (p1t) p1t.textContent = ctx.R.formatScore(Math.round(gf.p1Total * pScore));

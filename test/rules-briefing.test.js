@@ -743,6 +743,15 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   driveAt(stD9, 10000 + RulesBriefingData.STEPS.D9.durationMs * 0.1);
   assert.ok(Math.abs(numOp(q('[data-de-sel]')) - 0.5) < 0.001);
 
+  const css = (selector, key) => Number(q(selector).style.getPropertyValue(key));
+  const poolCard = '[data-reseed-seed="3"]';
+  for (const [fraction, dot, badge, scroll] of [[0.42, true, false, false], [0.62, false, true, false], [0.78, false, true, true]]) {
+    driveAt(stD9, 10000 + RulesBriefingData.STEPS.D9.durationMs * fraction);
+    assert.equal(numOp(q('[data-dot="pool"]')) > 0, dot);
+    assert.equal(css(poolCard, '--badge-scale') > 0, badge);
+    assert.equal(css(poolCard, '--unroll') > 0, scroll);
+  }
+
   // Seek D9 settled (t=1)
   driveAt(stD9, 10_000 + RulesBriefingData.STEPS.D9.durationMs + 100);
   const wr2M1 = q('[data-match="W-R2-M1"]');
@@ -803,11 +812,17 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     const ms = frame * 1000 / 60;
     driveAt(stD10, d10Start + ms);
     const movers = [8, 2, 3, 4].map(seed => q(`[data-reseed-seed="${seed}"]`))
-      .filter(el => numOp(el) > 0.01)
-      .map(el => el.style.transform.match(/-?[\d.]+(?=px)/g).map(Number));
-    for (const [i, [x, y]] of movers.entries()) {
-      for (const [xx, yy] of movers.slice(i + 1)) {
-        assert.ok(Math.abs(x - xx) >= 310 || Math.round(Math.abs(y - yy) * 10) >= 480, `D10 plate collision at ${ms}ms ${JSON.stringify(movers)}`);
+      .filter(el => numOp(el) > 0.01);
+    for (const [i, el] of movers.entries()) {
+      assert.match(el.style.transform, /^translate3d\(550px,/, 'Reordering stays on the vertical axis');
+      if (el.style.zIndex === '2') {
+        assert.equal(el, q('[data-reseed-seed="8"]'));
+        assert.match(el.style.filter, /drop-shadow/);
+        continue;
+      }
+      for (const other of movers.slice(i + 1)) {
+        if (other.style.zIndex === '2') continue;
+        assert.ok(Math.round(Math.abs(parseY(el) - parseY(other)) * 10) >= 480, `Unlifted rows overlap at ${ms}ms`);
       }
     }
     if (ms < d10Dur * 0.40 || ms >= d10Dur * 0.68) {
@@ -876,10 +891,10 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 0));
   qAll('[data-de-conn="lr1-lr2"]').forEach((c) => assert.equal(numOp(c), 0));
 
-  driveAt(stD11, d11Start + d11Dur * 0.069);
+  driveAt(stD11, d11Start + d11Dur * 0.061);
   assert.equal(q('[data-de-plate="W-R2-M2-0"]').style.transform, 'none');
   assert.ok(numOp(q('[data-match="W-R1-M1"]')) < 0.1);
-  for (const fraction of [0.62, 0.70, 0.72]) {
+  for (const fraction of [0.55, 0.58, 0.63]) {
     driveAt(stD11, d11Start + d11Dur * fraction);
     assert.equal(numOp(q('[data-d11-lose-jewel]')), 0);
     assert.equal(numOp(q('[data-d11-lose-arr]')), 1);
@@ -950,7 +965,18 @@ test('Round 1 DE D12/D13/D14 anti-leak, Previous, Replay, reload seek, and reduc
   // D12 t=0 does not reveal lr2-lr3 lines or L-R3 players before mover completes
   qAll('[data-de-conn="lr2-lr3"]').forEach((c) => assert.equal(numOp(c), 0));
   assert.equal(q('[data-de-plate="L-R3-0"]').dataset.populated, '0');
+  const atD12 = f => driveAt(stInit, 50000 + RulesBriefingData.STEPS.D12.durationMs * f);
+  atD12(0.29);
+  const fill = slot => q(`[data-de-plate="${slot}"]`).style.getPropertyValue('--result-fill');
+  assert.match(fill('L-R2-M2-0'), /15 198 121/);
+  assert.match(fill('L-R2-M2-1'), /237 49 83/);
+  atD12(0.46);
+  assert.equal(numOp(q('[data-dot="L-R3-1"]')), 1);
+  assert.equal(q('[data-de-plate="L-R3-1"]').dataset.populated, '0');
+  atD12(0.67);
+  assert.equal(q('[data-de-plate="L-R3-1"]').style.getPropertyValue('--unroll'), '0');
   driveAt(stInit, 50_000 + RulesBriefingData.STEPS.D12.durationMs + 50);
+  assert.equal(fill('L-R2-M2-0'), 'transparent');
   assert.equal(q('[data-de-plate="L-R3-0"]').dataset.populated, '1');
   qAll('[data-de-conn="lr2-lr3"]').forEach((c) => assert.equal(numOp(c), 1));
 
@@ -984,16 +1010,16 @@ test('Round 1 DE D12/D13/D14 anti-leak, Previous, Replay, reload seek, and reduc
   assert.equal(numOp(q('[data-match="W-R2-M1"]')), 0);
   assert.equal(numOp(q('[data-de-conn="r1-wr2"]')), 0);
 
-  // Replay restarts D10 from t=0 smoothly, and reload seek at +1350ms lands inside seed-sort
+  // Replay restarts D10 from t=0 smoothly, and reload seek at +3200ms lands inside seed-sort
   const stReplayD10 = mkState('D10', 6, 90_000, false);
   driveAt(stReplayD10, 90_000);
   assert.equal(numOp(q('[data-pool="W-R2"]')), 1);
   assert.equal(numOp(q('[data-de-conn="r1-wr2"]')), 0);
 
-  // Simulated OBS reload onto mid-D10 (fresh instance via stop(), elapsed = 1350ms) seeks without resetting to 0
+  // Simulated OBS reload onto mid-D10 (fresh instance via stop(), elapsed = 3200ms) seeks without resetting to 0
   RulesBriefing.stop();
   const reloadVp = makeFakeElement('div');
-  fakeNow = 91_350;
+  fakeNow = 93_200;
   const rbReload = parseFakeDom(RulesBriefing.render(stReplayD10, makeCtx(false)));
   reloadVp.children.push(rbReload);
   RulesBriefing.mount(reloadVp, stReplayD10, makeCtx(false));

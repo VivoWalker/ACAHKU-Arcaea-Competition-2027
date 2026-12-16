@@ -709,37 +709,37 @@
     D9: {
       id: 'D9', chapter: 'double-elimination',
       prompt: 'Win → Stay in Winners',
-      durationMs: 3300,
+      durationMs: 3900,
       mcCue: 'Seed 3 wins in Winners R1 and advances along the cyan path toward Winners R2.',
     },
     D10: {
       id: 'D10', chapter: 'double-elimination',
       prompt: 'Reseed',
-      durationMs: 9600,
+      durationMs: 11400,
       mcCue: 'Every bracket round dynamically re-pairs survivors highest-seed vs lowest-seed—even after upsets (2v8, 3v4).',
     },
     D11: {
       id: 'D11', chapter: 'double-elimination',
       prompt: 'First loss → Losers',
-      durationMs: 7200,
+      durationMs: 9600,
       mcCue: 'In Winners R2, a first defeat does not eliminate Seed 3—they drop via the rose path into Losers Bracket.',
     },
     D12: {
       id: 'D12', chapter: 'double-elimination',
       prompt: 'Win → Stay in Losers',
-      durationMs: 2600,
+      durationMs: 4200,
       mcCue: 'Every Losers match is single elimination. Win to survive into the next Losers round.',
     },
     D13: {
       id: 'D13', chapter: 'double-elimination',
       prompt: 'Win → Losers’ Final',
-      durationMs: 2600,
+      durationMs: 4700,
       mcCue: 'Winning again sends the survivor into Losers Final.',
     },
     D14: {
       id: 'D14', chapter: 'double-elimination',
       prompt: 'Loss → Out',
-      durationMs: 3600,
+      durationMs: 6800,
       mcCue: 'A second match loss ends the tournament run; our Losers Finalist takes 3rd Place.',
     },
     // Grand Final (F1-F9)

@@ -195,3 +195,31 @@
   text-shadow:0 1px 3px #150e26;pointer-events:none;white-space:nowrap;
 }
 .bm-action-cue::before {content:"";width:9px;height:9px;background:var(--ray);transform:rotate(45deg);flex:none}
+
+/* Rules briefing only. Progress is sampled from the broadcast clock. */
+.bm-scrub .bm-cue-dot,
+.bm-scrub :is([data-d11-win-jewel],[data-d14-win-jewel]) {
+  position:absolute;left:0;top:0;width:13px;height:13px;border-radius:50%;
+  offset-rotate:0deg;pointer-events:none;background:#bbf7ff;border:2px solid #fff;
+  box-shadow:0 0 4px #008ddd,0 0 12px 4px #35c6ff;
+}
+.bm-scrub [data-dot="drop"] {background:#ffb0bf;box-shadow:0 0 10px #ff6389}
+.bm-scrub [data-drop] {stroke:#ff6389}
+.bm-scrub [data-de-conn],.bm-scrub [data-guide="d9"],.bm-scrub [data-gather] {stroke:#56dcff}
+.bm-scrub .bm-reseed-layer .bm-plate {transform-origin:50% 50%}
+.bm-scrub .bm-plate b {position:relative;z-index:1;scale:var(--badge-scale,1)}
+.bm-scrub .bm-plate::before,.bm-scrub .bm-plate::after {
+  transform-origin:25px 50%;scale:var(--unroll,1) 1;
+}
+.bm-scrub .bm-plate span {
+  translate:calc((var(--unroll,1) - 1) * 100%) 0;
+  clip-path:inset(-8px -4px -8px calc((1 - var(--unroll,1)) * 100%));
+}
+.bm-scrub .bm-plate output {opacity:var(--unroll,1)}
+.bm-scrub .bm-plate::after,.rb .rb-sel-player {
+  box-shadow:inset 0 0 0 120px var(--result-fill,transparent);
+}
+.bm-scrub .bm-plate.bm-out {filter:grayscale(var(--desaturate,.85))}
+.bm-scrub [data-detail="d14"] .bm-trail {
+  mask-image:linear-gradient(to right, black 1284px, transparent 1304px);
+}
