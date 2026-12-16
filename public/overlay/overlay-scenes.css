@@ -403,7 +403,7 @@ img { display: block; object-fit: cover; }
 .qwait { display: grid; grid-template-columns: 1.08fr 1fr; gap: 64px; align-content: center; }
 .qwait h2 { margin-bottom: 18px; }
 .roster { height: 250px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px; margin-bottom: 40px; }
-.roster > div, .rank-row, .finalists > div {
+.roster > div, .rank-row {
   display: flex; align-items: center; gap: 20px; padding: 12px 24px;
   background: var(--panel); border-left: 5px solid var(--accent); clip-path: var(--edge);
 }
@@ -986,20 +986,59 @@ img { display: block; object-fit: cover; }
 .track-info .title {font:400 38px/1.4 var(--arc-font-ui)}
 .track-info p {font-size:26px;color:#62516d}
 
-/* Reseeding changes pairings after each field, so avoid fixed connecting lines. */
-.finalists {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
-.podium {display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:16px;align-items:end;height:550px;margin-bottom:32px}
-.podium article {text-align:center;clip-path:var(--edge);background:linear-gradient(#6e6685,var(--night));padding:34px;border-top:6px solid #cbd4df}
-.podium .place-1 {background:linear-gradient(#8a6a32,var(--night));border-color:var(--gold);color:var(--gold)}
-.podium .place-3 {background:linear-gradient(#915d4e,var(--night));border-color:#f4b798}
-.podium img {width:186px;margin:0 auto 20px}
-.place-1 img {width:260px}
-.podium .title {font-size:54px;margin:10px auto}
-.podium p {font-size:24px}
-.finalists {margin-top:18px}
-.finalists b {font-size:24px;color:var(--gold);flex:none}
-.finalists .title {font-size:29px}
-.finalists>div {height:92px}
+/* Final standings use the Light backdrop and actual elimination places. */
+[data-scene="final-standings"] #sceneBg {
+  background:linear-gradient(105deg,#f5f1ff88,#fffafde8 48%,#f7f3ffde),
+    #faf6ff url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
+}
+[data-scene="final-standings"] .arc-topbar {font:400 28px var(--arc-font-ui)}
+[data-scene="final-standings"] .arc-topbar strong {font-weight:400}
+#sceneViewport .awards {
+  inset:62px 0 0;overflow:hidden;display:grid;grid-template-columns:816px 1fr;
+  color:#382143;font:400 32px/1.2 var(--arc-font-ui);
+}
+.award-champion {position:relative;isolation:isolate;text-align:center;padding:530px 58px 0}
+.award-champion::before {
+  content:'';position:absolute;z-index:-1;inset:-80px -25px 0 -90px;
+  background:url('/assets/standby/framed-illustration.png') center bottom/cover no-repeat;
+  transform:rotate(175deg);
+  mask-image:linear-gradient(0deg,black 32%,transparent 70%),linear-gradient(90deg,transparent,black 21%);
+  mask-composite:intersect;
+}
+.award-champion::after {
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(transparent 26%,#fffaff55 37%,#fffbffeb 62%,#f8f5ff99 86%,transparent);
+}
+.award-champion .award-label {
+  display:flex;align-items:center;justify-content:center;gap:22px;
+  color:#54385c;font:400 66px var(--arc-font-score);text-shadow:0 0 8px white;
+}
+.award-label .title {font:inherit}
+.award-label::before,.award-label::after {
+  content:'';height:2px;flex:1;background:linear-gradient(90deg,transparent,#c28d38);
+}
+.award-label::after {transform:scaleX(-1)}
+.award-person {display:flex;align-items:center;gap:20px}
+.award-person b {flex:none;color:#72547d;font:400 30px var(--arc-font-display)}
+.award-person .title {font:400 45px/1.25 var(--arc-font-ui)}
+.award-champion .award-person {
+  justify-content:center;flex-direction:column-reverse;gap:6px;height:168px;margin:12px 0 30px;
+}
+.award-champion .award-person .title {font-size:96px;max-width:100%}
+.award-places {padding:62px 70px 0 36px}
+.award-places article {
+  display:grid;grid-template-columns:176px 1fr;align-items:center;
+  border-bottom:1px solid #76568655;
+}
+.award-place-label {text-align:center;font:400 46px var(--arc-font-score);color:#694c78}
+.award-places .award-person {height:120px;justify-content:space-between;padding-right:34px}
+.award-places .award-person b {order:1}
+.award-places .award-person+.award-person {border-top:1px solid #76568633}
+.award-places article:nth-child(-n+2) {background:linear-gradient(90deg,transparent,#e6dcf488 32%,transparent)}
+.award-places article:nth-child(-n+2) .award-person {height:144px}
+.award-places article:nth-child(-n+2) .title {font-size:52px}
+.award-places article:nth-child(-n+2) .award-place-label {font-size:62px}
+.award-places article:first-child {border-top:1px solid #76568655;background:linear-gradient(90deg,transparent,#d5e8fc88 32%,transparent)}
 
 /* One composited motion per layer. The FSM opens only after the covered frame. */
 #countdownLayer:not(:empty) {position:absolute;inset:0;z-index:10;background:#1a142579;display:grid;place-content:center;justify-items:center;gap:90px}
