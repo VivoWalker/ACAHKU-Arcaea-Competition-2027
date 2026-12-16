@@ -382,12 +382,6 @@
       title: 'Winners R1 · Match 3',
       p1: TOP8_PROFILES[2], // Seed 3 Nozomi #17
       p2: TOP8_PROFILES[5], // Seed 6 Echo #5
-      candidateIds: ['de-1', 'de-2', 'de-4', 'de-5', 'de-8', 'de-22', 'de-9', 'de-32'],
-      p1BanIndex: 1,  // Candidate 02: Axium Divergence (de-2)
-      p2BanIndex: 4,  // Candidate 05: Heavensdoor (de-8)
-      p1PickIndex: 2, // Candidate 03: Grievous Lady (de-4) -> Track 1
-      p2PickIndex: 5, // Candidate 06: ALTER EGO (de-22) -> Track 2
-      hostTrackId: 'de-7', // Fracture Ray (public de-pool demo host track) -> Track 3
       // Illustrative demo scores (clearly demo, not real tournament scores):
       p1TrackScores: [9964000, 9948000, 9972000],
       p2TrackScores: [9940000, 9952000, 9935000],
@@ -657,48 +651,12 @@
       durationMs: 1800,
       mcCue: 'Group Top 4s interleave for Top 8 seeding: A1, B1, A2, B2, A3, B3, A4, B4.',
     },
-    // Double Elimination (D1-D14)
+    // Keep existing cue IDs stable after retiring the draft walkthrough.
     D1: {
       id: 'D1', chapter: 'double-elimination',
       prompt: 'High vs Low',
       durationMs: 1400,
       mcCue: 'Winners Round 1 pairs seeds 1v8, 2v7, 3v6, and 4v5. Let us follow Seed 3 Nozomi (#17) vs Seed 6 Echo.',
-    },
-    D2: {
-      id: 'D2', chapter: 'double-elimination',
-      prompt: '8 tracks',
-      durationMs: 1500,
-      mcCue: 'Each regular match draws 8 candidate tracks; Track 3 remains a locked Secret Track.',
-    },
-    D3: {
-      id: 'D3', chapter: 'double-elimination',
-      prompt: 'P1 Ban',
-      durationMs: 1200,
-      mcCue: 'Higher seed Player 1 acts first: P1 may ban 1 track from the drawn pool—or Pass.',
-    },
-    D4: {
-      id: 'D4', chapter: 'double-elimination',
-      prompt: 'P2 Ban',
-      durationMs: 1200,
-      mcCue: 'Player 2 bans 1 remaining track from the pool—or chooses Pass to keep all options.',
-    },
-    D5: {
-      id: 'D5', chapter: 'double-elimination',
-      prompt: 'P1 Pick',
-      durationMs: 1300,
-      mcCue: 'Player 1 selects Track 1 from the remaining candidates.',
-    },
-    D6: {
-      id: 'D6', chapter: 'double-elimination',
-      prompt: 'P2 Pick',
-      durationMs: 1300,
-      mcCue: 'Player 2 selects Track 2; bans must stay within the drawn 8, and Track 3 stays locked.',
-    },
-    D7: {
-      id: 'D7', chapter: 'double-elimination',
-      prompt: 'Secret Track',
-      durationMs: 1500,
-      mcCue: 'After both picks lock in, the pre-assigned Host Secret Track is revealed as Track 3.',
     },
     D8: {
       id: 'D8', chapter: 'double-elimination',
@@ -802,14 +760,14 @@
   const PLAN_A_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
-    'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'D1', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
     'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
   ]);
 
   const PLAN_B_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
-    'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'D1', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
     'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
   ]);
 

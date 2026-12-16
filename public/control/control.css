@@ -58,7 +58,6 @@
 .briefing-mc-box small {color:var(--studio-cyan);font:600 11px var(--studio-display);letter-spacing:.08em;text-transform:uppercase}
 .briefing-meta {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;color:var(--studio-muted)}
 .briefing-meta strong {color:#f4f7ff}
-.briefing-preview-toggle {display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#f4f7ff;cursor:pointer}
 @media(max-width:940px) {
   .setup-grid,.production-grid,#sceneCueGroups {grid-template-columns:minmax(0,1fr)}
   .tab-bar button {font-size:14px;min-height:44px}

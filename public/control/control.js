@@ -18,7 +18,6 @@
     seq: 0,
     startedAt: 0,
     settled: false,
-    passBan2: false,
   };
 
   function syncBriefingPreviewFrame() {
@@ -664,7 +663,6 @@
           seq: (briefingPreview.seq || 0) + 1,
           startedAt: serverNow(),
           settled: false,
-          passBan2: false,
         };
         renderAll();
         syncBriefingPreviewFrame();
@@ -691,7 +689,6 @@
           <span class="briefing-plan-note">Local Preview Plan (Rehearsal only · never modifies tournament setup or Program)</span>
           <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
           <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (>20)</button>
-          <label class="briefing-preview-toggle"><input type="checkbox" id="chkBriefingPassBan2"${briefingPreview.passBan2 ? ' checked' : ''}> P2 Ban: Pass (D4 demo)</label>
         </div>`
       : lockedPlan
         ? `<div class="briefing-plan-bar">
@@ -751,7 +748,6 @@
           seq: (briefingPreview.seq || 0) + 1,
           startedAt: serverNow(),
           settled: false,
-          passBan2: false,
         };
         renderAll();
         syncBriefingPreviewFrame();
@@ -786,14 +782,6 @@
           busy = false;
         }
       };
-    });
-
-    box.querySelector('#chkBriefingPassBan2')?.addEventListener('change', (e) => {
-      briefingPreview.passBan2 = Boolean(e.target.checked);
-      briefingPreview.seq += 1;
-      briefingPreview.startedAt = serverNow();
-      briefingPreview.settled = false;
-      syncBriefingPreviewFrame();
     });
 
     box.querySelector('#btnBriefingPrev').onclick = async () => {

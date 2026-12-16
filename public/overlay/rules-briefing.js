@@ -873,7 +873,7 @@ window.RulesBriefing = (function () {
       : fallbackCurve(x + 300, sy, tx + 16, ey);
   }
 
-  function buildDoubleElimDom(ctx, opts = {}) {
+  function buildDoubleElimDom(ctx) {
     const D = ctx.D;
     const BM = ctx.BracketMap || {};
     const pos = BM.positions || OFFICIAL_POSITIONS;
@@ -884,8 +884,6 @@ window.RulesBriefing = (function () {
     const fix = D.DE_FIXTURE;
     const pBySeed = Object.fromEntries(fix.top8.map((p) => [p.seed, p]));
     const fm = fix.featuredMatch;
-    const candidates = fm.candidateIds.map((id) => D.DEMO_CHARTS[id]);
-    const hostSong = D.DEMO_CHARTS[fm.hostTrackId];
     const matchById = Object.fromEntries(fix.matches.map((m) => [m.id, m]));
 
     const plateHtml = BM.playerPlate || ((playerObj, extraCls = '', outputVal = '', attrs = '') => `
@@ -964,17 +962,6 @@ window.RulesBriefing = (function () {
     const d11LoseD = mkCurve(880, 478, 1334, 802);
     const d14WinD = mkCurve(880, 602, 1334, 292);
 
-    const drawCards = candidates.map((s, idx) => `
-      <div class="rb-draw-card" data-de-cand="${idx}">
-        <span class="rb-draw-idx">0${idx + 1}</span>
-        <img src="${ctx.esc(s.art)}" alt="">
-        <div class="rb-draw-text">
-          <strong>${ctx.esc(s.title)}</strong>
-          <small>${ctx.esc(s.artist)} · ${ctx.matchLevel(s)}</small>
-        </div>
-        <span class="rb-draw-action-tag" data-de-cand-tag="${idx}">POOL</span>
-      </div>`).join('');
-
     return `<div class="rb-de-wrap">
       <div class="bm bm-scrub" data-de-bm>
         <div class="bm-map" data-de-map>
@@ -1051,73 +1038,23 @@ window.RulesBriefing = (function () {
 
       </div>
 
-      <!-- Featured Match Ban/Pick & 3-Track Totals Layer (D2-D8) -->
-      <div class="rb-sel-panel" data-de-sel style="opacity:0;visibility:hidden">
+      <div class="rb-sel-panel rb-de-score" data-de-score style="opacity:0;visibility:hidden">
         <div class="rb-sel-players">
-          <div class="rb-sel-player" data-de-p1>
-            <div class="rb-sel-pinfo">
-              <span class="rb-seed-chip is-dark">Seed 3 · P1</span>
-              ${checkInBadge(ctx, fm.p1.checkInNo, true)}
-              <span class="rb-sel-pname">${ctx.esc(fm.p1.name)}</span>
-            </div>
-            <span class="rb-sel-ptotal" data-de-p1tot>—</span>
-          </div>
-          <div style="display:grid;place-items:center;gap:6px">
-            <span class="rb-sel-vs">VS</span>
-            <span class="rb-pass-hint" data-de-pass-chip>Bans optional · Pass allowed</span>
-          </div>
-          <div class="rb-sel-player" data-de-p2>
-            <div class="rb-sel-pinfo">
-              <span class="rb-seed-chip is-dark">Seed 6 · P2</span>
-              ${checkInBadge(ctx, fm.p2.checkInNo, true)}
-              <span class="rb-sel-pname">${ctx.esc(fm.p2.name)}</span>
-            </div>
-            <span class="rb-sel-ptotal" data-de-p2tot>—</span>
-          </div>
+          ${[fm.p1, fm.p2].map((player, i) => `
+            <div class="rb-sel-player" data-de-p${i+1}>
+              <div class="rb-sel-pinfo">
+                ${checkInBadge(ctx, player.checkInNo, true)}
+                <span class="rb-sel-pname">${ctx.esc(player.name)}</span>
+              </div>
+              <span class="rb-sel-ptotal" data-de-p${i+1}tot>—</span>
+            </div>`).join('<span class="rb-sel-vs">VS</span>')}
         </div>
-
-        <div class="rb-sel-grid">${drawCards}</div>
-
-        <div class="rb-sel-slots">
-          <div class="rb-slot-card" data-de-slot="0">
-            <div class="rb-slot-art"><img class="jacket" src="${ctx.esc(D.DEMO_CHARTS['de-4'].art)}" alt="" style="opacity:0"></div>
-            <div class="rb-slot-body">
-              <small>Track 01 · P1 Pick</small>
-              <strong data-de-slot-title="0">Pending</strong>
-              <div class="rb-slot-scores" data-de-slot-sc="0" style="opacity:0">
-                <span>P1: ${ctx.esc(ctx.R.formatScore(fm.p1TrackScores[0]))}</span>
-                <span>P2: ${ctx.esc(ctx.R.formatScore(fm.p2TrackScores[0]))}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="rb-slot-card" data-de-slot="1">
-            <div class="rb-slot-art"><img class="jacket" src="${ctx.esc(D.DEMO_CHARTS['de-22'].art)}" alt="" style="opacity:0"></div>
-            <div class="rb-slot-body">
-              <small>Track 02 · P2 Pick</small>
-              <strong data-de-slot-title="1">Pending</strong>
-              <div class="rb-slot-scores" data-de-slot-sc="1" style="opacity:0">
-                <span>P1: ${ctx.esc(ctx.R.formatScore(fm.p1TrackScores[1]))}</span>
-                <span>P2: ${ctx.esc(ctx.R.formatScore(fm.p2TrackScores[1]))}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="rb-slot-card is-locked" data-de-slot="2">
-            <div class="rb-slot-art">
-              <img class="lock" data-de-lock src="/assets/arcaea/song-select/song_cell_lock.png" alt="Locked">
-              <img class="jacket" data-de-host-jacket src="${ctx.esc(hostSong.art)}" alt="" style="display:none">
-            </div>
-            <div class="rb-slot-body">
-              <small>Track 03 · Host Secret Track</small>
-              <strong data-de-slot-title="2">Secret Track (Locked)</strong>
-              <div class="rb-slot-scores" data-de-slot-sc="2" style="opacity:0">
-                <span>P1: ${ctx.esc(ctx.R.formatScore(fm.p1TrackScores[2]))}</span>
-                <span>P2: ${ctx.esc(ctx.R.formatScore(fm.p2TrackScores[2]))}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        ${fm.p1TrackScores.map((score, i) => `
+          <div class="rb-de-track" data-de-track>
+            <span>${ctx.esc(ctx.R.formatScore(score))}</span>
+            <small>Track 0${i+1}</small>
+            <span>${ctx.esc(ctx.R.formatScore(fm.p2TrackScores[i]))}</span>
+          </div>`).join('')}
       </div>
     </div>`;
   }
@@ -1129,28 +1066,21 @@ window.RulesBriefing = (function () {
     const fm = D.DE_FIXTURE.featuredMatch;
     // Map elapsed server time to the choreography shared by the plates and paths.
     const t = briefingTime(stepId, rawT);
-    const stepIdx = D.PLAN_A_SEQUENCE.indexOf(stepId);
-    const d1Idx = D.PLAN_A_SEQUENCE.indexOf('D1');
-    const rel = stepIdx - d1Idx; // 0:D1, 1..7:D2..D8, 8:D9, 9:D10, 10:D11, 11:D12, 12:D13, 13:D14
+    // D8 and all subsequent cues retain their original animation clocks.
+    const rel = Number(stepId.slice(1)) - 1;
 
     const bmEl = root.querySelector('[data-de-bm]');
     const shadeEl = root.querySelector('[data-de-shade]');
-    const selPanel = root.querySelector('[data-de-sel]');
-
-    // Track whether entering D9 directly from D8 so D8's selection modal fades smoothly without affecting D10->D9 or Replay
+    const scorePanel = root.querySelector('[data-de-score]');
     const comingFromD8 = rel === 8 && prevAppliedStep === 'D8' && !opts.settled && rawT < 0.20;
-    const isSelection = rel >= 1 && rel <= 7;
-    if (selPanel) {
-      let selOp = 0;
-      if (isSelection) selOp = rel === 1 ? t : 1;
-      else if (comingFromD8) selOp = lerp(1, 0, seg(t, 0, 0.20));
-      selPanel.style.opacity = String(selOp);
-      selPanel.style.visibility = selOp > 0.005 ? 'visible' : 'hidden';
+    const scoreOpacity = rel === 7 ? glide(rawT, 0, 0.36)
+      : comingFromD8 ? 1 - seg(t, 0, 0.20) : 0;
+    if (scorePanel) {
+      scorePanel.style.opacity = String(scoreOpacity);
+      scorePanel.style.visibility = scoreOpacity > 0.005 ? 'visible' : 'hidden';
+      scorePanel.style.transform = `translateY(${(1 - scoreOpacity) * 18}px)`;
     }
-    if (bmEl) {
-      const bmOp = isSelection ? (rel === 1 ? lerp(1, 0.16, t) : 0.16) : (comingFromD8 ? lerp(0.16, 1, seg(t, 0, 0.20)) : 1);
-      bmEl.style.opacity = String(bmOp);
-    }
+    if (bmEl) bmEl.style.opacity = String(lerp(1, 0.16, scoreOpacity));
 
     const setVis = (el, op) => {
       if (!el) return;
@@ -1724,88 +1654,16 @@ window.RulesBriefing = (function () {
 
     resultFlash(root.querySelector('[data-de-p1]'), 'win', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
     resultFlash(root.querySelector('[data-de-p2]'), 'drop', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
-    // Selection detail states (D2..D8)
-    if (isSelection) {
-      // Fade the previous text out before replacing it. All properties are seekable.
-      const change = (node, at, phase) => {
-        const current = rel > at || (rel === at && rawT >= phase);
-        if (node) node.style.opacity = String(rel === at
-          ? 1 - seg(rawT, 0, phase) + glide(rawT, phase, phase + 0.34) : 1);
-        return current;
-      };
-      const p2Pass = Boolean(opts.passBan2);
-      const passChip = root.querySelector('[data-de-pass-chip]');
-      const pass = p2Pass && (rel === 3 ? rawT >= 0.18 : rel === 4 && rawT < 0.18);
-      if (passChip) {
-        if (p2Pass && (rel === 3 || rel === 4)) change(passChip, rel, 0.18);
-        else passChip.style.opacity = '1';
-        passChip.textContent = pass ? 'P2 Ban · Pass' : 'Bans optional · Pass allowed';
-        passChip.classList.toggle('is-active', pass);
-      }
-
-      root.querySelectorAll('[data-de-cand]').forEach((card, idx) => {
-        const tag = root.querySelector(`[data-de-cand-tag="${idx}"]`);
-        const action = idx === fm.p1BanIndex ? 2 : idx === fm.p2BanIndex && !p2Pass ? 3
-          : idx === fm.p1PickIndex ? 4 : idx === fm.p2PickIndex ? 5 : 0;
-        const applied = action && change(tag, action, 0.16);
-        if (!action && tag) tag.style.opacity = '1';
-        const bannedP1 = applied && action === 2;
-        const bannedP2 = applied && action === 3;
-        const pickedP1 = applied && action === 4;
-        const pickedP2 = applied && action === 5;
-        card.style.setProperty('--action-progress', String(rel === action ? glide(rawT, 0.16, 0.75) : 1));
-        card.classList.toggle('is-banned', bannedP1 || bannedP2);
-        card.classList.toggle('is-picked', pickedP1 || pickedP2);
-        if (tag) {
-          if (bannedP1) tag.textContent = 'P1 BAN';
-          else if (bannedP2) tag.textContent = 'P2 BAN';
-          else if (pickedP1) tag.textContent = 'P1 PICK · T1';
-          else if (pickedP2) tag.textContent = 'P2 PICK · T2';
-          else tag.textContent = 'POOL';
-        }
+    if (rel === 7) {
+      const count = easeOutCubic((rawT - 0.15) / 0.57);
+      root.querySelectorAll('[data-de-track]').forEach((row, i) => {
+        row.style.opacity = String(glide(rawT, 0.08 + i * 0.1, 0.34 + i * 0.1));
       });
-
-      const slot0Img = root.querySelector('[data-de-slot="0"] img.jacket');
-      const slot0Title = root.querySelector('[data-de-slot-title="0"]');
-      const slot1Img = root.querySelector('[data-de-slot="1"] img.jacket');
-      const slot1Title = root.querySelector('[data-de-slot-title="1"]');
-      const lockIcon = root.querySelector('[data-de-lock]');
-      const hostJacket = root.querySelector('[data-de-host-jacket]');
-      const slot2Title = root.querySelector('[data-de-slot-title="2"]');
-      const slot2Card = root.querySelector('[data-de-slot="2"]');
-
-      if (slot0Img && slot0Title) {
-        const has1 = change(slot0Title, 4, 0.32);
-        slot0Img.style.opacity = has1 ? (rel === 4 ? String(glide(rawT, 0.32, 0.92)) : '1') : '0';
-        slot0Title.textContent = has1 ? D.DEMO_CHARTS['de-4'].title : 'Pending (P1 Pick)';
-      }
-      if (slot1Img && slot1Title) {
-        const has2 = change(slot1Title, 5, 0.32);
-        slot1Img.style.opacity = has2 ? (rel === 5 ? String(glide(rawT, 0.32, 0.92)) : '1') : '0';
-        slot1Title.textContent = has2 ? D.DEMO_CHARTS['de-22'].title : 'Pending (P2 Pick)';
-      }
-      if (lockIcon && hostJacket && slot2Title && slot2Card) {
-        const revealedHost = change(slot2Card, 6, 0.26);
-        lockIcon.style.display = revealedHost ? 'none' : 'block';
-        hostJacket.style.display = revealedHost ? 'block' : 'none';
-        hostJacket.style.opacity = revealedHost ? '1' : '0';
-        slot2Card.classList.toggle('is-locked', !revealedHost);
-        slot2Title.textContent = revealedHost ? D.DEMO_CHARTS[fm.hostTrackId].title : 'Secret Track (Locked)';
-      }
-
-      const showTotals = rel === 7 && rawT >= 0.08; // D8
-      const pScore = showTotals ? easeOutCubic((rawT - 0.08) / 0.64) : 0;
-      root.querySelectorAll('[data-de-slot-sc]').forEach((el) => {
-        el.style.opacity = showTotals ? String(seg(t, 0, 0.4)) : '0';
+      [fm.p1Total, fm.p2Total].forEach((total, i) => {
+        const output = root.querySelector(`[data-de-p${i+1}tot]`);
+        if (output) output.textContent = ctx.R.formatScore(Math.round(total * count));
       });
-      const p1Tot = root.querySelector('[data-de-p1tot]');
-      const p2Tot = root.querySelector('[data-de-p2tot]');
-      change(p1Tot, 7, 0.08);
-      change(p2Tot, 7, 0.08);
-      const p1Card = root.querySelector('[data-de-p1]');
-      if (p1Tot) p1Tot.textContent = showTotals ? ctx.R.formatScore(Math.round(fm.p1Total * pScore)) : '—';
-      if (p2Tot) p2Tot.textContent = showTotals ? ctx.R.formatScore(Math.round(fm.p2Total * pScore)) : '—';
-      if (p1Card) p1Card.classList.toggle('is-winner', showTotals && rawT > 0.75);
+      root.querySelector('[data-de-p1]')?.classList.toggle('is-winner', rawT > 0.75);
     }
 
     if (!comingFromD8) prevAppliedStep = stepId;
@@ -2227,7 +2085,6 @@ window.RulesBriefing = (function () {
     } else if (chapter.id === 'double-elimination') {
       rb.style.setProperty('--rb-light-weight', '0');
       applyDoubleElim(stage, stepId, rawT, ctx, {
-        passBan2: Boolean(b.passBan2),
         settled: Boolean(b.settled),
       });
     } else if (chapter.id === 'grand-final') {
@@ -2242,7 +2099,7 @@ window.RulesBriefing = (function () {
     const b = st?.broadcast?.briefing || {};
     const stepId = ctx.D.getStep(b.stepId) ? b.stepId : 'O1';
     const plan = resolvePlan(st, ctx.D) || '';
-    const key = `${b.sessionId || ''}:${plan}:${stepId}:${b.seq || 0}:${b.startedAt || 0}:${b.settled ? 1 : 0}:${b.passBan2 ? 1 : 0}:${ctx.cfg.reducedMotion ? 1 : 0}`;
+    const key = `${b.sessionId || ''}:${plan}:${stepId}:${b.seq || 0}:${b.startedAt || 0}:${b.settled ? 1 : 0}:${ctx.cfg.reducedMotion ? 1 : 0}`;
     if (key === activeKey && rafId) return;
 
     if (rafId) {
@@ -2272,7 +2129,7 @@ window.RulesBriefing = (function () {
     if (chapter.id === 'qualifiers') {
       return (plan === 'plan-b' || stepId.startsWith('B')) ? buildPlanBDom(ctx) : buildPlanADom(ctx);
     }
-    if (chapter.id === 'double-elimination') return buildDoubleElimDom(ctx, b);
+    if (chapter.id === 'double-elimination') return buildDoubleElimDom(ctx);
     return buildGrandFinalDom(ctx, plan);
   }
 
@@ -2306,14 +2163,7 @@ window.RulesBriefing = (function () {
 
   function mount(viewport, st, ctx) {
     const token = ++prepareToken;
-    const b = st?.broadcast?.briefing || {};
-    const stepId = ctx.D.getStep(b.stepId) ? b.stepId : 'O1';
-    const fm = ctx.D.DE_FIXTURE.featuredMatch;
-    const urls = [
-      ...DE_BRACKET_ASSETS,
-      ...fm.candidateIds.map((id) => ctx.D.DEMO_CHARTS[id]?.art).filter(Boolean),
-      ctx.D.DEMO_CHARTS[fm.hostTrackId]?.art,
-    ].filter(Boolean);
+    const urls = DE_BRACKET_ASSETS;
     preloadAssets(urls, token, () => {
       if (viewport.querySelector('.rb .bm')) ctx.BracketMap?.fit?.(viewport);
     });
