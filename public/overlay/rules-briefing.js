@@ -12,6 +12,41 @@ window.RulesBriefing = (function () {
 
   let rafId = 0;
   let activeKey = null;
+  let prevAppliedStep = null;
+  let prevRenderChapter = null;
+  let prepareToken = 0;
+
+  const DE_BRACKET_ASSETS = Object.freeze([
+    '/assets/arcaea/bg/bg_select_light.jpg',
+    '/assets/arcaea/bg/bg_select_dark.jpg',
+    '/assets/arcaea/player/rating_0.png',
+    '/assets/arcaea/player/rating_2.png',
+    '/assets/arcaea/player/roomplayer-basic.png',
+    '/assets/arcaea/song-select/scorelist_header.png',
+    '/assets/arcaea/song-select/song_cell_lock.png',
+  ]);
+
+  function preloadAssets(urls, token, onReady) {
+    if (typeof Image !== 'function' || !urls?.length) return;
+    let remaining = urls.length;
+    const settle = () => {
+      remaining -= 1;
+      if (remaining <= 0 && token === prepareToken && typeof onReady === 'function') {
+        onReady();
+      }
+    };
+    urls.forEach((src) => {
+      const img = new Image();
+      const done = () => settle();
+      img.onload = () => {
+        if (typeof img.decode === 'function') img.decode().catch(() => {}).finally(done);
+        else done();
+      };
+      img.onerror = done;
+      img.src = src;
+      if (img.complete) done();
+    });
+  }
 
   function stop() {
     if (rafId) {
@@ -19,6 +54,7 @@ window.RulesBriefing = (function () {
       rafId = 0;
     }
     activeKey = null;
+    prepareToken += 1;
   }
 
   function resolvePlan(st, D) {
@@ -737,30 +773,143 @@ window.RulesBriefing = (function () {
   }
 
   // ===================== CHAPTER 3: DOUBLE ELIMINATION (D1-D14) =====================
+  const OFFICIAL_POSITIONS = Object.freeze({
+    'W-R1-M1': [56, 211], 'W-R1-M2': [56, 335], 'W-R1-M3': [56, 459], 'W-R1-M4': [56, 583],
+    'W-R2-M1': [550, 273], 'W-R2-M2': [550, 521], 'W-F': [1060, 397],
+    'L-R1-M1': [56, 806], 'L-R1-M2': [56, 966],
+    'L-R2-M1': [445, 806], 'L-R2-M2': [445, 966], 'L-R3': [834, 886], 'L-F': [1223, 886],
+    GF: [1555, 535],
+  });
+
+  const OFFICIAL_META = Object.freeze({
+    'W-R1-M1': { bracket: 'winners', title: "Winners' R1 · Match 1" },
+    'W-R1-M2': { bracket: 'winners', title: "Winners' R1 · Match 2" },
+    'W-R1-M3': { bracket: 'winners', title: "Winners' R1 · Match 3" },
+    'W-R1-M4': { bracket: 'winners', title: "Winners' R1 · Match 4" },
+    'W-R2-M1': { bracket: 'winners', title: "Winners' R2 · Match 1" },
+    'W-R2-M2': { bracket: 'winners', title: "Winners' R2 · Match 2" },
+    'L-R1-M1': { bracket: 'losers', title: "Losers' Entry · Match 1" },
+    'L-R1-M2': { bracket: 'losers', title: "Losers' Entry · Match 2" },
+    'W-F':     { bracket: 'winners', title: "Winners' Bracket Final" },
+    'L-R2-M1': { bracket: 'losers', title: "Losers' R2 · Match 1" },
+    'L-R2-M2': { bracket: 'losers', title: "Losers' R2 · Match 2" },
+    'L-R3':    { bracket: 'losers', title: "Losers' Bracket R3" },
+    'L-F':     { bracket: 'losers', title: "Losers' Bracket Final" },
+    GF:        { bracket: 'grand-final', title: 'Grand Finals' },
+  });
+
+  const OFFICIAL_GUIDE_STUBS = Object.freeze([
+    ['W-R2', 369, 537, 397],
+    ['W-F',  863, 1046, 397],
+    ['GF',  1373, 1542, 397],
+    ['L-R2', 369, 433, 886],
+    ['L-R3', 758, 822, 886],
+    ['L-F', 1147, 1211, 886],
+  ]);
+
+  function fallbackCurve(x, y, endX, endY) {
+    const mid = (x + endX) / 2;
+    return `M${x} ${y} C${mid} ${y} ${mid} ${endY} ${endX} ${endY}`;
+  }
+
+  function fallbackConnector(pos, fromId, fromSide, toId, toSide) {
+    const fromPos = pos[fromId];
+    const toPos = pos[toId];
+    if (!fromPos || !toPos) return '';
+    const [x, y] = fromPos;
+    const [tx, ty] = toPos;
+    const sy = y + (fromSide ? 24 : -24);
+    const ey = ty + (toSide ? 24 : -24);
+    return fromId === 'L-F'
+      ? `M${x + 300} ${sy} Q1535 ${sy} 1535 ${sy - 55} V${ey + 40} Q1535 ${ey} 1575 ${ey}`
+      : fallbackCurve(x + 300, sy, tx + 16, ey);
+  }
+
   function buildDoubleElimDom(ctx, opts = {}) {
-    const fix = ctx.D.DE_FIXTURE;
+    const D = ctx.D;
+    const BM = ctx.BracketMap || {};
+    const pos = BM.positions || OFFICIAL_POSITIONS;
+    const mkCurve = typeof BM.curve === 'function' ? BM.curve : fallbackCurve;
+    const mkConn = typeof BM.connectorPath === 'function'
+      ? BM.connectorPath
+      : (a, b, c, d) => fallbackConnector(pos, a, b, c, d);
+    const fix = D.DE_FIXTURE;
     const pBySeed = Object.fromEntries(fix.top8.map((p) => [p.seed, p]));
     const fm = fix.featuredMatch;
-    const candidates = fm.candidateIds.map((id) => ctx.D.DEMO_CHARTS[id]);
-    const hostSong = ctx.D.DEMO_CHARTS[fm.hostTrackId];
+    const candidates = fm.candidateIds.map((id) => D.DEMO_CHARTS[id]);
+    const hostSong = D.DEMO_CHARTS[fm.hostTrackId];
+    const matchById = Object.fromEntries(fix.matches.map((m) => [m.id, m]));
 
-    const matchBox = (id, titleText, x, y, p1Seed, p2Seed, extraClass = '') => {
-      const p1 = p1Seed ? pBySeed[p1Seed] : null;
-      const p2 = p2Seed ? pBySeed[p2Seed] : null;
-      return `<div class="rb-bm-node ${extraClass}" data-de-node="${id}" style="left:${x}px;top:${y}px;width:292px">
-        <div class="rb-bm-node-hdr"><span>${ctx.esc(id)}</span><span>${ctx.esc(titleText)}</span></div>
-        <div class="rb-bm-row" data-de-row="${id}-p1">
-          <span class="rb-bm-seed">${p1 ? `S${p1.seed}` : 'TBD'}</span>
-          <span class="rb-bm-name">${ctx.esc(p1 ? p1.name : 'Pending')}</span>
-          <span class="rb-bm-ci">${p1 ? `#${p1.checkInNo}` : ''}</span>
-        </div>
-        <div class="rb-bm-row" data-de-row="${id}-p2">
-          <span class="rb-bm-seed">${p2 ? `S${p2.seed}` : 'TBD'}</span>
-          <span class="rb-bm-name">${ctx.esc(p2 ? p2.name : 'Pending')}</span>
-          <span class="rb-bm-ci">${p2 ? `#${p2.checkInNo}` : ''}</span>
-        </div>
+    const plateHtml = (playerObj, extraCls = '', outputVal = '', attrs = '') => `
+      <div class="bm-plate ${extraCls}" ${attrs}>
+        <b>${ctx.esc(playerObj?.checkInNo ?? '')}</b>
+        <span>${ctx.esc(playerObj?.name || '—')}</span>
+        <output>${ctx.esc(outputVal)}</output>
+      </div>`;
+
+    const nodeHtml = (id) => {
+      const m = matchById[id];
+      const meta = OFFICIAL_META[id];
+      const [x, y] = pos[id];
+      const lower = meta.bracket === 'losers';
+      const isFinal = id === 'GF';
+      const p1 = pBySeed[m.p1Seed];
+      const p2 = pBySeed[m.p2Seed];
+      return `<div class="bm-node ${lower ? 'bm-purple' : ''} ${isFinal ? 'bm-final' : ''}" data-match="${ctx.esc(id)}" style="left:${x}px;top:${y}px">
+        <em>${ctx.esc(meta.title)}</em>
+        ${plateHtml(p1, '', '', `data-de-plate="${id}-0" data-seed="${p1.seed}" data-name="${ctx.esc(p1.name)}" data-ci="${p1.checkInNo}"`)}
+        ${plateHtml(p2, '', '', `data-de-plate="${id}-1" data-seed="${p2.seed}" data-name="${ctx.esc(p2.name)}" data-ci="${p2.checkInNo}"`)}
       </div>`;
     };
+
+    const connSpecs = [
+      ['r1-wr2', 'W-R1-M1', 1, 'W-R2-M1', 1, false],
+      ['r1-wr2', 'W-R1-M2', 0, 'W-R2-M1', 0, false],
+      ['r1-wr2', 'W-R1-M3', 0, 'W-R2-M2', 0, false],
+      ['r1-wr2', 'W-R1-M4', 0, 'W-R2-M2', 1, false],
+      ['wr2-wf', 'W-R2-M1', 0, 'W-F', 0, false],
+      ['wr2-wf', 'W-R2-M2', 1, 'W-F', 1, false],
+      ['lr1-lr2', 'L-R1-M1', 0, 'L-R2-M1', 0, true],
+      ['lr1-lr2', 'L-R1-M2', 1, 'L-R2-M2', 1, true],
+      ['lr2-lr3', 'L-R2-M1', 0, 'L-R3', 0, true],
+      ['lr2-lr3', 'L-R2-M2', 0, 'L-R3', 1, true],
+      ['wf-gf', 'W-F', 0, 'GF', 0, false],
+      ['lr3-lf', 'L-R3', 1, 'L-F', 0, true],
+      ['lf-gf', 'L-F', 1, 'GF', 1, true],
+    ];
+
+    const stubPaths = OFFICIAL_GUIDE_STUBS.map(([field, x, end, y]) =>
+      `<path class="bm-guide" data-guide-stub="${field}" d="M${x} ${y} H${end} m-10 -7 l10 7 -10 7"/>`
+    ).join('');
+
+    const d9GuideD = mkCurve(356, 435, 566, 397);
+    const connPaths = connSpecs.map(([group, fromId, fromSide, toId, toSide, purple]) =>
+      `<path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-de-conn="${group}" data-to="${ctx.esc(toId)}" class="${purple ? 'bm-purple' : ''}" d="${mkConn(fromId, fromSide, toId, toSide)}" style="opacity:0"/>`
+    ).join('');
+
+    const nodesHtml = fix.matches.map((m) => nodeHtml(m.id)).join('');
+    const wr2MidY = (pos['W-R2-M1'][1] + pos['W-R2-M2'][1]) / 2;
+    const poolHtml = `<div class="bm-node bm-pool" data-pool="W-R2" style="left:${pos['W-R2-M1'][0]}px;top:${wr2MidY}px;opacity:0;visibility:hidden" data-visible="0">
+      <em>Winners R2 · Pairing</em>
+      <div data-de-pool-spacer style="height:72px"></div>
+    </div>`;
+
+    const reseedPlatesHtml = [8, 2, 3, 4].map((seed) => {
+      const p = pBySeed[seed];
+      return plateHtml(p, '', `S${seed}`, `data-reseed-seed="${seed}" style="opacity:0;visibility:hidden"`);
+    }).join('');
+
+    const extraMoversHtml = `
+      ${plateHtml(pBySeed[1], 'bm-win', '', 'data-losers-mover="nori" style="opacity:0;visibility:hidden"')}
+      ${plateHtml(pBySeed[3], 'bm-win', '', 'data-losers-mover="mira" style="opacity:0;visibility:hidden"')}
+      ${plateHtml(pBySeed[4], '', '', 'data-losers-mover="vale" style="opacity:0;visibility:hidden"')}
+      ${plateHtml(pBySeed[2], 'bm-win', '', 'data-losers-mover="ember" style="opacity:0;visibility:hidden"')}
+    `;
+
+    // Focus details (D11 W-R2-M2 and D14 L-F) using exact official BracketMap coordinates & trails
+    const d11WinD = mkCurve(880, 602, 1334, 292);
+    const d11LoseD = mkCurve(880, 478, 1334, 802);
+    const d14WinD = mkCurve(880, 602, 1334, 292);
 
     const drawCards = candidates.map((s, idx) => `
       <div class="rb-draw-card" data-de-cand="${idx}">
@@ -774,60 +923,80 @@ window.RulesBriefing = (function () {
       </div>`).join('');
 
     return `<div class="rb-de-wrap">
-      <div class="rb-bracket-canvas" data-de-canvas>
-        <svg class="rb-bm-svg" viewBox="0 0 1728 844" aria-hidden="true">
-          <path data-de-path="d9" d="M 292 294 L 398 220" stroke="#91f8ff" stroke-width="3.5" fill="none" stroke-dasharray="140" />
-          <path data-de-path="d10w" d="M 292 82 L 400 132 M 292 188 L 400 132 M 292 294 L 400 304 M 292 400 L 400 304" stroke="rgba(145,248,255,0.48)" stroke-width="2" fill="none" />
-          <path data-de-path="d11" d="M 546 356 Q 546 430 574 430 L 574 666 Q 574 686 594 686 L 610 686" stroke="#ff6389" stroke-width="4" fill="none" stroke-dasharray="540" />
-          <path data-de-path="d12" d="M 902 686 C 940 686, 940 622, 980 622" stroke="#91f8ff" stroke-width="3.5" fill="none" stroke-dasharray="140" />
-          <path data-de-path="d13" d="M 1272 622 L 1350 622" stroke="#91f8ff" stroke-width="3.5" fill="none" stroke-dasharray="90" />
-          <path data-de-path="d14" d="M 1496 658 L 1496 712" stroke="#ff6389" stroke-width="4" fill="none" stroke-dasharray="70" />
-        </svg>
+      <div class="bm bm-scrub" data-de-bm>
+        <div class="bm-map" data-de-map>
+          <div class="bm-heading">Winners Bracket</div>
+          <div class="bm-heading bm-lower">Losers Bracket</div>
+          <svg data-de-svg width="1920" height="1080" aria-hidden="true">
+            ${stubPaths}
+            <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" data-guide="d9" d="${d9GuideD}" style="opacity:0"/>
+            ${connPaths}
+          </svg>
+          ${poolHtml}
+          ${nodesHtml}
+        </div>
+        <div class="bm-scrub-shade" data-de-shade></div>
 
-        <div class="rb-bm-label" style="left:0;top:2px;width:292px">Winners Round 1</div>
-        <div class="rb-bm-label" style="left:400px;top:2px;width:292px">Winners R2 (Reseed)</div>
-        <div class="rb-bm-label" style="left:810px;top:2px;width:292px">Winners Final</div>
-        <div class="rb-bm-label" style="left:1350px;top:2px;width:292px">Grand Final Slot</div>
-
-        <div class="rb-bm-label is-losers" style="left:240px;top:462px;width:292px">Losers R1</div>
-        <div class="rb-bm-label is-losers" style="left:610px;top:462px;width:292px">Losers R2</div>
-        <div class="rb-bm-label is-losers" style="left:980px;top:462px;width:292px">Losers R3</div>
-        <div class="rb-bm-label is-losers" style="left:1350px;top:462px;width:292px">Losers Final</div>
-
-        ${matchBox('W-R1-M1', 'Match 1 · 1v8', 0, 34, 1, 8)}
-        ${matchBox('W-R1-M2', 'Match 2 · 2v7', 0, 140, 2, 7)}
-        ${matchBox('W-R1-M3', 'Featured · 3v6', 0, 246, 3, 6, 'is-focus')}
-        ${matchBox('W-R1-M4', 'Match 4 · 4v5', 0, 352, 4, 5)}
-
-        <div class="rb-bm-pool-box" data-de-pool="w-r2" style="left:400px;top:156px;height:124px;opacity:0">
-          <span class="rb-seed-chip is-dark">Winners R2 Pool</span>
-          <span style="margin-top:6px">Seed 3 Mira (#17) waiting for re-pairing</span>
+        <div class="bm-reseed-layer" data-de-reseed>
+          ${reseedPlatesHtml}
+          ${extraMoversHtml}
+          <svg class="bm-reseed-brackets" width="1920" height="1080" data-de-reseed-svg style="opacity:0" aria-hidden="true">
+            <path d="M 868 307 H 966 V 487 H 868" />
+            <text x="976" y="403">2v8</text>
+            <path d="M 868 367 H 894 V 427 H 868" />
+            <text x="904" y="403">3v4</text>
+          </svg>
+          <div class="bm-reseed-tag" data-de-reseed-tag style="opacity:0">High vs Low</div>
         </div>
 
-        ${matchBox('W-R2-M1', 'W-R2 · 2v8', 400, 86, 2, 8)}
-        ${matchBox('W-R2-M2', 'W-R2 · 3v4', 400, 258, 3, 4)}
-        ${matchBox('W-F',     'W-Final · 2v4', 810, 172, 2, 4)}
-
-        ${matchBox('L-R1-M1', 'L-R1 · 1v7', 240, 500, 1, 7, 'is-losers')}
-        ${matchBox('L-R1-M2', 'L-R1 · 5v6', 240, 632, 5, 6, 'is-losers')}
-        ${matchBox('L-R2-M1', 'L-R2 · 1v8', 610, 500, 1, 8, 'is-losers')}
-        ${matchBox('L-R2-M2', 'L-R2 · 3v6', 610, 632, 3, 6, 'is-losers')}
-        ${matchBox('L-R3',    'L-R3 · 1v3', 980, 566, 1, 3, 'is-losers')}
-        ${matchBox('L-F',     'L-Final · 3v4', 1350, 566, 3, 4, 'is-losers')}
-
-        <div class="rb-bm-pool-box" data-de-pool="gf-preview" style="left:1350px;top:172px;height:96px">
-          <span class="rb-seed-chip is-dark">Grand Final</span>
-          <span style="font-size:16px;opacity:.82">One Match · No Reset</span>
+        <!-- D11 Focus Detail (W-R2-M2: Mira #17 vs Vale #8) -->
+        <div class="bm-detail" data-detail="d11" style="opacity:0">
+          <div class="bm-focus-text" data-d11-text style="opacity:0">
+            <div class="bm-source"><em>Winners' R2 · Match 2</em></div>
+            <output class="bm-total" style="top:478px">${ctx.esc(ctx.R.formatScore(matchById['W-R2-M2'].p1Score))}</output>
+            <output class="bm-total" style="top:602px">${ctx.esc(ctx.R.formatScore(matchById['W-R2-M2'].p2Score))}</output>
+          </div>
+          <div class="bm-route" data-d11-win style="--row:602px;opacity:0">
+            <svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
+              <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d11WinD}" data-d11-win-path/>
+            </svg>
+            <b class="bm-flight" style="offset-path:path('${d11WinD}');opacity:0" data-d11-win-jewel>8</b>
+            <div class="bm-arrival" data-d11-win-arr style="opacity:0"><em>Winners' Bracket Final</em></div>
+          </div>
+          <div class="bm-route bm-purple bm-second" data-d11-lose style="--row:478px;opacity:0">
+            <svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
+              <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d11LoseD}" data-d11-lose-path/>
+            </svg>
+            <b class="bm-flight" style="offset-path:path('${d11LoseD}');opacity:0" data-d11-lose-jewel>17</b>
+            <div class="bm-arrival" data-d11-lose-arr style="opacity:0"><em>Losers' R2 · Match 2</em></div>
+          </div>
         </div>
 
-        <div class="rb-bm-pool-box is-out" data-de-out-box style="left:1350px;top:712px;height:94px;opacity:0">
-          <span class="rb-seed-chip is-dark" style="border-color:#ff6389;color:#ff9ab2">Out · 3rd Place</span>
-          <span>Seed 3 · #17 Mira</span>
+        <!-- D14 Focus Detail (L-F: Mira #17 vs Vale #8) -->
+        <div class="bm-detail" data-detail="d14" style="opacity:0">
+          <div class="bm-focus-text" data-d14-text style="opacity:0">
+            <div class="bm-source"><em>Losers' Bracket Final</em></div>
+            <output class="bm-total" style="top:478px">${ctx.esc(ctx.R.formatScore(matchById['L-F'].p1Score))}</output>
+            <output class="bm-total" style="top:602px">${ctx.esc(ctx.R.formatScore(matchById['L-F'].p2Score))}</output>
+          </div>
+          <div class="bm-route bm-purple" data-d14-win style="--row:602px;opacity:0">
+            <svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
+              <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d14WinD}" data-d14-win-path/>
+            </svg>
+            <b class="bm-flight" style="offset-path:path('${d14WinD}');opacity:0" data-d14-win-jewel>8</b>
+            <div class="bm-arrival" data-d14-win-arr style="opacity:0"><em>Grand Finals</em></div>
+          </div>
+          <div class="bm-route bm-purple bm-second" data-d14-lose style="--row:478px;opacity:0">
+            <div class="bm-place" data-d14-place style="opacity:0">3rd <small>Eliminated</small></div>
+            ${Array.from({ length: 12 }, (_, n) => `<i data-d14-shard="${n}" style="opacity:0;--dx:${40 + n * 14}px;--dy:${(n * 67) % 230 - 72}px;--spin:${n * 47}deg"></i>`).join('')}
+          </div>
         </div>
+
+        <div class="bm-action-cue" data-de-cue>${ctx.esc(D.STEPS.D1.prompt)}</div>
       </div>
 
       <!-- Featured Match Ban/Pick & 3-Track Totals Layer (D2-D8) -->
-      <div class="rb-sel-panel" data-de-sel style="opacity:0">
+      <div class="rb-sel-panel" data-de-sel style="opacity:0;visibility:hidden">
         <div class="rb-sel-players">
           <div class="rb-sel-player" data-de-p1>
             <div class="rb-sel-pinfo">
@@ -855,7 +1024,7 @@ window.RulesBriefing = (function () {
 
         <div class="rb-sel-slots">
           <div class="rb-slot-card" data-de-slot="0">
-            <div class="rb-slot-art"><img class="jacket" src="${ctx.esc(ctx.D.DEMO_CHARTS['de-4'].art)}" alt="" style="opacity:0"></div>
+            <div class="rb-slot-art"><img class="jacket" src="${ctx.esc(D.DEMO_CHARTS['de-4'].art)}" alt="" style="opacity:0"></div>
             <div class="rb-slot-body">
               <small>Track 01 · P1 Pick</small>
               <strong data-de-slot-title="0">Pending</strong>
@@ -867,7 +1036,7 @@ window.RulesBriefing = (function () {
           </div>
 
           <div class="rb-slot-card" data-de-slot="1">
-            <div class="rb-slot-art"><img class="jacket" src="${ctx.esc(ctx.D.DEMO_CHARTS['de-22'].art)}" alt="" style="opacity:0"></div>
+            <div class="rb-slot-art"><img class="jacket" src="${ctx.esc(D.DEMO_CHARTS['de-22'].art)}" alt="" style="opacity:0"></div>
             <div class="rb-slot-body">
               <small>Track 02 · P2 Pick</small>
               <strong data-de-slot-title="1">Pending</strong>
@@ -899,141 +1068,547 @@ window.RulesBriefing = (function () {
 
   function applyDoubleElim(root, stepId, rawT, ctx, opts = {}) {
     const D = ctx.D;
+    const BM = ctx.BracketMap || {};
+    const pos = BM.positions || OFFICIAL_POSITIONS;
     const fm = D.DE_FIXTURE.featuredMatch;
+    const step = D.getStep(stepId);
     const t = smoothstep(rawT);
-    const canvas = root.querySelector('[data-de-canvas]');
-    const selPanel = root.querySelector('[data-de-sel]');
-    const order = D.STEPS;
     const stepIdx = D.PLAN_A_SEQUENCE.indexOf(stepId);
     const d1Idx = D.PLAN_A_SEQUENCE.indexOf('D1');
-    const rel = stepIdx - d1Idx; // 0 for D1 .. 13 for D14
+    const rel = stepIdx - d1Idx; // 0:D1, 1..7:D2..D8, 8:D9, 9:D10, 10:D11, 11:D12, 12:D13, 13:D14
 
-    const isSelection = rel >= 1 && rel <= 7; // D2..D8
-    if (canvas) {
-      const bgAlpha = isSelection ? (rel === 1 ? lerp(1, 0.16, t) : 0.16) : (rel === 8 ? lerp(0.16, 1, t) : 1);
-      canvas.style.opacity = String(bgAlpha);
-      canvas.style.transform = isSelection ? 'scale(0.97)' : 'scale(1)';
-    }
+    const cueEl = root.querySelector('[data-de-cue]');
+    if (cueEl && step) cueEl.textContent = step.prompt;
+
+    const bmEl = root.querySelector('[data-de-bm]');
+    const shadeEl = root.querySelector('[data-de-shade]');
+    const selPanel = root.querySelector('[data-de-sel]');
+
+    // Track whether entering D9 directly from D8 so D8's selection modal fades smoothly without affecting D10->D9 or Replay
+    const comingFromD8 = rel === 8 && prevAppliedStep === 'D8' && !opts.settled && rawT < 0.25;
+    const isSelection = rel >= 1 && rel <= 7;
     if (selPanel) {
-      if (isSelection) {
-        selPanel.style.opacity = rel === 1 ? String(t) : '1';
-      } else if (rel === 8) {
-        selPanel.style.opacity = String(lerp(1, 0, seg(t, 0, 0.45)));
+      let selOp = 0;
+      if (isSelection) selOp = rel === 1 ? t : 1;
+      else if (comingFromD8) selOp = lerp(1, 0, seg(t, 0, 0.20));
+      selPanel.style.opacity = String(selOp);
+      selPanel.style.visibility = selOp > 0.005 ? 'visible' : 'hidden';
+    }
+    if (bmEl) {
+      const bmOp = isSelection ? (rel === 1 ? lerp(1, 0.16, t) : 0.16) : (comingFromD8 ? lerp(0.16, 1, seg(t, 0, 0.20)) : 1);
+      bmEl.style.opacity = String(bmOp);
+    }
+
+    const setVis = (el, op) => {
+      if (!el) return;
+      el.style.opacity = String(op);
+      el.style.visibility = op > 0.005 ? 'visible' : 'hidden';
+      el.dataset.visible = op > 0.005 ? '1' : '0';
+    };
+
+    const setSvgStroke = (el, show, drawP = 1, op = 1) => {
+      if (!el) return;
+      const visibleOp = show ? op : 0;
+      el.style.opacity = String(visibleOp);
+      el.style.strokeDashoffset = String(1 - clamp(drawP, 0, 1));
+      el.dataset.visible = visibleOp > 0.005 ? '1' : '0';
+    };
+
+    // Helper: deterministically update an official .bm-node & its two .bm-plate children
+    const updatePlate = (id, side, { populated = true, mode = 'normal', tag = '', opacity = 1, transform = 'none', width = '', moving = false, target = false }) => {
+      const el = root.querySelector(`[data-de-plate="${id}-${side}"]`);
+      if (!el) return;
+      const bEl = el.querySelector('b');
+      const spanEl = el.querySelector('span');
+      const outEl = el.querySelector('output');
+      const ci = el.dataset.ci || '';
+      const name = el.dataset.name || '—';
+      if (bEl) bEl.textContent = populated ? ci : '';
+      if (spanEl && spanEl.textContent !== (populated ? name : '—')) {
+        spanEl.textContent = populated ? name : '—';
+      }
+      if (outEl) outEl.textContent = populated ? tag : '';
+      el.classList.toggle('bm-empty', !populated);
+      el.classList.toggle('bm-win', populated && mode === 'win');
+      el.classList.toggle('bm-out', populated && mode === 'out');
+      el.classList.toggle('bm-moving', Boolean(moving));
+      el.classList.toggle('bm-target', Boolean(target));
+      el.style.opacity = String(opacity);
+      el.style.transform = transform;
+      if (width) el.style.width = width;
+      else el.style.removeProperty('width');
+      el.dataset.populated = populated ? '1' : '0';
+    };
+
+    const updateNode = (id, { visible = 1, active = false, p0 = null, p1 = null, chromeOpacity = null, zIndex = '' }) => {
+      const el = root.querySelector(`[data-match="${id}"]`);
+      if (!el) return;
+      el.classList.toggle('bm-active', Boolean(active));
+      setVis(el, visible);
+      el.style.zIndex = zIndex;
+      const emEl = el.querySelector('em');
+      if (emEl) emEl.style.opacity = chromeOpacity != null ? String(chromeOpacity) : '1';
+      if (p0) updatePlate(id, 0, p0);
+      if (p1) updatePlate(id, 1, p1);
+    };
+
+    // Default plate helpers
+    const neutral = (extra = {}) => ({ populated: true, mode: 'normal', tag: '', opacity: 1, transform: 'none', ...extra });
+    const emptyPlate = (extra = {}) => ({ populated: false, mode: 'normal', tag: '', opacity: 1, transform: 'none', ...extra });
+    const winPlate = (tag = '', extra = {}) => ({ populated: true, mode: 'win', tag, opacity: 1, transform: 'none', ...extra });
+    const outPlate = (tag = '', extra = {}) => ({ populated: true, mode: 'out', tag, opacity: 1, transform: 'none', ...extra });
+
+    // Reseed phase thresholds (shared by D9/D10)
+    const d11FocusOutP = rel === 10 ? seg(t, 0.72, 0.80) : 0;
+    const d11ReturnP = rel === 10 ? seg(t, 0.74, 0.88) : 0;
+    const d11ZoomInP = rel === 10 ? (t <= 0.74 ? seg(t, 0, 0.18) : 1 - d11ReturnP) : 0;
+    const d11BgAlpha = rel === 10 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.18)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
+
+    const d14ReturnP = rel === 13 ? seg(t, 0.74, 0.88) : 0;
+    const d14ZoomInP = rel === 13 ? (t <= 0.74 ? seg(t, 0, 0.18) : 1 - d14ReturnP) : 0;
+    const d14BgAlpha = rel === 13 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.18)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
+
+    const focusBgAlpha = rel === 10 ? d11BgAlpha : (rel === 13 ? d14BgAlpha : 1);
+    if (shadeEl) {
+      let shOp = 0;
+      if (rel === 10) shOp = t <= 0.72 ? seg(t, 0, 0.18) : lerp(1, 0, d11FocusOutP);
+      else if (rel === 13) shOp = t <= 0.72 ? seg(t, 0, 0.18) : lerp(1, 0, seg(t, 0.72, 0.80));
+      shadeEl.style.opacity = String(shOp);
+    }
+
+    // ---- Pool & Reseed layer state (D9..D10) ----
+    const poolEl = root.querySelector('[data-pool="W-R2"]');
+    const poolSpacer = root.querySelector('[data-de-pool-spacer]');
+    if (poolEl) {
+      let poolOp = 0;
+      let spacerH = 72;
+      if (rel === 8) {
+        poolOp = seg(t, 0.65, 0.92);
+        spacerH = 72;
+      } else if (rel === 9) {
+        // Pool fades cleanly out BEFORE W-R1 winners converge into match order and BEFORE W-R2-M1/M2 fade in
+        poolOp = t <= 0.18 ? lerp(1, 0, seg(t, 0.06, 0.18)) : 0;
+        spacerH = lerp(72, 180, seg(t, 0.02, 0.18));
+      }
+      setVis(poolEl, poolOp);
+      if (poolSpacer) poolSpacer.style.height = `${spacerH.toFixed(1)}px`;
+    }
+
+    // Reseed moving plates (S8, S2, S3, S4) coordinates across D9 & D10
+    const wr1Sources = {
+      8: [56, 211],
+      2: [56, 287],
+      3: [56, 411],
+      4: [56, 535],
+    };
+    const matchOrderY = { 8: 283, 2: 343, 3: 403, 4: 463 };
+    const seedOrderY  = { 2: 283, 3: 343, 4: 403, 8: 463 };
+    const landTargets = {
+      2: [550, 225],
+      8: [550, 273],
+      3: [550, 473],
+      4: [550, 521],
+    };
+
+    [8, 2, 3, 4].forEach((seed) => {
+      const rp = root.querySelector(`[data-reseed-seed="${seed}"]`);
+      if (!rp) return;
+      const outEl = rp.querySelector('output');
+      let op = 0;
+      let x = wr1Sources[seed][0];
+      let y = wr1Sources[seed][1];
+      let outOp = 1;
+
+      if (rel === 8 && seed === 3) {
+        // D9: Mira glides smoothly into W-R2 · Pairing center [550, 373]
+        const pFly = seg(t, 0.25, 0.82);
+        op = seg(t, 0.22, 0.34);
+        x = lerp(wr1Sources[3][0], 550, pFly);
+        y = lerp(wr1Sources[3][1], 373, pFly) - Math.sin(pFly * Math.PI) * 28;
+      } else if (rel === 9) {
+        if (t < 0.65) {
+          op = 1;
+          if (t < 0.20) {
+            // Stage 1 (0..20%): Gather into match order [8, 2, 3, 4]
+            const pGather = seg(t, 0.02, 0.20);
+            if (seed === 3) {
+              x = 550;
+              y = lerp(373, matchOrderY[3], pGather);
+            } else {
+              op = seg(t, 0.00, 0.06);
+              x = lerp(wr1Sources[seed][0], 550, pGather);
+              y = lerp(wr1Sources[seed][1], matchOrderY[seed], pGather);
+            }
+          } else if (t < 0.44) {
+            // Stage 2 (20..44%): Re-sort into seed order [2, 3, 4, 8]
+            const pSort = seg(t, 0.20, 0.37);
+            const arc = seed === 8 ? Math.sin(pSort * Math.PI) * 52 : -Math.sin(pSort * Math.PI) * 26;
+            x = 550 + arc;
+            y = lerp(matchOrderY[seed], seedOrderY[seed], pSort);
+          } else {
+            // Stage 3 (44..65%): Glide smoothly into W-R2-M1 (2v8) and W-R2-M2 (3v4)
+            const pLand = seg(t, 0.44, 0.65);
+            x = 550;
+            y = lerp(seedOrderY[seed], landTargets[seed][1], pLand);
+            outOp = 1 - seg(t, 0.48, 0.62);
+          }
+        }
+      }
+      setVis(rp, op);
+      rp.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      if (outEl) outEl.style.opacity = String(outOp);
+    });
+
+    const brkSvg = root.querySelector('[data-de-reseed-svg]');
+    const brkTag = root.querySelector('[data-de-reseed-tag]');
+    const brkOp = rel === 9 ? (t < 0.44 ? seg(t, 0.24, 0.34) : lerp(1, 0, seg(t, 0.44, 0.52))) : 0;
+    setVis(brkSvg, brkOp);
+    setVis(brkTag, brkOp);
+
+    // ---- D12 / D13 Losers progression floating movers ----
+    const movePlateHelper = (attrVal, show, fromX, fromY, toX, toY, pMove, arcY = 0) => {
+      const el = root.querySelector(`[data-losers-mover="${attrVal}"]`);
+      if (!el) return;
+      const op = show ? (pMove <= 0.06 ? seg(pMove, 0, 0.06) : (pMove >= 0.92 ? lerp(1, 0, (pMove - 0.92) / 0.08) : 1)) : 0;
+      setVis(el, op);
+      const x = lerp(fromX, toX, pMove);
+      const y = lerp(fromY, toY, pMove) - Math.sin(pMove * Math.PI) * arcY;
+      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+    };
+
+    if (rel === 11) {
+      const p12 = seg(t, 0.22, 0.70);
+      const active12 = t >= 0.22 && t < 0.70;
+      movePlateHelper('nori', active12, pos['L-R2-M1'][0], pos['L-R2-M1'][1] - 48, pos['L-R3'][0], pos['L-R3'][1] - 48, p12, 18);
+      movePlateHelper('mira', active12, pos['L-R2-M2'][0], pos['L-R2-M2'][1] - 48, pos['L-R3'][0], pos['L-R3'][1], p12, -16);
+      movePlateHelper('vale', false, 0, 0, 0, 0, 0);
+      movePlateHelper('ember', false, 0, 0, 0, 0, 0);
+    } else if (rel === 12) {
+      const p13 = seg(t, 0.22, 0.70);
+      const active13 = t >= 0.22 && t < 0.70;
+      movePlateHelper('nori', false, 0, 0, 0, 0, 0);
+      movePlateHelper('mira', active13, pos['L-R3'][0], pos['L-R3'][1], pos['L-F'][0], pos['L-F'][1] - 48, p13, 18);
+      movePlateHelper('vale', active13, pos['W-F'][0], pos['W-F'][1], pos['L-F'][0], pos['L-F'][1], p13, -36);
+      movePlateHelper('ember', active13, pos['W-F'][0], pos['W-F'][1] - 48, pos['GF'][0], pos['GF'][1] - 48, p13, 22);
+    } else {
+      movePlateHelper('nori', false, 0, 0, 0, 0, 0);
+      movePlateHelper('mira', false, 0, 0, 0, 0, 0);
+      movePlateHelper('vale', false, 0, 0, 0, 0, 0);
+      movePlateHelper('ember', false, 0, 0, 0, 0, 0);
+    }
+
+    // ---- W-R1 Nodes (M1, M2, M3, M4) ----
+    const r1SettledAll = rel >= 10 || (rel === 9 && t >= 0.14);
+    const m3Settled = rel >= 9 || (rel === 8 && t >= 0.25);
+
+    updateNode('W-R1-M1', {
+      visible: focusBgAlpha,
+      p0: r1SettledAll ? outPlate() : neutral(),
+      p1: r1SettledAll ? winPlate() : neutral(),
+    });
+    updateNode('W-R1-M2', {
+      visible: focusBgAlpha,
+      p0: r1SettledAll ? winPlate() : neutral(),
+      p1: r1SettledAll ? outPlate() : neutral(),
+    });
+    updateNode('W-R1-M3', {
+      visible: focusBgAlpha,
+      active: rel === 0 || (rel === 8 && t < 0.25),
+      p0: m3Settled ? winPlate() : neutral(),
+      p1: m3Settled ? outPlate() : neutral(),
+    });
+    updateNode('W-R1-M4', {
+      visible: focusBgAlpha,
+      p0: r1SettledAll ? winPlate() : neutral(),
+      p1: r1SettledAll ? outPlate() : neutral(),
+    });
+
+    // ---- W-R2 Nodes (strictly hidden while Pool/Reseed active in D9/D10 < 0.54) ----
+    const wr2PlaceOp = rel < 8 ? 1 : (rel === 8 ? lerp(1, 0, seg(t, 0.05, 0.38)) : 0);
+    const wr2PairedInP = rel === 9 ? seg(t, 0.54, 0.65) : (rel >= 10 ? 1 : 0);
+    const wr2ShowPaired = rel >= 10 || (rel === 9 && t >= 0.54);
+    const wr2Vis = wr2ShowPaired ? wr2PairedInP : wr2PlaceOp;
+    const wr2PlatePop = wr2ShowPaired;
+    const wr2NodePlatesReady = rel >= 10 || (rel === 9 && t >= 0.65);
+    const wr2DoneAll = rel >= 11 || (rel === 10 && d11ReturnP > 0.35);
+
+    updateNode('W-R2-M1', {
+      visible: (rel === 10 ? d11BgAlpha : focusBgAlpha) * wr2Vis,
+      p0: !wr2PlatePop ? emptyPlate() : (wr2DoneAll ? winPlate('', { opacity: wr2NodePlatesReady ? 1 : 0 }) : neutral({ opacity: wr2NodePlatesReady ? 1 : 0 })),
+      p1: !wr2PlatePop ? emptyPlate() : (wr2DoneAll ? outPlate('', { opacity: wr2NodePlatesReady ? 1 : 0 }) : neutral({ opacity: wr2NodePlatesReady ? 1 : 0 })),
+    });
+
+    // W-R2-M2: Zoomed focus actor during D11!
+    const d11ValeWins = rel >= 11 || (rel === 10 && t >= 0.22);
+    const d11MiraLost = rel >= 11 || (rel === 10 && t >= 0.46);
+    const wr2m2Transform0 = d11ZoomInP > 0
+      ? `translate(${-460 * d11ZoomInP}px, ${-43 * d11ZoomInP}px) scale(${lerp(1, 2, d11ZoomInP)})`
+      : 'none';
+    const wr2m2Transform1 = d11ZoomInP > 0
+      ? `translate(${-460 * d11ZoomInP}px, ${33 * d11ZoomInP}px) scale(${lerp(1, 2, d11ZoomInP)})`
+      : 'none';
+    const wr2m2Width = d11ZoomInP > 0 ? `${lerp(310, 400, d11ZoomInP).toFixed(1)}px` : '';
+
+    updateNode('W-R2-M2', {
+      visible: rel === 10 ? wr2Vis : (focusBgAlpha * wr2Vis),
+      zIndex: rel === 10 ? '3' : '',
+      chromeOpacity: rel === 10 ? d11BgAlpha : 1,
+      active: (rel === 9 && t >= 0.65) || (rel === 10 && t < 0.74),
+      p0: !wr2PlatePop
+        ? emptyPlate()
+        : (d11MiraLost
+            ? outPlate('', { opacity: wr2NodePlatesReady ? 1 : 0, transform: wr2m2Transform0, width: wr2m2Width, moving: rel === 10 })
+            : neutral({ opacity: wr2NodePlatesReady ? 1 : 0, transform: wr2m2Transform0, width: wr2m2Width, moving: rel === 10 })),
+      p1: !wr2PlatePop
+        ? emptyPlate()
+        : (d11ValeWins
+            ? winPlate('', { opacity: wr2NodePlatesReady ? 1 : 0, transform: wr2m2Transform1, width: wr2m2Width, moving: rel === 10 })
+            : neutral({ opacity: wr2NodePlatesReady ? 1 : 0, transform: wr2m2Transform1, width: wr2m2Width, moving: rel === 10 })),
+    });
+
+    // ---- L-R1-M1 & L-R1-M2 ----
+    const lr1ShowPaired = rel >= 10 || (rel === 9 && t >= 0.54);
+    const lr1Vis = rel < 10 ? 1 : focusBgAlpha;
+    const lr1Done = rel >= 11 || (rel === 10 && t >= 0.76);
+
+    updateNode('L-R1-M1', {
+      visible: lr1Vis,
+      p0: !lr1ShowPaired ? emptyPlate() : (lr1Done ? winPlate() : neutral()),
+      p1: !lr1ShowPaired ? emptyPlate() : (lr1Done ? outPlate('7th–8th') : neutral()),
+    });
+    updateNode('L-R1-M2', {
+      visible: lr1Vis,
+      p0: !lr1ShowPaired ? emptyPlate() : (lr1Done ? outPlate('7th–8th') : neutral()),
+      p1: !lr1ShowPaired ? emptyPlate() : (lr1Done ? winPlate() : neutral()),
+    });
+
+    // ---- W-F ----
+    const wfTopPop = rel >= 11 || (rel === 10 && t >= 0.76);
+    const wfValeArrived = rel >= 11 || (rel === 10 && t >= 0.36);
+    const wfDone = rel >= 13 || (rel === 12 && t >= 0.24);
+    const wfTopAlpha = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : 1;
+    const wfBotAlpha = rel === 10 ? (wfValeArrived ? seg(t, 0.36, 0.46) : 0) : 1;
+    const wfBotZoom = rel === 10 && wfValeArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
+    const wfBotTransform = wfBotZoom > 0 ? `translate(${230 * wfBotZoom}px, ${-148.2 * wfBotZoom}px) scale(${lerp(1, 1.8, wfBotZoom)})` : 'none';
+
+    updateNode('W-F', {
+      visible: rel === 10 ? (wfValeArrived ? 1 : d11BgAlpha) : focusBgAlpha,
+      zIndex: rel === 10 && wfValeArrived ? '3' : '',
+      chromeOpacity: rel === 10 ? d11BgAlpha : 1,
+      p0: !wfTopPop ? emptyPlate({ opacity: wfTopAlpha }) : (wfDone ? winPlate('', { opacity: wfTopAlpha }) : neutral({ opacity: wfTopAlpha })),
+      p1: !wfValeArrived
+        ? emptyPlate({ opacity: rel === 10 ? d11BgAlpha : 1 })
+        : (wfDone
+            ? outPlate()
+            : neutral({ opacity: wfBotAlpha, transform: wfBotTransform, moving: rel === 10, target: rel === 10 })),
+    });
+
+    // ---- L-R2-M1 & L-R2-M2 ----
+    const lr2Pop = rel >= 11 || (rel === 10 && t >= 0.76);
+    const lr2MiraArrived = rel >= 11 || (rel === 10 && t >= 0.62);
+    const lr2Done = rel >= 12 || (rel === 11 && t >= 0.24);
+    const lr2VisOther = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : focusBgAlpha;
+    const lr2MiraAlpha = rel === 10 ? (lr2MiraArrived ? seg(t, 0.62, 0.71) : 0) : 1;
+    const lr2MiraZoom = rel === 10 && lr2MiraArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
+    const lr2MiraTransform = lr2MiraZoom > 0 ? `translate(${845 * lr2MiraZoom}px, ${-159.2 * lr2MiraZoom}px) scale(${lerp(1, 1.8, lr2MiraZoom)})` : 'none';
+
+    updateNode('L-R2-M1', {
+      visible: lr2VisOther,
+      p0: !lr2Pop ? emptyPlate() : (lr2Done ? winPlate() : neutral()),
+      p1: !lr2Pop ? emptyPlate() : (lr2Done ? outPlate('5th–6th') : neutral()),
+    });
+    updateNode('L-R2-M2', {
+      visible: rel === 10 ? (lr2MiraArrived ? 1 : d11BgAlpha) : focusBgAlpha,
+      zIndex: rel === 10 && lr2MiraArrived ? '3' : '',
+      chromeOpacity: rel === 10 ? lr2VisOther : 1,
+      active: rel === 11 && t < 0.70,
+      p0: !lr2MiraArrived
+        ? emptyPlate({ opacity: lr2VisOther })
+        : (lr2Done
+            ? winPlate()
+            : neutral({ opacity: lr2MiraAlpha, transform: lr2MiraTransform, moving: rel === 10, target: rel === 10 })),
+      p1: !lr2Pop ? emptyPlate({ opacity: lr2VisOther }) : (lr2Done ? outPlate('5th–6th', { opacity: lr2VisOther }) : neutral({ opacity: lr2VisOther })),
+    });
+
+    // ---- L-R3 ----
+    const lr3Pop = rel >= 12 || (rel === 11 && t >= 0.58);
+    const lr3PopAlpha = rel === 11 ? seg(t, 0.58, 0.70) : 1;
+    const lr3Done = rel >= 13 || (rel === 12 && t >= 0.24);
+    updateNode('L-R3', {
+      visible: rel === 10 ? d11BgAlpha : focusBgAlpha,
+      active: rel === 12 && t < 0.70,
+      p0: !lr3Pop ? emptyPlate() : (lr3Done ? outPlate('4th') : neutral({ opacity: lr3PopAlpha })),
+      p1: !lr3Pop ? emptyPlate() : (lr3Done ? winPlate() : neutral({ opacity: lr3PopAlpha })),
+    });
+
+    // ---- L-F ----
+    const lfPop = rel >= 13 || (rel === 12 && t >= 0.58);
+    const lfPopAlpha = rel === 12 ? seg(t, 0.58, 0.70) : 1;
+    const d14ValeWins = rel === 13 && t >= 0.20;
+    const d14MiraOut = rel === 13 && t >= 0.46;
+    const d14MiraTag = rel === 13 && t >= 0.78 ? '3rd' : '';
+    const lfTransform0 = d14ZoomInP > 0
+      ? `translate(${(90 - pos['L-F'][0]) * d14ZoomInP}px, ${(430 - (pos['L-F'][1] - 48)) * d14ZoomInP}px) scale(${lerp(1, 2, d14ZoomInP)})`
+      : 'none';
+    const lfTransform1 = d14ZoomInP > 0
+      ? `translate(${(90 - pos['L-F'][0]) * d14ZoomInP}px, ${(554 - pos['L-F'][1]) * d14ZoomInP}px) scale(${lerp(1, 2, d14ZoomInP)})`
+      : 'none';
+    const lfWidth = d14ZoomInP > 0 ? `${lerp(310, 400, d14ZoomInP).toFixed(1)}px` : '';
+
+    updateNode('L-F', {
+      visible: rel === 13 ? 1 : (rel === 10 ? d11BgAlpha : 1),
+      zIndex: rel === 13 ? '3' : '',
+      chromeOpacity: rel === 13 ? d14BgAlpha : 1,
+      active: rel === 13 && t < 0.74,
+      p0: !lfPop
+        ? emptyPlate()
+        : (d14MiraOut
+            ? outPlate(d14MiraTag, { transform: lfTransform0, width: lfWidth, moving: rel === 13 })
+            : neutral({ opacity: lfPopAlpha, transform: lfTransform0, width: lfWidth, moving: rel === 13 })),
+      p1: !lfPop
+        ? emptyPlate()
+        : (d14ValeWins
+            ? winPlate('', { transform: lfTransform1, width: lfWidth, moving: rel === 13 })
+            : neutral({ opacity: lfPopAlpha, transform: lfTransform1, width: lfWidth, moving: rel === 13 })),
+    });
+
+    // ---- GF ----
+    const gfTopPop = rel >= 13 || (rel === 12 && t >= 0.58);
+    const gfTopAlpha = rel === 12 ? seg(t, 0.58, 0.70) : (rel === 13 ? d14BgAlpha : 1);
+    const gfValeArrived = rel === 13 && t >= 0.38;
+    const gfBotAlpha = gfValeArrived ? seg(t, 0.38, 0.46) : 0;
+    const gfBotZoom = gfValeArrived ? (t <= 0.74 ? 1 : 1 - d14ReturnP) : 0;
+    const gfBotTransform = gfBotZoom > 0
+      ? `translate(${(1290 - pos.GF[0]) * gfBotZoom}px, ${(292 - 48 * 1.8 / 2 - pos.GF[1]) * gfBotZoom}px) scale(${lerp(1, 1.8, gfBotZoom)})`
+      : 'none';
+
+    updateNode('GF', {
+      visible: rel === 13 ? (gfValeArrived ? 1 : d14BgAlpha) : (rel === 10 ? d11BgAlpha : 1),
+      zIndex: rel === 13 && gfValeArrived ? '3' : '',
+      chromeOpacity: rel === 13 ? d14BgAlpha : 1,
+      p0: !gfTopPop ? emptyPlate({ opacity: gfTopAlpha }) : neutral({ opacity: gfTopAlpha }),
+      p1: !gfValeArrived
+        ? emptyPlate({ opacity: rel === 13 ? d14BgAlpha : 1 })
+        : neutral({ opacity: gfBotAlpha, transform: gfBotTransform, moving: rel === 13, target: rel === 13 }),
+    });
+
+    // ---- Guide Stubs & Official Overview Connectors (drawn ONLY strictly after landing!) ----
+    const showStub = (field, cond, fadeOp = 1) => {
+      const el = root.querySelector(`[data-guide-stub="${field}"]`);
+      if (el) el.style.opacity = cond ? String(fadeOp * 0.72 * focusBgAlpha) : '0';
+    };
+    showStub('W-R2', rel < 8 || (rel === 8 && t < 0.42), rel === 8 ? 1 - seg(t, 0.18, 0.42) : 1);
+    showStub('W-F', rel < 10 || (rel === 10 && t < 0.88));
+    showStub('L-R2', rel < 10 || (rel === 10 && t < 0.88));
+    showStub('L-R3', rel < 11 || (rel === 11 && t < 0.72));
+    showStub('L-F', rel < 12 || (rel === 12 && t < 0.72));
+    showStub('GF', rel < 12 || (rel === 12 && t < 0.72));
+
+    const d9Guide = root.querySelector('[data-guide="d9"]');
+    if (d9Guide) {
+      if (rel === 8) {
+        setSvgStroke(d9Guide, true, seg(t, 0.24, 0.78), 1);
+      } else if (rel === 9) {
+        const ret = seg(t, 0.00, 0.16);
+        setSvgStroke(d9Guide, ret < 1, 1 - ret, 1 - ret);
       } else {
-        selPanel.style.opacity = '0';
+        setSvgStroke(d9Guide, false, 0, 0);
       }
     }
 
-    // Highlighted bracket nodes and progressive unveiling (never leak future results!)
-    const showNode = (id, visible, focused = false) => {
-      const el = root.querySelector(`[data-de-node="${id}"]`);
-      if (!el) return;
-      el.style.opacity = typeof visible === 'number' ? String(visible) : (visible ? '1' : '0.18');
-      el.classList.toggle('is-focus', Boolean(focused));
-    };
-
-    const showPool = (name, op) => {
-      const el = root.querySelector(`[data-de-pool="${name}"]`);
-      if (el) el.style.opacity = String(op);
-    };
-
-    // Unpaired future nodes stay blank or dim before their round reseed!
-    const hideNamesBeforeReseed = (id, populated) => {
-      const el = root.querySelector(`[data-de-node="${id}"]`);
-      if (!el) return;
-      el.querySelectorAll('.rb-bm-name').forEach((n, idx) => {
-        if (!populated) {
-          n.dataset.real = n.dataset.real || n.textContent;
-          n.textContent = 'TBD';
-        } else if (n.dataset.real) {
-          n.textContent = n.dataset.real;
-        }
-      });
-      el.querySelectorAll('.rb-bm-seed').forEach((s) => {
-        if (!populated) {
-          s.dataset.real = s.dataset.real || s.textContent;
-          s.textContent = '—';
-        } else if (s.dataset.real) {
-          s.textContent = s.dataset.real;
-        }
-      });
-      el.querySelectorAll('.rb-bm-ci').forEach((c) => {
-        if (!populated) {
-          c.dataset.real = c.dataset.real || c.textContent;
-          c.textContent = '';
-        } else if (c.dataset.real) {
-          c.textContent = c.dataset.real;
-        }
+    const updateConnGroup = (group, show, drawP = 1, op = 1) => {
+      root.querySelectorAll(`[data-de-conn="${group}"]`).forEach((p) => {
+        setSvgStroke(p, show, drawP, op);
       });
     };
+    updateConnGroup('r1-wr2', rel > 9 || (rel === 9 && t >= 0.65), rel === 9 ? seg(t, 0.65, 1) : 1, focusBgAlpha);
+    updateConnGroup('wr2-wf', rel > 10 || (rel === 10 && t >= 0.88), rel === 10 ? seg(t, 0.88, 1) : 1, d14BgAlpha);
+    updateConnGroup('lr1-lr2', rel > 10 || (rel === 10 && t >= 0.88), rel === 10 ? seg(t, 0.88, 1) : 1, d14BgAlpha);
+    updateConnGroup('lr2-lr3', rel > 11 || (rel === 11 && t >= 0.72), rel === 11 ? seg(t, 0.72, 1) : 1, d14BgAlpha);
+    updateConnGroup('wf-gf', rel > 12 || (rel === 12 && t >= 0.72), rel === 12 ? seg(t, 0.72, 1) : 1, d14BgAlpha);
+    updateConnGroup('lr3-lf', rel > 12 || (rel === 12 && t >= 0.72), rel === 12 ? seg(t, 0.72, 1) : 1, d14BgAlpha);
+    updateConnGroup('lf-gf', rel === 13 && t >= 0.88, rel === 13 ? seg(t, 0.88, 1) : 0, 1);
 
-    const markRow = (rowKey, cls, on) => {
-      const el = root.querySelector(`[data-de-row="${rowKey}"]`);
-      if (el) el.classList.toggle(cls, Boolean(on));
-    };
+    // ---- Focus Detail Overlays (D11 & D14) ----
+    const d11Detail = root.querySelector('[data-detail="d11"]');
+    if (d11Detail) {
+      const show11 = rel === 10 && t < 0.84;
+      setVis(d11Detail, show11 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
+      if (show11) {
+        const d11Text = root.querySelector('[data-d11-text]');
+        const winRoute = root.querySelector('[data-d11-win]');
+        const winPath = root.querySelector('[data-d11-win-path]');
+        const winJewel = root.querySelector('[data-d11-win-jewel]');
+        const winArr = root.querySelector('[data-d11-win-arr]');
+        const loseRoute = root.querySelector('[data-d11-lose]');
+        const losePath = root.querySelector('[data-d11-lose-path]');
+        const loseJewel = root.querySelector('[data-d11-lose-jewel]');
+        const loseArr = root.querySelector('[data-d11-lose-arr]');
 
-    // Node visibility across D1..D14
-    const reseededR2 = rel >= 9; // D10+
-    const droppedL2 = rel >= 10; // D11+
-    const inL3 = rel >= 11; // D12+
-    const inLF = rel >= 12; // D13+
-    const lostLF = rel >= 13; // D14
+        const textOp = t <= 0.70 ? seg(t, 0.14, 0.24) : 1 - d11FocusOutP;
+        if (d11Text) d11Text.style.opacity = String(textOp);
 
-    showNode('W-R1-M1', rel === 0 ? 0.55 : (rel === 9 ? lerp(0.55, 0.92, t) : 0.85), false);
-    showNode('W-R1-M2', rel === 0 ? 0.55 : (rel === 9 ? lerp(0.55, 0.92, t) : 0.85), false);
-    showNode('W-R1-M3', 1, rel === 0 || rel === 8);
-    showNode('W-R1-M4', rel === 0 ? 0.55 : (rel === 9 ? lerp(0.55, 0.92, t) : 0.85), false);
+        const pWinDraw = seg(t, 0.22, 0.44);
+        setVis(winRoute, t >= 0.22 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
+        setSvgStroke(winPath, t >= 0.22, pWinDraw, 1);
+        if (winJewel) {
+          winJewel.style.offsetDistance = `${(pWinDraw * 100).toFixed(1)}%`;
+          winJewel.style.opacity = String(t >= 0.22 && t <= 0.46 ? Math.min(seg(t, 0.22, 0.26), 1 - seg(t, 0.42, 0.46)) : 0);
+        }
+        if (winArr) winArr.style.opacity = String(t >= 0.36 ? (t <= 0.72 ? seg(t, 0.36, 0.45) : 1 - d11FocusOutP) : 0);
 
-    // Reseed pool box shown only on D9 before D10 reveals W-R2 pairs
-    showPool('w-r2', rel === 8 ? seg(t, 0.4, 0.95) : (rel === 9 ? lerp(1, 0, seg(t, 0, 0.35)) : 0));
-
-    hideNamesBeforeReseed('W-R2-M1', reseededR2);
-    hideNamesBeforeReseed('W-R2-M2', reseededR2);
-    hideNamesBeforeReseed('L-R1-M1', reseededR2);
-    hideNamesBeforeReseed('L-R1-M2', reseededR2);
-    hideNamesBeforeReseed('L-R2-M1', droppedL2);
-    hideNamesBeforeReseed('L-R2-M2', droppedL2);
-    hideNamesBeforeReseed('W-F', inLF);
-    hideNamesBeforeReseed('L-R3', inL3);
-    hideNamesBeforeReseed('L-F', inLF);
-
-    showNode('W-R2-M1', reseededR2 ? (rel === 9 ? seg(t, 0.25, 0.85) : 0.85) : 0.14, false);
-    showNode('W-R2-M2', reseededR2 ? 1 : 0.14, rel === 10);
-    showNode('L-R1-M1', reseededR2 ? 0.78 : 0.12, false);
-    showNode('L-R1-M2', reseededR2 ? 0.78 : 0.12, false);
-    showNode('L-R2-M1', droppedL2 ? 0.82 : 0.12, false);
-    showNode('L-R2-M2', droppedL2 ? 1 : 0.12, rel === 11);
-    showNode('L-R3', inL3 ? 1 : 0.12, rel === 12);
-    showNode('W-F', inLF ? 0.88 : 0.12, false);
-    showNode('L-F', inLF ? 1 : 0.12, rel === 13);
-
-    // Highlight Mira #17 hero progression without future leaks
-    markRow('W-R1-M3-p1', 'is-hero', rel >= 0);
-    markRow('W-R2-M2-p1', 'is-hero', reseededR2);
-    markRow('W-R2-M2-p2', 'is-winner', droppedL2);
-    markRow('L-R2-M2-p1', rel >= 11 ? 'is-hero' : 'is-hero-drop', droppedL2);
-    markRow('L-R3-p2', 'is-hero', inL3);
-    markRow('L-F-p1', lostLF ? 'is-hero-drop' : 'is-hero', inLF);
-    markRow('L-F-p2', 'is-winner', lostLF);
-
-    const setSvgPath = (key, show, drawP = 1) => {
-      const path = root.querySelector(`[data-de-path="${key}"]`);
-      if (!path) return;
-      path.style.opacity = show ? '1' : '0';
-      if (path.hasAttribute('stroke-dasharray')) {
-        const len = Number(path.getAttribute('stroke-dasharray')) || 200;
-        path.style.strokeDashoffset = String((1 - clamp(drawP, 0, 1)) * len);
+        const pLoseDraw = seg(t, 0.48, 0.70);
+        setVis(loseRoute, t >= 0.46 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
+        setSvgStroke(losePath, t >= 0.46, pLoseDraw, 1);
+        if (loseJewel) {
+          loseJewel.style.offsetDistance = `${(pLoseDraw * 100).toFixed(1)}%`;
+          loseJewel.style.opacity = String(t >= 0.48 && t <= 0.72 ? Math.min(seg(t, 0.48, 0.52), 1 - seg(t, 0.68, 0.72)) : 0);
+        }
+        if (loseArr) loseArr.style.opacity = String(t >= 0.62 ? (t <= 0.72 ? seg(t, 0.62, 0.70) : 1 - d11FocusOutP) : 0);
       }
-    };
-    setSvgPath('d9', rel === 8, seg(t, 0.45, 0.98));
-    setSvgPath('d10w', rel >= 9, 1);
-    setSvgPath('d11', rel >= 10, rel === 10 ? seg(t, 0.25, 0.95) : 1);
-    setSvgPath('d12', rel >= 11, rel === 11 ? seg(t, 0.25, 0.95) : 1);
-    setSvgPath('d13', rel >= 12, rel === 12 ? seg(t, 0.25, 0.95) : 1);
-    setSvgPath('d14', rel >= 13, rel === 13 ? seg(t, 0.25, 0.95) : 1);
+    }
 
-    const outBox = root.querySelector('[data-de-out-box]');
-    if (outBox) outBox.style.opacity = rel >= 13 ? String(seg(t, 0.45, 0.95)) : '0';
+    const d14Detail = root.querySelector('[data-detail="d14"]');
+    if (d14Detail) {
+      const show14 = rel === 13 && t < 0.84;
+      const d14OutP = rel === 13 ? seg(t, 0.72, 0.80) : 0;
+      setVis(d14Detail, show14 ? (t <= 0.72 ? 1 : 1 - d14OutP) : 0);
+      if (show14) {
+        const d14Text = root.querySelector('[data-d14-text]');
+        const wRoute = root.querySelector('[data-d14-win]');
+        const wPath = root.querySelector('[data-d14-win-path]');
+        const wJewel = root.querySelector('[data-d14-win-jewel]');
+        const wArr = root.querySelector('[data-d14-win-arr]');
+        const lRoute = root.querySelector('[data-d14-lose]');
+        const lPlace = root.querySelector('[data-d14-place]');
+
+        if (d14Text) d14Text.style.opacity = String(t <= 0.70 ? seg(t, 0.14, 0.24) : 1 - d14OutP);
+        const pw = seg(t, 0.20, 0.44);
+        setVis(wRoute, t >= 0.20 ? (t <= 0.72 ? 1 : 1 - d14OutP) : 0);
+        setSvgStroke(wPath, t >= 0.20, pw, 1);
+        if (wJewel) {
+          wJewel.style.offsetDistance = `${(pw * 100).toFixed(1)}%`;
+          wJewel.style.opacity = String(t >= 0.20 && t <= 0.46 ? Math.min(seg(t, 0.20, 0.24), 1 - seg(t, 0.42, 0.46)) : 0);
+        }
+        if (wArr) wArr.style.opacity = String(t >= 0.36 ? (t <= 0.72 ? seg(t, 0.36, 0.45) : 1 - d14OutP) : 0);
+
+        setVis(lRoute, t >= 0.46 ? (t <= 0.72 ? 1 : 1 - d14OutP) : 0);
+        const pp = seg(t, 0.46, 0.56);
+        if (lPlace) {
+          lPlace.style.opacity = String(t <= 0.70 ? pp : 1 - d14OutP);
+          lPlace.style.transform = `translateX(${lerp(-36, 0, pp).toFixed(1)}px)`;
+        }
+        const ps = seg(t, 0.46, 0.74);
+        root.querySelectorAll('[data-d14-shard]').forEach((sh) => {
+          const opSh = t >= 0.46 && t <= 0.74 ? Math.min(seg(t, 0.46, 0.50), 1 - seg(t, 0.68, 0.74)) : 0;
+          sh.style.opacity = String(opSh);
+          const dx = parseFloat(sh.style.getPropertyValue('--dx') || '40');
+          const dy = parseFloat(sh.style.getPropertyValue('--dy') || '0');
+          const sp = parseFloat(sh.style.getPropertyValue('--spin') || '0');
+          sh.style.transform = `translate(${(dx * ps).toFixed(1)}px, ${(dy * ps).toFixed(1)}px) rotate(${(sp * ps).toFixed(1)}deg)`;
+        });
+      }
+    }
 
     // Selection detail states (D2..D8)
     if (isSelection) {
@@ -1109,6 +1684,8 @@ window.RulesBriefing = (function () {
       if (p2Tot) p2Tot.textContent = showTotals ? ctx.R.formatScore(Math.round(fm.p2Total * pScore)) : '—';
       if (p1Card) p1Card.classList.toggle('is-winner', showTotals && rawT > 0.75);
     }
+
+    prevAppliedStep = stepId;
   }
 
   // ===================== CHAPTER 4: GRAND FINAL (F1-F9) =====================
@@ -1511,15 +2088,21 @@ window.RulesBriefing = (function () {
     if (chapter.id === 'overview') {
       rb.style.setProperty('--rb-light-weight', '1');
       applyOverview(stage, stepId, rawT, plan);
+      prevAppliedStep = stepId;
     } else if (chapter.id === 'qualifiers') {
       rb.style.setProperty('--rb-light-weight', '1');
       if (plan === 'plan-b' && stepId.startsWith('B')) applyPlanB(stage, stepId, rawT, ctx);
       else applyPlanA(stage, stepId, rawT, ctx);
+      prevAppliedStep = stepId;
     } else if (chapter.id === 'double-elimination') {
       rb.style.setProperty('--rb-light-weight', '0');
-      applyDoubleElim(stage, stepId, rawT, ctx, { passBan2: Boolean(b.passBan2) });
+      applyDoubleElim(stage, stepId, rawT, ctx, {
+        passBan2: Boolean(b.passBan2),
+        settled: Boolean(b.settled),
+      });
     } else if (chapter.id === 'grand-final') {
       applyGrandFinal(stage, rb, stepId, rawT, ctx);
+      prevAppliedStep = stepId;
     }
 
     return rawT;
@@ -1553,6 +2136,16 @@ window.RulesBriefing = (function () {
     tick();
   }
 
+  function buildChapterInner(st, ctx, chapter, stepId, plan) {
+    const b = st?.broadcast?.briefing || {};
+    if (chapter.id === 'overview') return buildOverviewDom(ctx, plan);
+    if (chapter.id === 'qualifiers') {
+      return (plan === 'plan-b' || stepId.startsWith('B')) ? buildPlanBDom(ctx) : buildPlanADom(ctx);
+    }
+    if (chapter.id === 'double-elimination') return buildDoubleElimDom(ctx, b);
+    return buildGrandFinalDom(ctx, plan);
+  }
+
   function render(st, ctx) {
     const D = ctx.D;
     const b = st?.broadcast?.briefing || {};
@@ -1569,12 +2162,8 @@ window.RulesBriefing = (function () {
           ? 'Top 8'
           : (stepId === 'F9' ? (plan === 'plan-b' ? 'Plan B' : 'Plan A') : 'Finals');
 
-    let inner = '';
-    if (chapter.id === 'overview') inner = buildOverviewDom(ctx, plan);
-    else if (chapter.id === 'qualifiers') {
-      inner = (plan === 'plan-b' || stepId.startsWith('B')) ? buildPlanBDom(ctx) : buildPlanADom(ctx);
-    } else if (chapter.id === 'double-elimination') inner = buildDoubleElimDom(ctx, b);
-    else inner = buildGrandFinalDom(ctx, plan);
+    const inner = buildChapterInner(st, ctx, chapter, stepId, plan);
+    prevRenderChapter = chapter.id;
 
     return `<div class="rb" data-chapter="${ctx.esc(chapter.id)}" data-plan="${ctx.esc(plan || '')}" data-step="${ctx.esc(stepId)}">
       <div class="rb-bg-layer rb-bg-light"></div>
@@ -1586,6 +2175,19 @@ window.RulesBriefing = (function () {
   }
 
   function mount(viewport, st, ctx) {
+    const token = ++prepareToken;
+    const b = st?.broadcast?.briefing || {};
+    const stepId = ctx.D.getStep(b.stepId) ? b.stepId : 'O1';
+    const fm = ctx.D.DE_FIXTURE.featuredMatch;
+    const urls = [
+      ...DE_BRACKET_ASSETS,
+      ...fm.candidateIds.map((id) => ctx.D.DEMO_CHARTS[id]?.art).filter(Boolean),
+      ctx.D.DEMO_CHARTS[fm.hostTrackId]?.art,
+    ].filter(Boolean);
+    preloadAssets(urls, token, () => {
+      if (viewport.querySelector('.rb .bm')) ctx.BracketMap?.fit?.(viewport);
+    });
+    if (viewport.querySelector('.rb .bm')) ctx.BracketMap?.fit?.(viewport);
     startMotionLoop(viewport, st, ctx);
   }
 
@@ -1598,6 +2200,17 @@ window.RulesBriefing = (function () {
     const currentStagePlan = rb?.dataset.plan || '';
     if (!rb || rb.dataset.chapter !== chapter.id || (chapter.id === 'qualifiers' && plan && currentStagePlan !== plan)) {
       stop();
+      const stageEl = rb?.querySelector('.rb-stage');
+      if (rb && stageEl && typeof stageEl.innerHTML === 'string' && prevRenderChapter === rb.dataset.chapter) {
+        // Reuse persistent background & header nodes smoothly across cut/reduced chapter transitions
+        rb.dataset.chapter = chapter.id;
+        rb.dataset.plan = plan || '';
+        stageEl.dataset.stageChapter = chapter.id;
+        stageEl.innerHTML = buildChapterInner(st, ctx, chapter, stepId, plan);
+        prevRenderChapter = chapter.id;
+        mount(viewport, st, ctx);
+        return;
+      }
       viewport.innerHTML = render(st, ctx);
       mount(viewport, st, ctx);
       return;

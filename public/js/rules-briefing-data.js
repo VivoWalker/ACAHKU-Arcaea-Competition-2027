@@ -439,6 +439,125 @@
   const PLAN_A_FIXTURE = buildPlanAFixture();
   const PLAN_B_FIXTURE = buildPlanBFixture();
 
+  const DEMO_BRACKET_FIELDS = Object.freeze([
+    { id: 'W-R2', matches: ['W-R2-M1', 'W-R2-M2'], sources: ['+W-R1-M1', '+W-R1-M2', '+W-R1-M3', '+W-R1-M4'] },
+    { id: 'L-R1', matches: ['L-R1-M1', 'L-R1-M2'], sources: ['-W-R1-M1', '-W-R1-M2', '-W-R1-M3', '-W-R1-M4'] },
+    { id: 'W-F', matches: ['W-F'], sources: ['+W-R2-M1', '+W-R2-M2'] },
+    { id: 'L-R2', matches: ['L-R2-M1', 'L-R2-M2'], sources: ['+L-R1-M1', '+L-R1-M2', '-W-R2-M1', '-W-R2-M2'] },
+    { id: 'L-R3', matches: ['L-R3'], sources: ['+L-R2-M1', '+L-R2-M2'] },
+    { id: 'L-F', matches: ['L-F'], sources: ['+L-R3', '-W-F'] },
+    { id: 'GF', matches: ['GF'], sources: ['+W-F', '+L-F'] },
+  ]);
+
+  const DEMO_MATCH_META = Object.freeze({
+    'W-R1-M1': { bracket: 'winners', title: "Winners' R1 · Match 1" },
+    'W-R1-M2': { bracket: 'winners', title: "Winners' R1 · Match 2" },
+    'W-R1-M3': { bracket: 'winners', title: "Winners' R1 · Match 3" },
+    'W-R1-M4': { bracket: 'winners', title: "Winners' R1 · Match 4" },
+    'W-R2-M1': { bracket: 'winners', title: "Winners' R2 · Match 1" },
+    'W-R2-M2': { bracket: 'winners', title: "Winners' R2 · Match 2" },
+    'L-R1-M1': { bracket: 'losers', title: "Losers' Entry · Match 1" },
+    'L-R1-M2': { bracket: 'losers', title: "Losers' Entry · Match 2" },
+    'W-F':     { bracket: 'winners', title: "Winners' Bracket Final" },
+    'L-R2-M1': { bracket: 'losers', title: "Losers' R2 · Match 1" },
+    'L-R2-M2': { bracket: 'losers', title: "Losers' R2 · Match 2" },
+    'L-R3':    { bracket: 'losers', title: "Losers' Bracket R3" },
+    'L-F':     { bracket: 'losers', title: "Losers' Bracket Final" },
+    'GF':      { bracket: 'grand-final', title: 'Grand Finals' },
+  });
+
+  function buildDemoBracketState(milestone = 'd1', opts = {}) {
+    const bySeed = Object.fromEntries(TOP8_PROFILES.map((p) => [p.seed, p]));
+    const playerId = (seed) => (seed ? bySeed[seed]?.id ?? null : null);
+
+    const populatedByMilestone = {
+      'd1':          new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4']),
+      'd9-start':    new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4']),
+      'd9-end':      new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4']),
+      'd10-r1-done': new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4']),
+      'd10-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2']),
+      'd11-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'W-F', 'L-R2-M1', 'L-R2-M2']),
+      'd12-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'W-F', 'L-R2-M1', 'L-R2-M2', 'L-R3']),
+      'd13-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'W-F', 'L-R2-M1', 'L-R2-M2', 'L-R3', 'L-F']),
+      'd14-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'W-F', 'L-R2-M1', 'L-R2-M2', 'L-R3', 'L-F', 'GF']),
+    };
+
+    const completedByMilestone = {
+      'd1':          new Set(),
+      'd9-start':    new Set(),
+      'd9-end':      new Set(['W-R1-M3']),
+      'd10-r1-done': new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4']),
+      'd10-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4']),
+      'd11-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2']),
+      'd12-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'L-R2-M1', 'L-R2-M2']),
+      'd13-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'L-R2-M1', 'L-R2-M2', 'W-F', 'L-R3']),
+      'd14-end':     new Set(['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'W-R2-M1', 'W-R2-M2', 'L-R1-M1', 'L-R1-M2', 'L-R2-M1', 'L-R2-M2', 'W-F', 'L-R3', 'L-F']),
+    };
+
+    const currentMatchByMilestone = {
+      'd1': 'W-R1-M3',
+      'd9-start': 'W-R1-M3',
+      'd9-end': 'W-R1-M3',
+      'd10-r1-done': 'W-R1-M3',
+      'd10-end': 'W-R2-M2',
+      'd11-end': 'L-R2-M2',
+      'd12-end': 'L-R3',
+      'd13-end': 'L-F',
+      'd14-end': 'GF',
+    };
+
+    const pop = populatedByMilestone[milestone] || populatedByMilestone.d1;
+    const done = completedByMilestone[milestone] || new Set();
+    const evaluations = {};
+
+    const matches = DE_FIXTURE.matches.map((fm) => {
+      const meta = DEMO_MATCH_META[fm.id];
+      const isGFTopWait = milestone === 'd13-end' && fm.id === 'GF';
+      const hasPlayers = pop.has(fm.id);
+      const isDone = done.has(fm.id);
+      const p1 = hasPlayers ? playerId(fm.p1Seed) : (isGFTopWait ? playerId(fm.p1Seed) : null);
+      const p2 = hasPlayers ? playerId(fm.p2Seed) : null;
+      evaluations[fm.id] = { p1Total: fm.p1Score, p2Total: fm.p2Score };
+      return {
+        id: fm.id,
+        title: meta.title,
+        bracket: meta.bracket,
+        isGrandFinal: fm.id === 'GF',
+        players: [p1, p2],
+        status: isDone ? 'completed' : 'pending',
+        winnerId: isDone ? playerId(fm.winnerSeed) : null,
+        loserId: isDone ? playerId(fm.loserSeed) : null,
+        scores: isDone ? [[fm.p1Score, null, null], [fm.p2Score, null, null]] : [[null, null, null], [null, null, null]],
+      };
+    });
+
+    const finalStandings = [];
+    if (done.has('L-R1-M1')) finalStandings.push({ playerId: playerId(7), place: '7th–8th' });
+    if (done.has('L-R1-M2')) finalStandings.push({ playerId: playerId(5), place: '7th–8th' });
+    if (done.has('L-R2-M1')) finalStandings.push({ playerId: playerId(8), place: '5th–6th' });
+    if (done.has('L-R2-M2')) finalStandings.push({ playerId: playerId(6), place: '5th–6th' });
+    if (done.has('L-R3')) finalStandings.push({ playerId: playerId(1), place: '4th' });
+    if (done.has('L-F')) finalStandings.push({ playerId: playerId(3), place: '3rd' });
+
+    return {
+      event: { title: opts.eventTitle || 'ACAHKU Arcaea Competition 2027' },
+      scene: 'bracket',
+      qualifier: {
+        players: TOP8_PROFILES.map((p) => ({ id: p.id, checkInNo: p.checkInNo, name: p.name })),
+      },
+      tournament: {
+        currentMatchId: currentMatchByMilestone[milestone] || 'W-R1-M3',
+        matches,
+      },
+      derived: {
+        bracketFields: DEMO_BRACKET_FIELDS,
+        finalStandings,
+        matchEvaluations: evaluations,
+      },
+      broadcast: {},
+    };
+  }
+
   const STEPS = Object.freeze({
     O1: {
       id: 'O1', chapter: 'overview',
@@ -590,37 +709,37 @@
     D9: {
       id: 'D9', chapter: 'double-elimination',
       prompt: 'Win → Stay in Winners',
-      durationMs: 1500,
+      durationMs: 2200,
       mcCue: 'Seed 3 wins in Winners R1 and advances along the cyan path toward Winners R2.',
     },
     D10: {
       id: 'D10', chapter: 'double-elimination',
       prompt: 'Reseed',
-      durationMs: 1500,
+      durationMs: 3200,
       mcCue: 'Every bracket round dynamically re-pairs survivors highest-seed vs lowest-seed—even after upsets (2v8, 3v4).',
     },
     D11: {
       id: 'D11', chapter: 'double-elimination',
       prompt: 'First loss → Losers',
-      durationMs: 1600,
+      durationMs: 4200,
       mcCue: 'In Winners R2, a first defeat does not eliminate Seed 3—they drop via the rose path into Losers Bracket.',
     },
     D12: {
       id: 'D12', chapter: 'double-elimination',
       prompt: 'Win → Stay in Losers',
-      durationMs: 1400,
+      durationMs: 2600,
       mcCue: 'Every Losers match is single elimination. Win to survive into the next Losers round.',
     },
     D13: {
       id: 'D13', chapter: 'double-elimination',
       prompt: 'Win → Losers’ Final',
-      durationMs: 1400,
+      durationMs: 2600,
       mcCue: 'Winning again sends the survivor into Losers Final.',
     },
     D14: {
       id: 'D14', chapter: 'double-elimination',
       prompt: 'Loss → Out',
-      durationMs: 1400,
+      durationMs: 3600,
       mcCue: 'A second match loss ends the tournament run; our Losers Finalist takes 3rd Place.',
     },
     // Grand Final (F1-F9)
@@ -752,9 +871,11 @@
     CHAPTERS,
     DEMO_CHARTS,
     TOP8_PROFILES,
+    DEMO_BRACKET_FIELDS,
     PLAN_A_FIXTURE,
     PLAN_B_FIXTURE,
     DE_FIXTURE,
+    buildDemoBracketState,
     STEPS,
     PLAN_A_SEQUENCE,
     PLAN_B_SEQUENCE,

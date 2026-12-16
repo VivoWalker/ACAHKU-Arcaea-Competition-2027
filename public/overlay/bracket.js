@@ -15,6 +15,18 @@
     const mid = (x + endX) / 2;
     return `M${x} ${y} C${mid} ${y} ${mid} ${endY} ${endX} ${endY}`;
   };
+  function connectorPath(fromId, fromSide, toId, toSide) {
+    const fromPos = positions[fromId];
+    const toPos = positions[toId];
+    if (!fromPos || !toPos) return '';
+    const [x, y] = fromPos;
+    const [tx, ty] = toPos;
+    const sy = y + (fromSide ? 24 : -24);
+    const ey = ty + (toSide ? 24 : -24);
+    return fromId === 'L-F'
+      ? `M${x + 300} ${sy} Q1535 ${sy} 1535 ${sy - 55} V${ey + 40} Q1535 ${ey} 1575 ${ey}`
+      : curve(x + 300, sy, tx + 16, ey);
+  }
   const label = id => id === 'GF' ? 'Grand Final' :
     (id.startsWith('W') ? 'Winners ' : 'Losers ') + (id.endsWith('-F') ? 'Final' : id.slice(2, 4));
 
@@ -98,12 +110,7 @@
     for (const { from, to, id } of links) {
       // Cross-bracket transfers are shown in close-up, avoiding long lines over other matches.
       if (!to || (from.bracket !== to.bracket && to.id !== 'GF')) continue;
-      const [x, y] = positions[from.id];
-      const [tx, ty] = positions[to.id];
-      const sy = y + (from.players.indexOf(id) ? 24 : -24);
-      const ey = ty + (to.players.indexOf(id) ? 24 : -24);
-      const d = from.id === 'L-F' ? `M${x+300} ${sy} Q1535 ${sy} 1535 ${sy-55} V${ey+40} Q1535 ${ey} 1575 ${ey}` :
-        curve(x + 300, sy, tx + 16, ey);
+      const d = connectorPath(from.id, from.players.indexOf(id), to.id, to.players.indexOf(id));
       paths.push(`<path pathLength="1" data-to="${esc(to.id)}" class="${from.id.startsWith('L') ? 'bm-purple' : ''}" d="${d}"/>`);
     }
     return `<div class="bm"><div class="bm-map">
@@ -318,5 +325,17 @@
     root.querySelector('.bm-outgoing')?.remove();
   }
 
-  window.BracketMap = { render, play, resume, fit, stop };
+  window.BracketMap = {
+    positions,
+    curve,
+    label,
+    plate,
+    routes,
+    connectorPath,
+    render,
+    play,
+    resume,
+    fit,
+    stop,
+  };
 })();

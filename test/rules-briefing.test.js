@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../server.js';
 import { SCENES, createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildPublicState, computeDerivedSnapshot } from '../lib/tournament-engine.js';
-import { ScoreRules, RulesBriefingData } from '../lib/load-umd.js';
+import { ScoreRules, RulesBriefingData, Components } from '../lib/load-umd.js';
 import { validateImport } from '../lib/recovery.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -36,6 +36,7 @@ function createFakeClassList(el) {
       el.className = [...s].join(' ');
       return want;
     },
+    contains: (cls) => (el.className || '').split(/\s+/).filter(Boolean).includes(cls),
   };
 }
 
@@ -51,16 +52,127 @@ function makeFakeElement(tag = 'div') {
       props: {},
       setProperty(k, v) { this.props[k] = String(v); },
       getPropertyValue(k) { return this.props[k] || ''; },
+      removeProperty(k) {
+        delete this.props[k];
+        const camel = k.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        delete this[camel];
+      },
     },
     children: [],
+    clientWidth: 100,
+    offsetWidth: 100,
+    getBoundingClientRect: () => ({ width: 100, height: 48, top: 0, left: 0, right: 100, bottom: 48 }),
     hasAttribute: (k) => attrs.has(k),
     getAttribute: (k) => attrs.get(k) ?? null,
     setAttribute: (k, v) => attrs.set(k, String(v)),
-    querySelector: () => null,
-    querySelectorAll: () => [],
+    querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+    querySelectorAll(sel) {
+      if (String(sel).includes(',')) {
+        const seen = new Set();
+        const combined = [];
+        for (const sub of String(sel).split(',')) {
+          for (const node of el.querySelectorAll(sub)) {
+            if (!seen.has(node)) { seen.add(node); combined.push(node); }
+          }
+        }
+        return combined;
+      }
+      const parts = String(sel).trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return [];
+      const matchesOne = (node, s) => {
+        if (!node || !node.tagName) return false;
+        let rem = s;
+        const tagM = /^[a-zA-Z0-9-]+/.exec(rem);
+        if (tagM) {
+          if (node.tagName !== tagM[0].toUpperCase()) return false;
+          rem = rem.slice(tagM[0].length);
+        }
+        const attrRe = /\[([a-zA-Z0-9_-]+)(?:="([^"]*)")?\]/g;
+        let m;
+        while ((m = attrRe.exec(rem)) !== null) {
+          const val = node.getAttribute(m[1]);
+          if (val === null) return false;
+          if (m[2] !== undefined && val !== m[2]) return false;
+        }
+        const withoutAttrs = rem.replace(attrRe, '');
+        const clsRe = /\.([a-zA-Z0-9_-]+)/g;
+        while ((m = clsRe.exec(withoutAttrs)) !== null) {
+          const list = (node.className || '').split(/\s+/).filter(Boolean);
+          if (!list.includes(m[1])) return false;
+        }
+        return true;
+      };
+      const collect = (node, pIdx, out) => {
+        for (const ch of node.children) {
+          if (matchesOne(ch, parts[pIdx])) {
+            if (pIdx === parts.length - 1) out.push(ch);
+            else collect(ch, pIdx + 1, out);
+          }
+          collect(ch, pIdx, out);
+        }
+      };
+      const out = [];
+      collect(el, 0, out);
+      return out;
+    },
   };
   el.classList = createFakeClassList(el);
   return el;
+}
+
+function parseFakeDom(html) {
+  const root = makeFakeElement('div');
+  const stack = [root];
+  const voidTags = new Set(['img', 'br', 'hr', 'input']);
+  const tokenRe = /<(\/?)([a-zA-Z0-9-]+)([^>]*?)(\/?)>|([^<]+)/g;
+  let tok;
+  while ((tok = tokenRe.exec(html)) !== null) {
+    if (tok[5] !== undefined) {
+      const txt = tok[5].trim();
+      if (txt) stack[stack.length - 1].textContent += txt;
+      continue;
+    }
+    const closing = tok[1] === '/';
+    const tag = tok[2].toLowerCase();
+    const rawAttrs = tok[3] || '';
+    const selfClosing = tok[4] === '/' || voidTags.has(tag);
+    if (closing) {
+      for (let i = stack.length - 1; i > 0; i--) {
+        if (stack[i].tagName === tag.toUpperCase()) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+    const node = makeFakeElement(tag);
+    const attrRe = /([a-zA-Z0-9_:-]+)(?:="([^"]*)")?/g;
+    let a;
+    while ((a = attrRe.exec(rawAttrs)) !== null) {
+      const k = a[1];
+      const v = a[2] ?? '';
+      node.setAttribute(k, v);
+      if (k === 'class') node.className = v;
+      else if (k === 'style') {
+        v.split(';').forEach((decl) => {
+          const idx = decl.indexOf(':');
+          if (idx > 0) {
+            const prop = decl.slice(0, idx).trim();
+            const val = decl.slice(idx + 1).trim();
+            const camel = prop.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+            node.style[camel] = val;
+            node.style.props[prop] = val;
+          }
+        });
+      } else if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        node.dataset[camel] = v;
+      }
+    }
+    stack[stack.length - 1].children.push(node);
+    if (!selfClosing) stack.push(node);
+  }
+  return root.children[0] || root;
 }
 
 function loadOverlayBriefingHarness() {
@@ -68,7 +180,14 @@ function loadOverlayBriefingHarness() {
   let nextRaf = 1;
   const ctx = {
     window: {},
+    ArcaeaComponents: Components,
+    ArcaeaScoreRules: ScoreRules,
     RulesBriefingData,
+    document: {
+      createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ width: 0 }) }),
+    },
+    getComputedStyle: () => ({ fontSize: '21px' }),
+    Image: class { set src(_v) {} },
     requestAnimationFrame: (fn) => {
       const id = nextRaf++;
       rafQueue.push({ id, fn });
@@ -81,8 +200,9 @@ function loadOverlayBriefingHarness() {
   };
   ctx.window = ctx;
   ctx.globalThis = ctx;
+  vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'public', 'overlay', 'bracket.js'), 'utf8'), ctx);
   vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'public', 'overlay', 'rules-briefing.js'), 'utf8'), ctx);
-  return { RulesBriefing: ctx.window.RulesBriefing, rafQueue };
+  return { RulesBriefing: ctx.window.RulesBriefing, BracketMap: ctx.window.BracketMap, rafQueue };
 }
 
 test('Step sequences, exact labels, chapter mapping, and boundary enforcement', () => {
@@ -559,5 +679,283 @@ test('RulesBriefing DOM elapsed seek, reduced=1 immediate settle, and chapter-sy
   };
   RulesBriefing.sync(viewport, stLead, ctx(false));
   assert.equal(fakeNodes.get('[data-ov-node="top8"]').style.opacity, '1');
+  RulesBriefing.stop();
+});
+
+test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, reseeding, and anti-leak regression', () => {
+  const { RulesBriefing, BracketMap, rafQueue } = loadOverlayBriefingHarness();
+  let fakeNow = 10_000;
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const makeCtx = (reducedMotion = false) => ({
+    R: ScoreRules,
+    M: {},
+    D: RulesBriefingData,
+    BracketMap,
+    esc,
+    top: (_st, title, right) => `<header class="arc-topbar"><strong>${esc(title)}</strong><span>${esc(right)}</span></header>`,
+    matchLevel: (s) => `<span>${esc(s?.diff || '')} ${esc(s?.level || '')}</span>`,
+    cfg: { reducedMotion },
+    now: () => fakeNow,
+  });
+  const mkState = (stepId, seq, startedAt, settled = false) => ({
+    derived: { briefingLockedPlan: 'plan-a' },
+    broadcast: { briefing: { sessionId: 'de-r1', plan: 'plan-a', planLocked: true, stepId, seq, startedAt, settled } },
+  });
+
+  const viewport = makeFakeElement('div');
+  const stD9 = mkState('D9', 1, 10_000, false);
+  const rbRoot = parseFakeDom(RulesBriefing.render(stD9, makeCtx(false)));
+  viewport.children.push(rbRoot);
+  RulesBriefing.mount(viewport, stD9, makeCtx(false));
+
+  const q = (sel) => rbRoot.querySelector(sel);
+  const qAll = (sel) => rbRoot.querySelectorAll(sel);
+  const numOp = (el) => Number(el?.style?.opacity || '0');
+  const parseY = (el) => {
+    const m = /translate3d\(([^,]+)px,\s*([^,]+)px/.exec(el?.style?.transform || '');
+    return m ? Number(m[2]) : null;
+  };
+
+  // Official BracketMap DOM & zero legacy mocked .rb-bm-* nodes or .rb-action-cue missing
+  assert.ok(q('[data-de-bm]'), 'Official .bm container should mount for DE chapter');
+  assert.equal(qAll('.rb-bm-node').length, 0, 'DE chapter must not render mocked .rb-bm-node boxes');
+  assert.equal(q('[data-de-cue]').textContent, RulesBriefingData.STEPS.D9.prompt);
+  assert.ok(q('[data-pool="W-R2"]'), 'Official W-R2 waiting pool node should exist');
+
+  // Verify wider SVG reseed bracket separation so 3v4 never collides with 2v8 connector line
+  const reseedPaths = qAll('.bm-reseed-brackets path').map((p) => p.getAttribute('d'));
+  assert.ok(reseedPaths.some((d) => d.includes('H 966')), 'Expected 2v8 outer bracket at x=966');
+  assert.ok(reseedPaths.some((d) => d.includes('H 894')), 'Expected 3v4 inner bracket at x=894');
+
+  const driveAt = (st, nowMs, reduced = false) => {
+    fakeNow = nowMs;
+    const beforeLen = rafQueue.length;
+    RulesBriefing.sync(viewport, st, makeCtx(reduced));
+    if (!reduced && rafQueue.length === beforeLen && rafQueue.length > 0) {
+      rafQueue.shift().fn();
+    }
+  };
+
+  // Seek D9 settled (t=1)
+  driveAt(stD9, 10_000 + RulesBriefingData.STEPS.D9.durationMs + 100);
+  const wr2M1 = q('[data-match="W-R2-M1"]');
+  const wr2M2 = q('[data-match="W-R2-M2"]');
+  const poolEl = q('[data-pool="W-R2"]');
+  const d9Guide = q('[data-guide="d9"]');
+  const lr1M1 = q('[data-match="L-R1-M1"]');
+  const wfNode = q('[data-match="W-F"]');
+
+  assert.equal(numOp(poolEl), 1, 'D9 settled should hold W-R2 waiting pool at opacity 1');
+  assert.equal(numOp(d9Guide), 1, 'D9 settled should show d9 guide line');
+  assert.equal(numOp(wr2M1), 0, 'D9 settled must keep W-R2-M1 hidden');
+  assert.equal(numOp(wr2M2), 0, 'D9 settled must keep W-R2-M2 hidden');
+  assert.equal(numOp(lr1M1), 1, 'L-R1 official placeholder remains visible in D9');
+  assert.equal(numOp(wfNode), 1, 'W-F official placeholder remains visible in D9');
+  qAll('[data-de-conn="r1-wr2"]').forEach((c) => assert.equal(numOp(c), 0, 'r1-wr2 connectors stay hidden in D9'));
+
+  const d9SettledSnap = {
+    poolOp: numOp(poolEl),
+    guideOp: numOp(d9Guide),
+    wr2M1Op: numOp(wr2M1),
+    wr2M2Op: numOp(wr2M2),
+    lr1Op: numOp(lr1M1),
+    wfOp: numOp(wfNode),
+    r1Wr2Ops: qAll('[data-de-conn="r1-wr2"]').map(numOp),
+  };
+
+  // D10 at t=0 must match D9 settled exactly (zero frame jump / zero pre-pair flash)
+  const d10Start = 20_000;
+  const d10Dur = RulesBriefingData.STEPS.D10.durationMs;
+  const stD10 = mkState('D10', 2, d10Start, false);
+  driveAt(stD10, d10Start);
+  assert.deepEqual({
+    poolOp: numOp(poolEl),
+    guideOp: numOp(d9Guide),
+    wr2M1Op: numOp(wr2M1),
+    wr2M2Op: numOp(wr2M2),
+    lr1Op: numOp(lr1M1),
+    wfOp: numOp(wfNode),
+    r1Wr2Ops: qAll('[data-de-conn="r1-wr2"]').map(numOp),
+  }, d9SettledSnap, 'D10 t=0 must match D9 settled state identically');
+
+  // Scrub D10 across fine timeline points: enforce pool vs W-R2 mutual exclusion, match->seed sort, & post-landing connectors
+  for (const frac of [0, 0.05, 0.12, 0.20, 0.30, 0.38, 0.42, 0.45, 0.50, 0.54, 0.60, 0.65, 0.72, 0.85, 1]) {
+    driveAt(stD10, d10Start + Math.round(d10Dur * frac));
+    const pOp = numOp(poolEl);
+    const m1Op = numOp(wr2M1);
+    const m2Op = numOp(wr2M2);
+    assert.ok(!(pOp > 0.01 && (m1Op > 0.01 || m2Op > 0.01)), `Pool (${pOp}) and paired W-R2 nodes (${m1Op}/${m2Op}) must be mutually exclusive at t=${frac}`);
+    if (frac < 0.64) {
+      qAll('[data-de-conn="r1-wr2"]').forEach((c) => assert.equal(numOp(c), 0, `r1-wr2 line leaked prematurely at t=${frac}`));
+    }
+  }
+
+  // Verify 0-20% retract & match order [8, 2, 3, 4] gather with Mira continuously visible (replay fresh D10 key to reset to t<1)
+  const stD10Check = mkState('D10', 21, d10Start, false);
+  driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.12));
+  assert.ok(Number(d9Guide.style.strokeDashoffset) > 0, 'd9 guide should retract in 0-20%');
+  const yMatch8 = parseY(q('[data-reseed-seed="8"]'));
+  const yMatch2 = parseY(q('[data-reseed-seed="2"]'));
+  const yMatch3 = parseY(q('[data-reseed-seed="3"]'));
+  const yMatch4 = parseY(q('[data-reseed-seed="4"]'));
+  assert.ok(yMatch8 < yMatch2 && yMatch2 < yMatch3 && yMatch3 < yMatch4, `Initial gather must be match order [8,2,3,4], got ${[yMatch8, yMatch2, yMatch3, yMatch4]}`);
+  assert.ok(numOp(q('[data-reseed-seed="3"]')) > 0.5, 'Mira plate stays visible during gather');
+
+  // Verify 20-52% seed sort [2, 3, 4, 8], High vs Low tag, and pool cleared before W-R2 appears
+  driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.40));
+  const ySeed2 = parseY(q('[data-reseed-seed="2"]'));
+  const ySeed3 = parseY(q('[data-reseed-seed="3"]'));
+  const ySeed4 = parseY(q('[data-reseed-seed="4"]'));
+  const ySeed8 = parseY(q('[data-reseed-seed="8"]'));
+  assert.ok(ySeed2 < ySeed3 && ySeed3 < ySeed4 && ySeed4 < ySeed8, `Seed sort must be [2,3,4,8], got ${[ySeed2, ySeed3, ySeed4, ySeed8]}`);
+  assert.ok(numOp(q('[data-de-reseed-tag]')) > 0.5, 'High vs Low label should appear during pairing');
+  driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.46));
+  assert.ok(numOp(poolEl) === 0 && numOp(wr2M1) === 0, `Waiting pool (${numOp(poolEl)}) clears completely before paired nodes (${numOp(wr2M1)}) appear`);
+
+  // Verify D10 settled: W-R2-M1/M2 populated without [object Object], M2 carries active border, r1-wr2 connectors complete
+  driveAt(stD10Check, d10Start + d10Dur + 100);
+  assert.equal(numOp(poolEl), 0);
+  assert.equal(numOp(wr2M1), 1);
+  assert.equal(numOp(wr2M2), 1);
+  assert.equal(wr2M2.classList.contains('bm-active'), true, 'D10 settled marks W-R2-M2 ready for D11 focus without jump');
+  qAll('.bm-plate output').forEach((out) => assert.equal(out.textContent.includes('Object'), false, `Unexpected output tag ${out.textContent}`));
+  qAll('[data-de-conn="r1-wr2"]').forEach((c) => {
+    assert.equal(numOp(c), 1);
+    assert.equal(Number(c.style.strokeDashoffset), 0);
+  });
+
+  // D11 at t=0 matches D10 settled (no premature Vale/Mira arrival, no wr2-wf/lr1-lr2 lines, bm-active preserved)
+  const d11Start = 30_000;
+  const d11Dur = RulesBriefingData.STEPS.D11.durationMs;
+  const stD11 = mkState('D11', 3, d11Start, false);
+  driveAt(stD11, d11Start);
+  assert.equal(wr2M2.classList.contains('bm-active'), true, 'W-R2-M2 keeps bm-active at D11 t=0');
+  assert.equal(numOp(q('[data-d11-text]')), 0, 'D11 focus text hidden at t=0');
+  assert.equal(numOp(q('[data-d11-win]')), 0, 'D11 winner trail hidden at t=0');
+  assert.equal(numOp(q('[data-d11-lose]')), 0, 'D11 loser trail hidden at t=0');
+  assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '0', 'Vale not yet in W-F at D11 t=0');
+  assert.equal(q('[data-de-plate="L-R2-M2-0"]').dataset.populated, '0', 'Mira not yet in L-R2-M2 at D11 t=0');
+  assert.equal(numOp(q('[data-de-plate="W-F-0"]')), 1, 'W-F empty top slot does not snap off at D11 t=0');
+  qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 0));
+  qAll('[data-de-conn="lr1-lr2"]').forEach((c) => assert.equal(numOp(c), 0));
+
+  // D11 mid focus (50%): W-R2-M2 zIndex='3', both blue winner & red loser focus trails visible, overview connectors still hidden
+  driveAt(stD11, d11Start + Math.round(d11Dur * 0.50));
+  assert.equal(wr2M2.style.zIndex, '3', 'Zoomed W-R2-M2 sits at zIndex 3 below .bm-detail (z-index 5)');
+  assert.ok(numOp(q('[data-match="W-R1-M1"]')) <= 0.15, 'Unrelated map nodes dim during D11 focus');
+  assert.ok(q('[data-de-plate="W-R2-M2-0"]').style.transform.includes('scale(2)'), 'Focus plates zoom to 2x');
+  assert.equal(numOp(q('[data-d11-win]')), 1, 'Blue winner trail stays preserved alongside drop trail');
+  assert.equal(numOp(q('[data-d11-lose]')), 1, 'Red drop trail plays for Mira');
+  qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 0));
+
+  // D11 settled: return completed, Vale -> W-F, Mira -> L-R2-M2, wr2-wf & lr1-lr2 drawn, zero [object Object]
+  driveAt(stD11, d11Start + d11Dur + 100);
+  assert.equal(numOp(q('[data-de-shade]')), 0);
+  assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '1');
+  assert.equal(q('[data-de-plate="L-R2-M2-0"]').dataset.populated, '1');
+  qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 1));
+  qAll('[data-de-conn="lr1-lr2"]').forEach((c) => assert.equal(numOp(c), 1));
+  qAll('.bm-plate output').forEach((out) => assert.equal(out.textContent.includes('Object'), false));
+  assert.ok(rafQueue.length >= 0);
+  RulesBriefing.stop();
+});
+
+test('Round 1 DE D12/D13/D14 anti-leak, Previous, Replay, reload seek, and reduced=1', () => {
+  const { RulesBriefing, BracketMap, rafQueue } = loadOverlayBriefingHarness();
+  let fakeNow = 50_000;
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const makeCtx = (reducedMotion = false) => ({
+    R: ScoreRules,
+    M: {},
+    D: RulesBriefingData,
+    BracketMap,
+    esc,
+    top: (_st, title, right) => `<header class="arc-topbar"><strong>${esc(title)}</strong><span>${esc(right)}</span></header>`,
+    matchLevel: (s) => `<span>${esc(s?.diff || '')} ${esc(s?.level || '')}</span>`,
+    cfg: { reducedMotion },
+    now: () => fakeNow,
+  });
+  const mkState = (stepId, seq, startedAt, settled = false) => ({
+    derived: { briefingLockedPlan: 'plan-a' },
+    broadcast: { briefing: { sessionId: 'de-r1-ctrl', plan: 'plan-a', planLocked: true, stepId, seq, startedAt, settled } },
+  });
+
+  const viewport = makeFakeElement('div');
+  const stInit = mkState('D12', 1, 50_000, false);
+  const rbRoot = parseFakeDom(RulesBriefing.render(stInit, makeCtx(false)));
+  viewport.children.push(rbRoot);
+  RulesBriefing.mount(viewport, stInit, makeCtx(false));
+  const q = (sel) => rbRoot.querySelector(sel);
+  const qAll = (sel) => rbRoot.querySelectorAll(sel);
+  const numOp = (el) => Number(el?.style?.opacity || '0');
+  const driveAt = (st, nowMs, reduced = false) => {
+    fakeNow = nowMs;
+    const beforeLen = rafQueue.length;
+    RulesBriefing.sync(viewport, st, makeCtx(reduced));
+    if (!reduced && rafQueue.length === beforeLen && rafQueue.length > 0) {
+      rafQueue.shift().fn();
+    }
+  };
+
+  // D12 t=0 does not reveal lr2-lr3 lines or L-R3 players before mover completes
+  qAll('[data-de-conn="lr2-lr3"]').forEach((c) => assert.equal(numOp(c), 0));
+  assert.equal(q('[data-de-plate="L-R3-0"]').dataset.populated, '0');
+  driveAt(stInit, 50_000 + RulesBriefingData.STEPS.D12.durationMs + 50);
+  assert.equal(q('[data-de-plate="L-R3-0"]').dataset.populated, '1');
+  qAll('[data-de-conn="lr2-lr3"]').forEach((c) => assert.equal(numOp(c), 1));
+
+  // D13 t=0 does not reveal lr3-lf lines or L-F/GF advance before mover finishes
+  const stD13 = mkState('D13', 2, 60_000, false);
+  driveAt(stD13, 60_000);
+  qAll('[data-de-conn="lr3-lf"]').forEach((c) => assert.equal(numOp(c), 0));
+  assert.equal(q('[data-de-plate="L-F-0"]').dataset.populated, '0');
+  assert.equal(q('[data-de-plate="GF-0"]').dataset.populated, '0');
+
+  // D14 t=0 keeps GF lower slot, 3rd place badge, and lf-gf line hidden; settled reveals them
+  const stD14 = mkState('D14', 3, 70_000, false);
+  driveAt(stD14, 70_000);
+  assert.equal(q('[data-de-plate="GF-1"]').dataset.populated, '0');
+  assert.equal(numOp(q('[data-d14-place]')), 0);
+  qAll('[data-de-conn="lf-gf"]').forEach((c) => assert.equal(numOp(c), 0));
+  driveAt(stD14, 70_000 + RulesBriefingData.STEPS.D14.durationMs + 100);
+  assert.equal(q('[data-de-plate="GF-1"]').dataset.populated, '1');
+  assert.equal(q('[data-de-plate="L-F-0"] output').textContent, '3rd');
+  assert.equal(q('[data-de-plate="L-F-0"]').classList.contains('bm-out'), true);
+  qAll('[data-de-conn="lf-gf"]').forEach((c) => assert.equal(numOp(c), 1));
+
+  // Previous (settled: true) returns directly to clean settled D10 then settled D9
+  driveAt(mkState('D10', 4, 80_000, true), 80_000);
+  assert.equal(numOp(q('[data-match="W-R2-M2"]')), 1);
+  assert.equal(numOp(q('[data-de-conn="r1-wr2"]')), 1);
+  assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '0');
+
+  driveAt(mkState('D9', 5, 80_500, true), 80_500);
+  assert.equal(numOp(q('[data-pool="W-R2"]')), 1);
+  assert.equal(numOp(q('[data-match="W-R2-M1"]')), 0);
+  assert.equal(numOp(q('[data-de-conn="r1-wr2"]')), 0);
+
+  // Replay restarts D10 from t=0 smoothly, and reload seek at +1350ms lands inside seed-sort
+  const stReplayD10 = mkState('D10', 6, 90_000, false);
+  driveAt(stReplayD10, 90_000);
+  assert.equal(numOp(q('[data-pool="W-R2"]')), 1);
+  assert.equal(numOp(q('[data-de-conn="r1-wr2"]')), 0);
+
+  // Simulated OBS reload onto mid-D10 (fresh instance via stop(), elapsed = 1350ms) seeks without resetting to 0
+  RulesBriefing.stop();
+  const reloadVp = makeFakeElement('div');
+  fakeNow = 91_350;
+  const rbReload = parseFakeDom(RulesBriefing.render(stReplayD10, makeCtx(false)));
+  reloadVp.children.push(rbReload);
+  RulesBriefing.mount(reloadVp, stReplayD10, makeCtx(false));
+  assert.ok(Number(rbReload.querySelector('[data-de-reseed-tag]').style.opacity) > 0.5, 'Reload mid-D10 recovers reseeding tag');
+  assert.equal(Number(rbReload.querySelector('[data-match="W-R2-M1"]').style.opacity), 0);
+
+  // Reduced motion snaps straight to settled D11 end state with zero queued animation frames
+  rafQueue.length = 0;
+  driveAt(mkState('D11', 7, 95_000, false), 95_000, true);
+  assert.equal(rafQueue.length, 0);
+  assert.equal(q('[data-de-plate="W-F-1"]').dataset.populated, '1');
+  assert.equal(q('[data-de-plate="L-R2-M2-0"]').dataset.populated, '1');
+  assert.equal(numOp(q('[data-de-conn="wr2-wf"]')), 1);
   RulesBriefing.stop();
 });

@@ -140,6 +140,7 @@
     return {
       R, M,
       D: window.RulesBriefingData,
+      BracketMap: window.BracketMap,
       esc, score, top, title, art, matchLevel,
       cfg, now,
     };
@@ -910,7 +911,9 @@
 
   let bracketCue = null;
   document.fonts.addEventListener('loadingdone', () => {
-    if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
+    if (renderedScene === 'bracket' || renderedScene === 'rules-briefing') {
+      window.BracketMap?.fit(viewport);
+    }
   });
 
   function podium(st) {
@@ -1137,7 +1140,7 @@
       if (viewport.querySelector('.rb').dataset.chapter === chapId) {
         window.RulesBriefing.sync(viewport, effState, briefingContext());
         lastBriefingChapter = chapId;
-        renderedHtml = sceneHtml(effState, renderedScene);
+        renderedHtml = `rules-briefing:${chapId}:${effState.broadcast?.briefing?.plan || ''}`;
         return;
       }
     }
@@ -1154,7 +1157,9 @@
       stopBriefingMotion();
       viewport.innerHTML = html;
       if (['qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
-      if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
+      if (renderedScene === 'bracket' || (renderedScene === 'rules-briefing' && viewport.querySelector('.bm'))) {
+        window.BracketMap?.fit(viewport);
+      }
       animateSelection();
       renderedHtml = html;
     }

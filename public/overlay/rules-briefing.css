@@ -47,15 +47,15 @@
   background-size: 64px 64px;
 }
 
-#sceneViewport .rb span:not(.match-level) {
+#sceneViewport .rb:not([data-chapter="double-elimination"]) span:not(.match-level) {
   display: inline-block;
   overflow: visible;
   text-overflow: clip;
   white-space: nowrap;
 }
 
-:where(.rb) span,
-:where(.rb) p {
+:where(.rb:not([data-chapter="double-elimination"])) span,
+:where(.rb:not([data-chapter="double-elimination"])) p {
   color: inherit;
 }
 
@@ -73,6 +73,41 @@
 
 .rb-topbar-wrap .arc-topbar span {
   display: block;
+}
+
+.rb[data-chapter="double-elimination"] .rb-bg-layer,
+.rb[data-chapter="double-elimination"] .rb-prompt-bar {
+  display: none;
+}
+
+.rb[data-chapter="double-elimination"] .rb-stage {
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  z-index: 1;
+}
+
+.rb[data-chapter="double-elimination"] .bm {
+  color: white;
+}
+
+.rb[data-chapter="double-elimination"] .rb-topbar-wrap .arc-topbar {
+  background: var(--paper) url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;
+  color: var(--ink);
+  border-bottom: 3px solid #bcabce;
+}
+
+#sceneViewport .rb .bm-plate span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #e5dff1;
+}
+
+#sceneViewport .rb .bm em,
+#sceneViewport .rb .bm-action-cue {
+  font-style: normal;
 }
 
 .rb-prompt-bar {
@@ -830,6 +865,11 @@
   color: #ffc2d1;
 }
 
+.rb[data-chapter="double-elimination"] .rb-de-wrap {
+  width: 1920px;
+  height: 1080px;
+}
+
 /* Selection Overlay Modal inside DE / GF (D2-D8 / F3-F6) */
 .rb-sel-panel {
   position: absolute;
@@ -843,6 +883,26 @@
   display: grid;
   grid-template-rows: 78px 1fr 196px;
   gap: 18px;
+}
+
+.rb[data-chapter="double-elimination"] .rb-sel-panel {
+  inset: auto;
+  left: 120px;
+  right: 120px;
+  top: 188px;
+  bottom: 82px;
+}
+
+#sceneViewport .rb .rb-sel-panel span:not(.match-level) {
+  display: inline-block;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+:where(.rb .rb-sel-panel) span,
+:where(.rb .rb-sel-panel) p {
+  color: inherit;
 }
 
 .rb-sel-players {
