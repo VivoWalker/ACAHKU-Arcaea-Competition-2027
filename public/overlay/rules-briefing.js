@@ -31,7 +31,7 @@ window.RulesBriefing = (function () {
     let remaining = urls.length;
     const settle = () => {
       remaining -= 1;
-      if (remaining <= 0 && token === prepareToken && typeof onReady === 'function') {
+      if (remaining === 0 && token === prepareToken && typeof onReady === 'function') {
         onReady();
       }
     };
@@ -43,8 +43,8 @@ window.RulesBriefing = (function () {
         else done();
       };
       img.onerror = done;
+      // Cached images also dispatch load. Count each image only after decode or error.
       img.src = src;
-      if (img.complete) done();
     });
   }
 
@@ -55,6 +55,7 @@ window.RulesBriefing = (function () {
     }
     activeKey = null;
     prepareToken += 1;
+    prevAppliedStep = null;
   }
 
   function resolvePlan(st, D) {
@@ -840,12 +841,12 @@ window.RulesBriefing = (function () {
     const hostSong = D.DEMO_CHARTS[fm.hostTrackId];
     const matchById = Object.fromEntries(fix.matches.map((m) => [m.id, m]));
 
-    const plateHtml = (playerObj, extraCls = '', outputVal = '', attrs = '') => `
+    const plateHtml = BM.playerPlate || ((playerObj, extraCls = '', outputVal = '', attrs = '') => `
       <div class="bm-plate ${extraCls}" ${attrs}>
         <b>${ctx.esc(playerObj?.checkInNo ?? '')}</b>
         <span>${ctx.esc(playerObj?.name || '—')}</span>
         <output>${ctx.esc(outputVal)}</output>
-      </div>`;
+      </div>`);
 
     const nodeHtml = (id) => {
       const m = matchById[id];
@@ -1072,20 +1073,26 @@ window.RulesBriefing = (function () {
     const pos = BM.positions || OFFICIAL_POSITIONS;
     const fm = D.DE_FIXTURE.featuredMatch;
     const step = D.getStep(stepId);
-    const t = smoothstep(rawT);
+    // Each segment eases independently. Keep the cue boundaries in server time.
+    const t = ['D9', 'D10', 'D11'].includes(stepId) ? rawT : smoothstep(rawT);
     const stepIdx = D.PLAN_A_SEQUENCE.indexOf(stepId);
     const d1Idx = D.PLAN_A_SEQUENCE.indexOf('D1');
     const rel = stepIdx - d1Idx; // 0:D1, 1..7:D2..D8, 8:D9, 9:D10, 10:D11, 11:D12, 12:D13, 13:D14
 
     const cueEl = root.querySelector('[data-de-cue]');
-    if (cueEl && step) cueEl.textContent = step.prompt;
+    if (cueEl && step) {
+      const prior = rel === 9 ? D.STEPS.D9 : rel === 10 ? D.STEPS.D10 : null;
+      const prompt = prior && t < 0.04 ? prior.prompt : step.prompt;
+      if (cueEl.textContent !== prompt) cueEl.textContent = prompt;
+      cueEl.style.opacity = String(prior ? 1 - seg(t, 0, 0.04) + seg(t, 0.04, 0.09) : 1);
+    }
 
     const bmEl = root.querySelector('[data-de-bm]');
     const shadeEl = root.querySelector('[data-de-shade]');
     const selPanel = root.querySelector('[data-de-sel]');
 
     // Track whether entering D9 directly from D8 so D8's selection modal fades smoothly without affecting D10->D9 or Replay
-    const comingFromD8 = rel === 8 && prevAppliedStep === 'D8' && !opts.settled && rawT < 0.25;
+    const comingFromD8 = rel === 8 && prevAppliedStep === 'D8' && !opts.settled && rawT < 0.20;
     const isSelection = rel >= 1 && rel <= 7;
     if (selPanel) {
       let selOp = 0;
@@ -1123,11 +1130,11 @@ window.RulesBriefing = (function () {
       const outEl = el.querySelector('output');
       const ci = el.dataset.ci || '';
       const name = el.dataset.name || '—';
-      if (bEl) bEl.textContent = populated ? ci : '';
+      if (bEl && bEl.textContent !== (populated ? ci : '')) bEl.textContent = populated ? ci : '';
       if (spanEl && spanEl.textContent !== (populated ? name : '—')) {
         spanEl.textContent = populated ? name : '—';
       }
-      if (outEl) outEl.textContent = populated ? tag : '';
+      if (outEl && outEl.textContent !== (populated ? tag : '')) outEl.textContent = populated ? tag : '';
       el.classList.toggle('bm-empty', !populated);
       el.classList.toggle('bm-win', populated && mode === 'win');
       el.classList.toggle('bm-out', populated && mode === 'out');
@@ -1161,8 +1168,8 @@ window.RulesBriefing = (function () {
     // Reseed phase thresholds (shared by D9/D10)
     const d11FocusOutP = rel === 10 ? seg(t, 0.72, 0.80) : 0;
     const d11ReturnP = rel === 10 ? seg(t, 0.74, 0.88) : 0;
-    const d11ZoomInP = rel === 10 ? (t <= 0.74 ? seg(t, 0, 0.18) : 1 - d11ReturnP) : 0;
-    const d11BgAlpha = rel === 10 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.18)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
+    const d11ZoomInP = rel === 10 ? (t <= 0.74 ? seg(t, 0.08, 0.21) : 1 - d11ReturnP) : 0;
+    const d11BgAlpha = rel === 10 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.08)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
 
     const d14ReturnP = rel === 13 ? seg(t, 0.74, 0.88) : 0;
     const d14ZoomInP = rel === 13 ? (t <= 0.74 ? seg(t, 0, 0.18) : 1 - d14ReturnP) : 0;
@@ -1195,6 +1202,10 @@ window.RulesBriefing = (function () {
     }
 
     // Reseed moving plates (S8, S2, S3, S4) coordinates across D9 & D10
+    // Use separate horizontal lanes whenever seed 8 passes the other plates.
+    // Keep the full 310px plate and its jewel clear of both neighbouring rounds.
+    const lane = (seed, progress) => (seed === 8 ? 180 : -160) *
+      (seg(progress, 0, 0.27) - seg(progress, 0.73, 1));
     const wr1Sources = {
       8: [56, 211],
       2: [56, 287],
@@ -1239,17 +1250,14 @@ window.RulesBriefing = (function () {
               x = lerp(wr1Sources[seed][0], 550, pGather);
               y = lerp(wr1Sources[seed][1], matchOrderY[seed], pGather);
             }
-          } else if (t < 0.44) {
-            // Stage 2 (20..44%): Re-sort into seed order [2, 3, 4, 8]
-            const pSort = seg(t, 0.20, 0.37);
-            const arc = seed === 8 ? Math.sin(pSort * Math.PI) * 52 : -Math.sin(pSort * Math.PI) * 26;
-            x = 550 + arc;
-            y = lerp(matchOrderY[seed], seedOrderY[seed], pSort);
+          } else if (t < 0.50) {
+            const sort = clamp((t - 0.20) / 0.16, 0, 1);
+            x = 550 + lane(seed, sort);
+            y = lerp(matchOrderY[seed], seedOrderY[seed], seg(sort, 0.25, 0.75));
           } else {
-            // Stage 3 (44..65%): Glide smoothly into W-R2-M1 (2v8) and W-R2-M2 (3v4)
-            const pLand = seg(t, 0.44, 0.65);
-            x = 550;
-            y = lerp(seedOrderY[seed], landTargets[seed][1], pLand);
+            const land = (t - 0.50) / 0.15;
+            x = 550 + lane(seed, land);
+            y = lerp(seedOrderY[seed], landTargets[seed][1], seg(land, 0.25, 0.75));
             outOp = 1 - seg(t, 0.48, 0.62);
           }
         }
@@ -1261,9 +1269,9 @@ window.RulesBriefing = (function () {
 
     const brkSvg = root.querySelector('[data-de-reseed-svg]');
     const brkTag = root.querySelector('[data-de-reseed-tag]');
-    const brkOp = rel === 9 ? (t < 0.44 ? seg(t, 0.24, 0.34) : lerp(1, 0, seg(t, 0.44, 0.52))) : 0;
+    const brkOp = rel === 9 ? seg(t, 0.36, 0.38) - seg(t, 0.48, 0.50) : 0;
     setVis(brkSvg, brkOp);
-    setVis(brkTag, brkOp);
+    setVis(brkTag, rel === 9 ? seg(t, 0.18, 0.23) - seg(t, 0.46, 0.50) : 0);
 
     // ---- D12 / D13 Losers progression floating movers ----
     const movePlateHelper = (attrVal, show, fromX, fromY, toX, toY, pMove, arcY = 0) => {
@@ -1325,7 +1333,7 @@ window.RulesBriefing = (function () {
 
     // ---- W-R2 Nodes (strictly hidden while Pool/Reseed active in D9/D10 < 0.54) ----
     const wr2PlaceOp = rel < 8 ? 1 : (rel === 8 ? lerp(1, 0, seg(t, 0.05, 0.38)) : 0);
-    const wr2PairedInP = rel === 9 ? seg(t, 0.54, 0.65) : (rel >= 10 ? 1 : 0);
+    const wr2PairedInP = rel === 9 ? seg(t, 0.60, 0.65) : (rel >= 10 ? 1 : 0);
     const wr2ShowPaired = rel >= 10 || (rel === 9 && t >= 0.54);
     const wr2Vis = wr2ShowPaired ? wr2PairedInP : wr2PlaceOp;
     const wr2PlatePop = wr2ShowPaired;
@@ -1368,7 +1376,9 @@ window.RulesBriefing = (function () {
 
     // ---- L-R1-M1 & L-R1-M2 ----
     const lr1ShowPaired = rel >= 10 || (rel === 9 && t >= 0.54);
-    const lr1Vis = rel < 10 ? 1 : focusBgAlpha;
+    const lr1Vis = rel === 9
+      ? 1 - seg(t, 0.49, 0.54) + seg(t, 0.54, 0.65)
+      : focusBgAlpha;
     const lr1Done = rel >= 11 || (rel === 10 && t >= 0.76);
 
     updateNode('L-R1-M1', {
@@ -1389,7 +1399,7 @@ window.RulesBriefing = (function () {
     const wfTopAlpha = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : 1;
     const wfBotAlpha = rel === 10 ? (wfValeArrived ? seg(t, 0.36, 0.46) : 0) : 1;
     const wfBotZoom = rel === 10 && wfValeArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
-    const wfBotTransform = wfBotZoom > 0 ? `translate(${230 * wfBotZoom}px, ${-148.2 * wfBotZoom}px) scale(${lerp(1, 1.8, wfBotZoom)})` : 'none';
+    const wfBotTransform = wfBotZoom > 0 ? `translate(${230 * wfBotZoom}px, ${-148 * wfBotZoom}px) scale(${lerp(1, 1.8, wfBotZoom)})` : 'none';
 
     updateNode('W-F', {
       visible: rel === 10 ? (wfValeArrived ? 1 : d11BgAlpha) : focusBgAlpha,
@@ -1410,7 +1420,7 @@ window.RulesBriefing = (function () {
     const lr2VisOther = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : focusBgAlpha;
     const lr2MiraAlpha = rel === 10 ? (lr2MiraArrived ? seg(t, 0.62, 0.71) : 0) : 1;
     const lr2MiraZoom = rel === 10 && lr2MiraArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
-    const lr2MiraTransform = lr2MiraZoom > 0 ? `translate(${845 * lr2MiraZoom}px, ${-159.2 * lr2MiraZoom}px) scale(${lerp(1, 1.8, lr2MiraZoom)})` : 'none';
+    const lr2MiraTransform = lr2MiraZoom > 0 ? `translate(${845 * lr2MiraZoom}px, ${-159 * lr2MiraZoom}px) scale(${lerp(1, 1.8, lr2MiraZoom)})` : 'none';
 
     updateNode('L-R2-M1', {
       visible: lr2VisOther,
@@ -1498,7 +1508,8 @@ window.RulesBriefing = (function () {
       if (el) el.style.opacity = cond ? String(fadeOp * 0.72 * focusBgAlpha) : '0';
     };
     showStub('W-R2', rel < 8 || (rel === 8 && t < 0.42), rel === 8 ? 1 - seg(t, 0.18, 0.42) : 1);
-    showStub('W-F', rel < 10 || (rel === 10 && t < 0.88));
+    showStub('W-F', rel < 10 || (rel === 10 && t < 0.88),
+      rel === 9 ? 1 - seg(t, 0.16, 0.20) + seg(t, 0.65, 0.75) : 1);
     showStub('L-R2', rel < 10 || (rel === 10 && t < 0.88));
     showStub('L-R3', rel < 11 || (rel === 11 && t < 0.72));
     showStub('L-F', rel < 12 || (rel === 12 && t < 0.72));
@@ -1685,7 +1696,7 @@ window.RulesBriefing = (function () {
       if (p1Card) p1Card.classList.toggle('is-winner', showTotals && rawT > 0.75);
     }
 
-    prevAppliedStep = stepId;
+    if (!comingFromD8) prevAppliedStep = stepId;
   }
 
   // ===================== CHAPTER 4: GRAND FINAL (F1-F9) =====================

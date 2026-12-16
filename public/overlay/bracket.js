@@ -32,8 +32,13 @@
 
   function plate(st, id, style = '', value = '') {
     const p = id && st.qualifier.players.find(item => item.id === id);
-    return `<div class="bm-plate ${style}"><b>${esc(p?.checkInNo ?? '')}</b>
-      <span>${esc(p?.name || '—')}</span>${value ? `<output>${esc(value)}</output>` : ''}</div>`;
+    return playerPlate(p, style, value);
+  }
+
+  // Only renderer-owned attributes are passed here. Player fields remain escaped.
+  function playerPlate(p, style = '', value = '', attrs = '') {
+    return `<div class="bm-plate ${style}"${attrs ? ' ' + attrs : ''}><b>${esc(p?.checkInNo ?? '')}</b>
+      <span>${esc(p?.name || '—')}</span>${value || attrs ? `<output>${esc(value)}</output>` : ''}</div>`;
   }
 
   // Re-seeding can change both the match and the side. Only draw a route to an
@@ -330,6 +335,7 @@
     curve,
     label,
     plate,
+    playerPlate,
     routes,
     connectorPath,
     render,

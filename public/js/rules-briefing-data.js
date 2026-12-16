@@ -715,7 +715,7 @@
     D10: {
       id: 'D10', chapter: 'double-elimination',
       prompt: 'Reseed',
-      durationMs: 3200,
+      durationMs: 4800,
       mcCue: 'Every bracket round dynamically re-pairs survivors highest-seed vs lowest-seed—even after upsets (2v8, 3v4).',
     },
     D11: {

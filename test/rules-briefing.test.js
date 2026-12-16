@@ -736,6 +736,13 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     }
   };
 
+  // The selection panel must survive more than one frame when leaving D8.
+  driveAt(mkState('D8', 0, 9000, true), 9000);
+  driveAt(stD9, 10000);
+  assert.equal(numOp(q('[data-de-sel]')), 1);
+  driveAt(stD9, 10000 + RulesBriefingData.STEPS.D9.durationMs * 0.1);
+  assert.ok(Math.abs(numOp(q('[data-de-sel]')) - 0.5) < 0.001);
+
   // Seek D9 settled (t=1)
   driveAt(stD9, 10_000 + RulesBriefingData.STEPS.D9.durationMs + 100);
   const wr2M1 = q('[data-match="W-R2-M1"]');
@@ -790,6 +797,24 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     }
   }
 
+  // Sample both crossings at 60 Hz. Check full plate rectangles, not just row order.
+  for (let frame = 0; frame < d10Dur * 0.65 * 60 / 1000; frame++) {
+    const ms = frame * 1000 / 60;
+    driveAt(stD10, d10Start + ms);
+    const movers = [8, 2, 3, 4].map(seed => q(`[data-reseed-seed="${seed}"]`))
+      .filter(el => numOp(el) > 0.01)
+      .map(el => el.style.transform.match(/-?[\d.]+(?=px)/g).map(Number));
+    for (const [i, [x, y]] of movers.entries()) {
+      for (const [xx, yy] of movers.slice(i + 1)) {
+        assert.ok(Math.abs(x - xx) >= 310 || Math.abs(y - yy) >= 48, `D10 plate collision at ${ms}ms`);
+      }
+    }
+    if (ms < d10Dur * 0.36 || ms >= d10Dur * 0.5) {
+      assert.equal(numOp(q('[data-de-reseed-svg]')), 0);
+    }
+    qAll('[data-de-conn="r1-wr2"]').forEach(line => assert.equal(numOp(line), 0));
+  }
+
   // Verify 0-20% retract & match order [8, 2, 3, 4] gather with Mira continuously visible (replay fresh D10 key to reset to t<1)
   const stD10Check = mkState('D10', 21, d10Start, false);
   driveAt(stD10Check, d10Start + Math.round(d10Dur * 0.12));
@@ -838,6 +863,14 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   assert.equal(numOp(q('[data-de-plate="W-F-0"]')), 1, 'W-F empty top slot does not snap off at D11 t=0');
   qAll('[data-de-conn="wr2-wf"]').forEach((c) => assert.equal(numOp(c), 0));
   qAll('[data-de-conn="lr1-lr2"]').forEach((c) => assert.equal(numOp(c), 0));
+
+  driveAt(stD11, d11Start + d11Dur * 0.08);
+  assert.equal(q('[data-de-plate="W-R2-M2-0"]').style.transform, 'none');
+  assert.ok(numOp(q('[data-match="W-R1-M1"]')) < 0.1);
+  driveAt(stD11, d11Start + d11Dur * 0.70);
+  for (const route of ['win', 'lose']) {
+    assert.equal(Number(q(`[data-d11-${route}-path]`).style.strokeDashoffset), 0);
+  }
 
   // D11 mid focus (50%): W-R2-M2 zIndex='3', both blue winner & red loser focus trails visible, overview connectors still hidden
   driveAt(stD11, d11Start + Math.round(d11Dur * 0.50));
