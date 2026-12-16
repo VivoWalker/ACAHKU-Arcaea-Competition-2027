@@ -972,8 +972,7 @@
 }
 
 .rb-draw-card.is-banned {
-  opacity: 0.58;
-  background: linear-gradient(95deg, rgba(226, 218, 236, 0.80), rgba(208, 198, 218, 0.76));
+  opacity: calc(1 - 0.42 * var(--action-progress, 1));
 }
 
 .rb-draw-card.is-banned::after {
@@ -983,17 +982,18 @@
   right: 128px;
   top: 50%;
   height: 2.5px;
+  transform-origin: left;
+  transform: scaleX(var(--action-progress, 1));
   background: #c90513;
   z-index: 1;
 }
 
 .rb-draw-card.is-banned img {
-  filter: grayscale(1);
+  filter: grayscale(var(--action-progress, 1));
 }
 
 .rb-draw-card.is-picked {
-  box-shadow: inset 6px 0 0 #106183, 0 0 0 2px #91f8ff;
-  background: linear-gradient(95deg, #f3fbff, #e8e1fb);
+  box-shadow: inset 6px 0 0 #106183, 0 0 0 2px rgb(145 248 255 / var(--action-progress, 1));
 }
 
 .rb-draw-idx {

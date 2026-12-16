@@ -716,10 +716,10 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     return m ? Number(m[2]) : null;
   };
 
-  // Official BracketMap DOM & zero legacy mocked .rb-bm-* nodes or .rb-action-cue missing
+  // Official BracketMap DOM & no legacy nodes or floating action cue
   assert.ok(q('[data-de-bm]'), 'Official .bm container should mount for DE chapter');
   assert.equal(qAll('.rb-bm-node').length, 0, 'DE chapter must not render mocked .rb-bm-node boxes');
-  assert.equal(q('[data-de-cue]').textContent, RulesBriefingData.STEPS.D9.prompt);
+  assert.equal(q('[data-de-cue]'), null);
   assert.ok(q('[data-pool="W-R2"]'), 'Official W-R2 waiting pool node should exist');
 
   // Verify wider SVG reseed bracket separation so 3v4 never collides with 2v8 connector line
@@ -735,6 +735,36 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
       rafQueue.shift().fn();
     }
   };
+
+  // Only compare properties visible on the active layer. A hidden selection
+  // panel may still hold the last rendered picks from an earlier rehearsal.
+  const snapshot = () => ({
+    map: numOp(q('[data-de-bm]')).toFixed(6),
+    selection: numOp(q('[data-de-sel]')),
+    plates: qAll('[data-de-plate]').map(el => [
+      el.dataset.populated, numOp(el), el.classList.contains('bm-win'),
+      el.classList.contains('bm-out'), el.querySelector('output').textContent,
+    ]),
+    nodes: qAll('[data-match]').map(el => [numOp(el), el.classList.contains('bm-active')]),
+    paths: qAll('[data-de-conn]').map(el => [numOp(el), numOp(el) ? el.style.strokeDashoffset : null]),
+    picks: numOp(q('[data-de-sel]')) ? [
+      ...qAll('[data-de-cand-tag]').map(el => el.textContent),
+      ...qAll('[data-de-slot-title]').map(el => el.textContent),
+      q('[data-de-p1tot]').textContent, q('[data-de-p2tot]').textContent,
+      q('[data-de-pass-chip]').textContent,
+    ] : [],
+  });
+  for (const passBan2 of [false, true]) {
+    for (let i = 1; i < 14; i++) {
+      const from = mkState('D' + i, 2 * i, 1000, true);
+      const to = mkState('D' + (i + 1), 2 * i + 1, 2000);
+      from.broadcast.briefing.passBan2 = to.broadcast.briefing.passBan2 = passBan2;
+      driveAt(from, 1000);
+      const end = snapshot();
+      driveAt(to, 2000);
+      assert.deepEqual(snapshot(), end, `D${i} to D${i + 1}, pass=${passBan2}`);
+    }
+  }
 
   // The selection panel must survive more than one frame when leaving D8.
   driveAt(mkState('D8', 0, 9000, true), 9000);
@@ -894,6 +924,18 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
   driveAt(stD11, d11Start + d11Dur * 0.061);
   assert.equal(q('[data-de-plate="W-R2-M2-0"]').style.transform, 'none');
   assert.ok(numOp(q('[data-match="W-R1-M1"]')) < 0.1);
+  // The first-loss route carries a dot, then expands the badge before the name.
+  const redTarget = '[data-de-plate="L-R2-M2-0"]';
+  driveAt(stD11, d11Start + d11Dur * 0.424);
+  assert.equal(numOp(q('[data-d11-lose-jewel]')), 1);
+  assert.equal(q('[data-d11-lose-jewel]').textContent, '');
+  assert.equal(q(redTarget).dataset.populated, '0');
+  driveAt(stD11, d11Start + d11Dur * 0.492);
+  assert.ok(css(redTarget, '--badge-scale') > 0);
+  assert.equal(css(redTarget, '--unroll'), 0);
+  driveAt(stD11, d11Start + d11Dur * 0.53);
+  assert.ok(css(redTarget, '--unroll') > 0);
+
   for (const fraction of [0.55, 0.58, 0.63]) {
     driveAt(stD11, d11Start + d11Dur * fraction);
     assert.equal(numOp(q('[data-d11-lose-jewel]')), 0);

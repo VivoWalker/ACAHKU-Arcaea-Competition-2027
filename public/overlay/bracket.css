@@ -146,7 +146,10 @@
   animation: none;
 }
 .bm-scrub-shade {position:absolute;inset:0;background:#190f324d;pointer-events:none;z-index:1;opacity:0}
+/* Keep text in the same compositing layer across opacity ramps. */
+.bm.bm-scrub,.bm-scrub .bm-map .bm-node {will-change:opacity}
 .bm-scrub .bm-map .bm-node {z-index:0}
+.bm-scrub .bm-final::before {opacity:var(--final-frame,1)}
 .bm-scrub .bm-moving span {max-width:177px}
 .bm-scrub .bm-detail {z-index:5;pointer-events:none}
 /* Let the travelling jewel reach its centre without drawing across the check-in number. */
@@ -186,24 +189,16 @@
   content:"";position:absolute;left:-14px;bottom:-6px;width:12px;height:12px;
   background:var(--ray);border:2px solid white;transform:rotate(45deg);box-shadow:0 0 6px #402b59;
 }
-.bm-action-cue {
-  position:absolute;top:77px;right:56px;z-index:6;height:50px;padding:0 24px 0 32px;
-  display:flex;align-items:center;gap:12px;color:#fff;
-  background:rgba(36,24,54,.84);border-bottom:2px solid var(--ray);
-  font:400 27px/50px var(--arc-font-ui);letter-spacing:.02em;
-  clip-path:polygon(16px 0,100% 0,100% 100%,0 100%);
-  text-shadow:0 1px 3px #150e26;pointer-events:none;white-space:nowrap;
-}
-.bm-action-cue::before {content:"";width:9px;height:9px;background:var(--ray);transform:rotate(45deg);flex:none}
-
 /* Rules briefing only. Progress is sampled from the broadcast clock. */
 .bm-scrub .bm-cue-dot,
-.bm-scrub :is([data-d11-win-jewel],[data-d14-win-jewel]) {
+.bm-scrub :is([data-d11-win-jewel],[data-d11-lose-jewel],[data-d14-win-jewel]) {
   position:absolute;left:0;top:0;width:13px;height:13px;border-radius:50%;
   offset-rotate:0deg;pointer-events:none;background:#bbf7ff;border:2px solid #fff;
   box-shadow:0 0 4px #008ddd,0 0 12px 4px #35c6ff;
 }
-.bm-scrub [data-dot="drop"] {background:#ffb0bf;box-shadow:0 0 10px #ff6389}
+.bm-scrub :is([data-dot="drop"],[data-d11-lose-jewel]) {
+  background:#ffb0bf;box-shadow:0 0 4px #e81b52,0 0 12px 4px #ff6389;
+}
 .bm-scrub [data-drop] {stroke:#ff6389}
 .bm-scrub [data-de-conn],.bm-scrub [data-guide="d9"],.bm-scrub [data-gather] {stroke:#56dcff}
 .bm-scrub .bm-reseed-layer .bm-plate {transform-origin:50% 50%}

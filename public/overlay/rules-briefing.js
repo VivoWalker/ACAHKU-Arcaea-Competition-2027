@@ -935,7 +935,10 @@ window.RulesBriefing = (function () {
     const dot = (id, d) => `<i class="bm-cue-dot" data-dot="${id}" style="offset-path:path('${d}');opacity:0"></i>`;
     const poolPaths = gathers.map(([seed,y,end]) =>
       `<path pathLength="1" stroke-dasharray="1" data-gather="${seed}" d="${mkCurve(356,y,575,end)}" style="opacity:0"/>`).join('');
-    const drop = 'M1360 421 Q1520 421 1520 638 H1190 Q1150 638 1150 700 V880 Q1150 910 1248 910';
+    // Leave the bottom edge of W-F so the drop never loops back toward the GF line.
+    const [wx, wy] = pos['W-F'];
+    const [lx, ly] = pos['L-F'];
+    const drop = `M${wx + 220} ${wy + 44} C${wx + 220} ${wy + 190} ${lx - 62} ${ly - 248} ${lx - 62} ${ly - 94} Q${lx - 62} ${ly + 24} ${lx + 25} ${ly + 24}`;
     const dots = dot('pool', d9GuideD) + dot('drop', drop)
       + gathers.map(([seed,y,end]) => dot('seed' + seed, mkCurve(356,y,575,end))).join('')
       + connSpecs.filter(([group]) => ['wr2-wf','lr1-lr2','lr2-lr3','wf-gf','lr3-lf'].includes(group))
@@ -1020,7 +1023,7 @@ window.RulesBriefing = (function () {
             <svg class="bm-trail" width="1920" height="1080" aria-hidden="true">
               <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d11LoseD}" data-d11-lose-path/>
             </svg>
-            <b class="bm-flight" style="offset-path:path('${d11LoseD}');opacity:0" data-d11-lose-jewel>17</b>
+            <b class="bm-flight" style="offset-path:path('${d11LoseD}');opacity:0" data-d11-lose-jewel></b>
             <div class="bm-arrival" data-d11-lose-arr style="opacity:0"><em>Losers' R2 · Match 2</em></div>
           </div>
         </div>
@@ -1045,7 +1048,7 @@ window.RulesBriefing = (function () {
           </div>
         </div>
 
-        <div class="bm-action-cue" data-de-cue>${ctx.esc(D.STEPS.D1.prompt)}</div>
+
       </div>
 
       <!-- Featured Match Ban/Pick & 3-Track Totals Layer (D2-D8) -->
@@ -1124,22 +1127,11 @@ window.RulesBriefing = (function () {
     const BM = ctx.BracketMap || {};
     const pos = BM.positions || OFFICIAL_POSITIONS;
     const fm = D.DE_FIXTURE.featuredMatch;
-    const step = D.getStep(stepId);
     // Map elapsed server time to the choreography shared by the plates and paths.
     const t = briefingTime(stepId, rawT);
     const stepIdx = D.PLAN_A_SEQUENCE.indexOf(stepId);
     const d1Idx = D.PLAN_A_SEQUENCE.indexOf('D1');
     const rel = stepIdx - d1Idx; // 0:D1, 1..7:D2..D8, 8:D9, 9:D10, 10:D11, 11:D12, 12:D13, 13:D14
-
-    const cueEl = root.querySelector('[data-de-cue]');
-    if (cueEl && step) {
-      const prior = rel === 9 ? D.STEPS.D9 : rel === 10 ? D.STEPS.D10 : null;
-      const prompt = prior && t < 0.04 ? prior.prompt : step.prompt;
-      if (cueEl.textContent !== prompt) cueEl.textContent = prompt;
-      const change = prior ? seg(t, 0, 0.04) - glide(t, 0.04, 0.11) : 0;
-      cueEl.style.opacity = String(1 - change);
-      cueEl.style.transform = `translateX(${change * 24}px)`;
-    }
 
     const bmEl = root.querySelector('[data-de-bm]');
     const shadeEl = root.querySelector('[data-de-shade]');
@@ -1208,7 +1200,8 @@ window.RulesBriefing = (function () {
       setVis(el, visible);
       el.style.zIndex = zIndex;
       const emEl = el.querySelector('em');
-      if (emEl) emEl.style.opacity = chromeOpacity != null ? String(chromeOpacity) : '1';
+      if (emEl) emEl.style.opacity = String(chromeOpacity ?? 1);
+      if (id === 'GF') el.style.setProperty('--final-frame', String(chromeOpacity ?? 1));
       if (p0) updatePlate(id, 0, p0);
       if (p1) updatePlate(id, 1, p1);
     };
@@ -1238,11 +1231,11 @@ window.RulesBriefing = (function () {
     const d11FocusOutP = rel === 10 ? seg(t, 0.72, 0.80) : 0;
     const d11ReturnP = rel === 10 ? glide(t, 0.74, 0.88) : 0;
     const d11ZoomInP = rel === 10 ? (t <= 0.74 ? glide(t, 0.08, 0.22) : 1 - d11ReturnP) : 0;
-    const d11BgAlpha = rel === 10 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.08)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
+    const d11BgAlpha = rel === 10 ? 1 - seg(t, 0, 0.08) + seg(t, 0.76, 0.88) : 1;
 
     const d14ReturnP = rel === 13 ? seg(t, 0.74, 0.88) : 0;
-    const d14ZoomInP = rel === 13 ? (t <= 0.74 ? seg(t, 0, 0.18) : 1 - d14ReturnP) : 0;
-    const d14BgAlpha = rel === 13 ? (t <= 0.74 ? lerp(1, 0.08, seg(t, 0, 0.18)) : lerp(0.08, 1, seg(t, 0.76, 0.88))) : 1;
+    const d14ZoomInP = rel === 13 ? (t <= 0.74 ? glide(t, 0.045, 0.20) : 1 - d14ReturnP) : 0;
+    const d14BgAlpha = rel === 13 ? 1 - seg(t, 0, 0.18) + seg(t, 0.76, 0.88) : 1;
 
     const focusBgAlpha = rel === 10 ? d11BgAlpha : (rel === 13 ? d14BgAlpha : 1);
     if (shadeEl) {
@@ -1380,7 +1373,7 @@ window.RulesBriefing = (function () {
     });
     updateNode('W-R1-M3', {
       visible: focusBgAlpha,
-      active: rel === 0 || (rel === 8 && t < 0.25),
+      active: rel < 8 || (rel === 8 && t < 0.25),
       p0: m3Settled ? winPlate() : neutral(),
       p1: m3Settled ? outPlate() : neutral(),
     });
@@ -1455,8 +1448,7 @@ window.RulesBriefing = (function () {
     const wfTopPop = rel >= 11 || (rel === 10 && t >= 0.93);
     const wfValeArrived = rel >= 11 || (rel === 10 && t >= 0.36);
     const wfDone = rel >= 13 || (rel === 12 && t >= 0.24);
-    const wfTopAlpha = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : 1;
-    const wfBotAlpha = rel !== 10 || wfValeArrived ? 1 : 0;
+    const wfTopAlpha = d11BgAlpha;
     const wfBotZoom = rel === 10 && wfValeArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
     const wfBotTransform = wfBotZoom > 0 ? `translate(${230 * wfBotZoom}px, ${-148 * wfBotZoom}px) scale(${lerp(1, 1.8, wfBotZoom)})` : 'none';
 
@@ -1469,15 +1461,14 @@ window.RulesBriefing = (function () {
         ? emptyPlate({ opacity: rel === 10 ? d11BgAlpha : 1 })
         : (wfDone
             ? outPlate()
-            : neutral({ opacity: wfBotAlpha, transform: wfBotTransform, moving: rel === 10, target: rel === 10 })),
+            : neutral({ transform: wfBotTransform, moving: rel === 10, target: rel === 10 })),
     });
 
     // ---- L-R2-M1 & L-R2-M2 ----
     const lr2Pop = rel >= 11 || (rel === 10 && t >= 0.93);
     const lr2MiraArrived = rel >= 11 || (rel === 10 && t >= 0.62);
     const lr2Done = rel >= 12 || (rel === 11 && t >= 0.24);
-    const lr2VisOther = rel === 10 ? (t >= 0.76 ? seg(t, 0.76, 0.88) : d11BgAlpha) : focusBgAlpha;
-    const lr2MiraAlpha = rel === 10 ? (lr2MiraArrived ? seg(t, 0.62, 0.71) : 0) : 1;
+    const lr2VisOther = focusBgAlpha;
     const lr2MiraZoom = rel === 10 && lr2MiraArrived ? (t <= 0.74 ? 1 : 1 - d11ReturnP) : 0;
     const lr2MiraTransform = lr2MiraZoom > 0 ? `translate(${845 * lr2MiraZoom}px, ${-159 * lr2MiraZoom}px) scale(${lerp(1, 1.8, lr2MiraZoom)})` : 'none';
 
@@ -1490,12 +1481,12 @@ window.RulesBriefing = (function () {
       visible: rel === 10 ? (lr2MiraArrived ? 1 : d11BgAlpha) : focusBgAlpha,
       zIndex: rel === 10 && lr2MiraArrived ? '3' : '',
       chromeOpacity: rel === 10 ? lr2VisOther : 1,
-      active: rel === 11 && t < 0.70,
+      active: (rel === 10 && t >= 0.99) || (rel === 11 && t < 0.70),
       p0: !lr2MiraArrived
         ? emptyPlate({ opacity: lr2VisOther })
         : (lr2Done
             ? winPlate()
-            : neutral({ opacity: lr2MiraAlpha, transform: lr2MiraTransform, moving: rel === 10, target: rel === 10 })),
+            : neutral({ transform: lr2MiraTransform, moving: rel === 10, target: rel === 10 })),
       p1: !lr2Pop ? emptyPlate({ opacity: lr2VisOther }) : (lr2Done ? outPlate('5th–6th', { opacity: lr2VisOther }) : neutral({ opacity: lr2VisOther })),
     });
 
@@ -1505,7 +1496,7 @@ window.RulesBriefing = (function () {
     const lr3Done = rel >= 13 || (rel === 12 && t >= 0.24);
     updateNode('L-R3', {
       visible: rel === 10 ? d11BgAlpha : focusBgAlpha,
-      active: rel === 12 && t < 0.70,
+      active: (rel === 11 && t >= 0.90) || (rel === 12 && t < 0.70),
       p0: !lr3Pop ? emptyPlate() : (lr3Done ? outPlate('4th') : neutral({ opacity: lr3PopAlpha })),
       p1: !lr3Pop || (rel === 11 && t < 0.61) ? emptyPlate() : (lr3Done ? winPlate() : neutral({ opacity: lr3PopAlpha })),
     });
@@ -1528,7 +1519,7 @@ window.RulesBriefing = (function () {
       visible: rel === 13 ? 1 : (rel === 10 ? d11BgAlpha : 1),
       zIndex: rel === 13 ? '3' : '',
       chromeOpacity: rel === 13 ? d14BgAlpha : 1,
-      active: rel === 13 && t < 0.74,
+      active: (rel === 12 && t >= 0.92) || (rel === 13 && t < 0.74),
       p0: !lfPop
         ? emptyPlate()
         : (d14MiraOut
@@ -1543,7 +1534,7 @@ window.RulesBriefing = (function () {
 
     // ---- GF ----
     const gfTopPop = rel >= 13 || (rel === 12 && t >= 0.59);
-    const gfTopAlpha = rel === 12 ? seg(t, 0.58, 0.70) : (rel === 13 ? d14BgAlpha : 1);
+    const gfTopAlpha = rel === 13 ? d14BgAlpha : 1;
     const gfValeArrived = rel === 13 && t >= 0.38;
     const gfBotAlpha = gfValeArrived ? 1 : 0;
     const gfBotZoom = gfValeArrived ? (t <= 0.74 ? 1 : 1 - d14ReturnP) : 0;
@@ -1567,19 +1558,19 @@ window.RulesBriefing = (function () {
       if (el) el.style.opacity = cond ? String(fadeOp * 0.72 * focusBgAlpha) : '0';
     };
     showStub('W-R2', rel < 8 || (rel === 8 && t < 0.42), rel === 8 ? 1 - seg(t, 0.18, 0.42) : 1);
-    showStub('W-F', rel < 10 || (rel === 10 && t < 0.88),
+    showStub('W-F', rel < 10 || (rel === 10 && t < 0.74),
       rel === 9 ? 1 - seg(t, 0.16, 0.20) + seg(t, 0.65, 0.75) : 1);
-    showStub('L-R2', rel < 10 || (rel === 10 && t < 0.88));
-    showStub('L-R3', rel < 11 || (rel === 11 && t < 0.72));
-    showStub('L-F', rel < 12 || (rel === 12 && t < 0.72));
-    showStub('GF', rel < 12 || (rel === 12 && t < 0.72));
+    showStub('L-R2', rel < 10 || (rel === 10 && t < 0.74));
+    showStub('L-R3', rel <= 11, rel === 11 ? 1 - seg(t, 0.20, 0.32) : 1);
+    showStub('L-F', rel <= 12, rel === 12 ? 1 - seg(t, 0.20, 0.32) : 1);
+    showStub('GF', rel <= 12, rel === 12 ? 1 - seg(t, 0.20, 0.32) : 1);
 
     const d9Guide = root.querySelector('[data-guide="d9"]');
     if (d9Guide) {
       if (rel === 8) {
         setSvgStroke(d9Guide, true, poolDraw, 1);
       } else if (rel === 9) {
-        const ret = glide(t, 0.00, 0.16);
+        const ret = glide(t, 0.005, 0.16);
         setSvgStroke(d9Guide, ret < 1, 1 - ret, 1 - ret);
       } else {
         setSvgStroke(d9Guide, false, 0, 0);
@@ -1633,6 +1624,7 @@ window.RulesBriefing = (function () {
       arrival('L-R2-M1-0', 0.88, 0.93, 0.995);
       arrival('L-R2-M2-1', 0.88, 0.93, 0.995);
       unfold(slotEl('W-F-1'), wfValeArrived ? (t - 0.36) / 0.10 : 1);
+      unfold(slotEl('L-R2-M2-0'), lr2MiraArrived ? (t - 0.62) / 0.10 : 1);
     }
     if (rel === 11) {
       result('L-R2-M1', 0, 0.24, 0.18);
@@ -1672,23 +1664,19 @@ window.RulesBriefing = (function () {
         const textOp = t <= 0.70 ? seg(t, 0.14, 0.24) : 1 - d11FocusOutP;
         if (d11Text) d11Text.style.opacity = String(textOp);
 
-        const pWinDraw = glide(t, 0.22, 0.36);
-        setVis(winRoute, t >= 0.22 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
-        setSvgStroke(winPath, t >= 0.22, pWinDraw, 1);
-        if (winJewel) {
-          winJewel.style.offsetDistance = `${(pWinDraw * 100).toFixed(1)}%`;
-          winJewel.style.opacity = String(t >= 0.22 && t <= 0.46 ? Math.min(seg(t, 0.22, 0.26), 1 - seg(t, 0.36, 0.378)) : 0);
-        }
-        if (winArr) winArr.style.opacity = String(t >= 0.36 ? (t <= 0.72 ? seg(t, 0.36, 0.45) : 1 - d11FocusOutP) : 0);
-
-        const pLoseDraw = glide(t, 0.48, 0.70);
-        setVis(loseRoute, t >= 0.46 ? (t <= 0.72 ? 1 : 1 - d11FocusOutP) : 0);
-        setSvgStroke(losePath, t >= 0.46, pLoseDraw, 1);
-        if (loseJewel) {
-          loseJewel.style.offsetDistance = `${(pLoseDraw * 100).toFixed(1)}%`;
-          loseJewel.style.opacity = String(t >= 0.48 && t <= 0.72 ? Math.min(seg(t, 0.48, 0.52), 1 - seg(t, 0.655, 0.70)) : 0);
-        }
-        if (loseArr) loseArr.style.opacity = String(t >= 0.62 ? (t <= 0.72 ? seg(t, 0.62, 0.70) : 1 - d11FocusOutP) : 0);
+        // The same dot-to-badge handoff on both routes, mirrored in colour.
+        const trail = (route, path, dot, label, start, end) => {
+          const draw = glide(t, start, end);
+          setVis(route, t >= start ? 1 - d11FocusOutP : 0);
+          setSvgStroke(path, t >= start, draw, 1);
+          if (dot) {
+            dot.style.offsetDistance = `${(draw * 100).toFixed(1)}%`;
+            dot.style.opacity = String(seg(draw, 0, 0.075) * (1 - seg(t, end, end + 0.018)));
+          }
+          if (label) label.style.opacity = String(seg(t, end, end + 0.08));
+        };
+        trail(winRoute, winPath, winJewel, winArr, 0.22, 0.36);
+        trail(loseRoute, losePath, loseJewel, loseArr, 0.48, 0.62);
       }
     }
 
@@ -1738,27 +1726,34 @@ window.RulesBriefing = (function () {
     resultFlash(root.querySelector('[data-de-p2]'), 'drop', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
     // Selection detail states (D2..D8)
     if (isSelection) {
+      // Fade the previous text out before replacing it. All properties are seekable.
+      const change = (node, at, phase) => {
+        const current = rel > at || (rel === at && rawT >= phase);
+        if (node) node.style.opacity = String(rel === at
+          ? 1 - seg(rawT, 0, phase) + glide(rawT, phase, phase + 0.34) : 1);
+        return current;
+      };
       const p2Pass = Boolean(opts.passBan2);
       const passChip = root.querySelector('[data-de-pass-chip]');
+      const pass = p2Pass && (rel === 3 ? rawT >= 0.18 : rel === 4 && rawT < 0.18);
       if (passChip) {
-        if (rel === 3 && p2Pass) {
-          passChip.textContent = 'P2 Ban · PASS (Skipped)';
-          passChip.classList.add('is-active');
-        } else if (rel === 2 || rel === 3) {
-          passChip.textContent = 'Pass option available (Optional ban)';
-          passChip.classList.toggle('is-active', rel === 3 && p2Pass);
-        } else {
-          passChip.textContent = '8 Drawn Pool · Track 3 Secret';
-          passChip.classList.remove('is-active');
-        }
+        if (p2Pass && (rel === 3 || rel === 4)) change(passChip, rel, 0.18);
+        else passChip.style.opacity = '1';
+        passChip.textContent = pass ? 'P2 Ban · Pass' : 'Bans optional · Pass allowed';
+        passChip.classList.toggle('is-active', pass);
       }
 
       root.querySelectorAll('[data-de-cand]').forEach((card, idx) => {
         const tag = root.querySelector(`[data-de-cand-tag="${idx}"]`);
-        const bannedP1 = rel >= 2 && idx === fm.p1BanIndex;
-        const bannedP2 = rel >= 3 && !p2Pass && idx === fm.p2BanIndex;
-        const pickedP1 = rel >= 4 && idx === fm.p1PickIndex;
-        const pickedP2 = rel >= 5 && idx === fm.p2PickIndex;
+        const action = idx === fm.p1BanIndex ? 2 : idx === fm.p2BanIndex && !p2Pass ? 3
+          : idx === fm.p1PickIndex ? 4 : idx === fm.p2PickIndex ? 5 : 0;
+        const applied = action && change(tag, action, 0.16);
+        if (!action && tag) tag.style.opacity = '1';
+        const bannedP1 = applied && action === 2;
+        const bannedP2 = applied && action === 3;
+        const pickedP1 = applied && action === 4;
+        const pickedP2 = applied && action === 5;
+        card.style.setProperty('--action-progress', String(rel === action ? glide(rawT, 0.16, 0.75) : 1));
         card.classList.toggle('is-banned', bannedP1 || bannedP2);
         card.classList.toggle('is-picked', pickedP1 || pickedP2);
         if (tag) {
@@ -1766,7 +1761,7 @@ window.RulesBriefing = (function () {
           else if (bannedP2) tag.textContent = 'P2 BAN';
           else if (pickedP1) tag.textContent = 'P1 PICK · T1';
           else if (pickedP2) tag.textContent = 'P2 PICK · T2';
-          else tag.textContent = rel <= 3 && (idx === 1 || idx === 4) ? 'CANDIDATE' : 'POOL';
+          else tag.textContent = 'POOL';
         }
       });
 
@@ -1780,31 +1775,33 @@ window.RulesBriefing = (function () {
       const slot2Card = root.querySelector('[data-de-slot="2"]');
 
       if (slot0Img && slot0Title) {
-        const has1 = rel >= 4;
-        slot0Img.style.opacity = has1 ? (rel === 4 ? String(t) : '1') : '0';
+        const has1 = change(slot0Title, 4, 0.32);
+        slot0Img.style.opacity = has1 ? (rel === 4 ? String(glide(rawT, 0.32, 0.92)) : '1') : '0';
         slot0Title.textContent = has1 ? D.DEMO_CHARTS['de-4'].title : 'Pending (P1 Pick)';
       }
       if (slot1Img && slot1Title) {
-        const has2 = rel >= 5;
-        slot1Img.style.opacity = has2 ? (rel === 5 ? String(t) : '1') : '0';
+        const has2 = change(slot1Title, 5, 0.32);
+        slot1Img.style.opacity = has2 ? (rel === 5 ? String(glide(rawT, 0.32, 0.92)) : '1') : '0';
         slot1Title.textContent = has2 ? D.DEMO_CHARTS['de-22'].title : 'Pending (P2 Pick)';
       }
       if (lockIcon && hostJacket && slot2Title && slot2Card) {
-        const revealedHost = rel >= 6;
+        const revealedHost = change(slot2Card, 6, 0.26);
         lockIcon.style.display = revealedHost ? 'none' : 'block';
         hostJacket.style.display = revealedHost ? 'block' : 'none';
-        hostJacket.style.opacity = revealedHost ? (rel === 6 ? String(t) : '1') : '0';
+        hostJacket.style.opacity = revealedHost ? '1' : '0';
         slot2Card.classList.toggle('is-locked', !revealedHost);
         slot2Title.textContent = revealedHost ? D.DEMO_CHARTS[fm.hostTrackId].title : 'Secret Track (Locked)';
       }
 
-      const showTotals = rel >= 7; // D8
-      const pScore = showTotals ? easeOutCubic(rawT / 0.72) : 0;
+      const showTotals = rel === 7 && rawT >= 0.08; // D8
+      const pScore = showTotals ? easeOutCubic((rawT - 0.08) / 0.64) : 0;
       root.querySelectorAll('[data-de-slot-sc]').forEach((el) => {
         el.style.opacity = showTotals ? String(seg(t, 0, 0.4)) : '0';
       });
       const p1Tot = root.querySelector('[data-de-p1tot]');
       const p2Tot = root.querySelector('[data-de-p2tot]');
+      change(p1Tot, 7, 0.08);
+      change(p2Tot, 7, 0.08);
       const p1Card = root.querySelector('[data-de-p1]');
       if (p1Tot) p1Tot.textContent = showTotals ? ctx.R.formatScore(Math.round(fm.p1Total * pScore)) : '—';
       if (p2Tot) p2Tot.textContent = showTotals ? ctx.R.formatScore(Math.round(fm.p2Total * pScore)) : '—';
