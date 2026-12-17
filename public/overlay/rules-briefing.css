@@ -104,6 +104,15 @@
   clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);
 }
 .rb-route [data-ov-node=qualifiers] {left:66px;top:316px;width:510px}
+.rb-route .bm-heading {
+  --jewel:url('/assets/arcaea/player/rating_0.png');
+  --ray:#91f8ff;
+  position:relative; top:0; width:100%; height:64px; padding-left:106px;
+  background:url('/assets/arcaea/song-select/scorelist_header.png') center/100% 100% no-repeat;
+  color:#37263f; clip-path:none;
+}
+.rb-route .bm-heading::before {top:-3px;transform:none}
+.rb-route .bm-heading::after {top:28px}
 .rb-route .qs-row {width:510px;height:68px;grid-template-columns:58px 270px 0 0 0 182px 0}
 .rb-route .qs-score,.rb-route small:empty {visibility:hidden}
 .rb-route .qs-row output {font-size:34px}

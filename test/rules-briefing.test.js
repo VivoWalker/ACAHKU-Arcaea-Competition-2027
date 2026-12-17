@@ -502,6 +502,14 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
   }
 });
 
+test('Briefing check-in numbers are unique and fit two digits in either plan', () => {
+  for (const rows of [RulesBriefingData.PLAN_A_FIXTURE.stage1Rows, RulesBriefingData.PLAN_B_FIXTURE.callOrderRows]) {
+    const numbers = rows.map(row => row.checkInNo);
+    assert.equal(new Set(numbers).size, rows.length);
+    assert.ok(numbers.every(n => Number.isInteger(n) && n > 0 && n < 100));
+  }
+});
+
 test('Shared standings reorder swaps a full-width row only while hidden and lands on its rank', () => {
   const { board } = loadOverlayBriefingHarness();
   const frame = (p, move) => board.rankFlight(2, p, move, 380, 152, true);

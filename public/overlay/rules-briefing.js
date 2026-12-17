@@ -134,7 +134,7 @@ window.RulesBriefing = (function () {
         ${line(3,'M1340 356H1410V716H1340 M1410 535H1490','#47849d')}
         ${line(3,'M1198 770V866H1490','#915185')}
       </svg>
-      <div data-ov-node="qualifiers"><h2>Qualifiers</h2>
+      <div data-ov-node="qualifiers"><h2 class="bm-heading">Qualifiers</h2>
         ${rows.slice(0,4).map((r,i) => boardRow(ctx,r,i+1)).join('')}
         ${ctx.board.cutoffLine()}${boardRow(ctx,rows[4],5)}
       </div>
@@ -193,7 +193,7 @@ window.RulesBriefing = (function () {
     show(labels[1],split ? group : seeds);
     root.querySelectorAll('.rb-tracks').forEach((el,i) => show(el,split ? phase(clock,3) : i ? fresh : enter*(1-fresh),i ? 24*(1-fresh) : 0));
     root.querySelectorAll('.qs-cut').forEach((el,i) => {
-      const p = split ? phase(clock,4)*(1-seeds) : group*(1-phase(clock,4,0,.4))+phase(clock,6,.76,1);
+      const p = split ? phase(clock,4)*(1-seeds) : group*(1-phase(clock,4,0,.4))+phase(clock,6,.59,.68);
       show(el,p);
       el.style.left = (split && i ? 995 : 70)+'px';
     });
@@ -202,33 +202,49 @@ window.RulesBriefing = (function () {
       const dest = split ? r.groupRank : r.revivalRank;
       const start = split ? Math.floor(i/2) : i-4;
       const end = dest - 1;
-      const move = ctx.board.rankFlight(end,reorder,rank,start*76,end*76,!direct);
+      // Clear the whole old order before revealing Revival results, one rank at a time.
+      const revival = !split && !direct;
+      const reveal = .32 + end * .09;
+      const landed = glide(reorder, reveal, reveal + .22);
+      const move = revival ? {
+        sorted: reorder >= .30,
+        y: reorder < .30 ? start * 76 : end * 76 + 16 * (1 - landed),
+        opacity: reorder < .30 ? 1 - seg(reorder, 0, .28) : landed,
+      } : ctx.board.rankFlight(end,reorder,rank,start*76,end*76,!direct);
       const slot = 2*end+i%2;
       // Spread the rows vertically before the columns merge into one.
       const fly = split && r.qualified ? phase(clock,6,.42+.026*slot,.8+.026*slot) : 0;
       const spread = split && r.qualified ? phase(clock,6,.17,.55) : 0;
       const x = split ? lerp(lerp(535,70+925*(i%2),phase(clock,2,0,.6)),535,fly) : 70;
-      const cut = split ? phase(clock,4) : phase(clock,6,.76,1);
+      const cut = split ? phase(clock,4) : phase(clock,6,.59,.68);
       const entryY = i*76 + (!split && i>=4 ? group*44 : 0);
       const moveP = split ? phase(clock,2,.52,1) : direct ? 0 : phase(clock,4,.42,1);
       const y = lerp(entryY,move.y+(end>=4 ? cut*44 : 0),moveP);
       const fade = direct ? 1-phase(clock,4,0,.4) : move.opacity*(split && !r.qualified ? 1-phase(clock,6,0,.28) : 1);
       el.style.transform = `translate(${x}px,${lerp(y,slot*90,spread)}px)`;
       el.style.opacity = String(phase(clock,1,i*.035,.64+i*.035)*fade);
-      const newRound = !split && fresh >= .5 && !direct;
-      const clear = split ? phase(clock,3,0,.55) : newRound ? phase(clock,6,0,.65) : group*(1-phase(clock,5,0,.48));
-      const scores = newRound ? r.revivalScores : r.scores;
-      const total = newRound ? r.revivalTotal : r.total;
-      const pos = move.sorted && !direct ? dest : split && group >= .5 ? start+1 : newRound ? i-3 : i+1;
-      el.querySelector('.rank-old').textContent = split && fly>.5 ? r.group+dest : String(pos).padStart(2,'0');
+      const reset = revival && clock >= 4;
+      const pending = reset && fresh >= .5 && !move.sorted;
+      const scores = revival && move.sorted ? r.revivalScores : r.scores;
+      const total = revival && move.sorted ? r.revivalTotal : r.total;
+      const pos = move.sorted ? dest : split && group >= .5 ? start+1 : i+1;
+      const valueAlpha = reset ? Math.abs(1 - 2 * fresh) : 1;
+      const count = split ? phase(clock,3,0,.55) : group;
+      const format = value => pending || !count ? '\u2014' : ctx.score(Math.round(value*count));
+      el.style.setProperty('--rank-alpha',valueAlpha);
+      el.style.setProperty('--score-alpha',valueAlpha);
+      el.querySelector('.rank-old').textContent = pending ? '\u2014'
+        : split && fly>.5 ? r.group+dest : String(pos).padStart(2,'0');
       el.querySelectorAll('.qs-score').forEach((cell,k) => {
-        cell.textContent = clear ? ctx.score(Math.round(scores[k]*clear)) : '—';
+        cell.textContent = format(scores[k]);
       });
-      el.querySelector('output').textContent = clear ? ctx.score(Math.round(total*clear)) : '—';
+      const output = el.querySelector('output');
+      output.style.opacity = String(valueAlpha);
+      output.textContent = format(total);
       const advance = split ? r.qualified && clock>=3 : direct ? clock>=2 : dest<=4 && clock>=6;
       const out = split ? !r.qualified && clock>=4 : !direct && dest>4 && clock>=7;
       const tag = el.querySelector('small');
-      tag.textContent = out ? 'Out' : advance ? (fly>.5 ? 'Seed '+(2*end+i%2+1) : 'Advance') : !split && !direct && clock>=3 && clock<4.5 ? 'Revival' : '';
+      tag.textContent = out ? 'Out' : advance ? (fly>.5 ? 'Seed '+(2*end+i%2+1) : 'Advance') : !split && !direct && clock>=3 && fresh<.5 ? 'Revival' : '';
       const highlight = out ? phase(clock,split?5:8) : advance ? phase(clock,split?4:direct?3:7) : revive*(1-fresh);
       el.style.setProperty('--badge-alpha',highlight);
       el.style.setProperty('--qualified',advance ? highlight : 0);

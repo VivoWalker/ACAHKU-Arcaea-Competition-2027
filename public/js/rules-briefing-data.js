@@ -175,22 +175,22 @@
 
   // Extra non-Top-8 players (including 3-digit checkInNo and long/CJK-mixed names for stress testing).
   const EXTRA_PLAYERS = Object.freeze([
-    { id: 'demo-aoi', checkInNo: 104, name: 'Aoi_Vesper_Chronicle' },
+    { id: 'demo-aoi', checkInNo: 16, name: 'Aoi_Vesper_Chronicle' },
     { id: 'demo-hana', checkInNo: 2, name: 'Hana_花' },
-    { id: 'demo-toma', checkInNo: 109, name: 'Toma' },
+    { id: 'demo-toma', checkInNo: 12, name: 'Toma' },
     { id: 'demo-yuna', checkInNo: 15, name: 'Yuna_星' },
     { id: 'demo-ren', checkInNo: 26, name: 'Ren' },
-    { id: 'demo-mio', checkInNo: 118, name: 'Mio' },
+    { id: 'demo-mio', checkInNo: 20, name: 'Mio' },
     { id: 'demo-kaede', checkInNo: 7, name: 'Kaede' },
     { id: 'demo-kaito', checkInNo: 31, name: 'Kaito' },
-    { id: 'demo-sena', checkInNo: 121, name: 'Sena' },
+    { id: 'demo-sena', checkInNo: 21, name: 'Sena' },
     { id: 'demo-riku', checkInNo: 14, name: 'Riku' },
     { id: 'demo-noa', checkInNo: 18, name: 'Noa' },
-    { id: 'demo-saki', checkInNo: 130, name: 'Saki' },
+    { id: 'demo-saki', checkInNo: 23, name: 'Saki' },
     { id: 'demo-haru', checkInNo: 9, name: 'Haru' },
-    { id: 'demo-kei', checkInNo: 102, name: 'Kei' },
+    { id: 'demo-kei', checkInNo: 10, name: 'Kei' },
     { id: 'demo-yuki', checkInNo: 24, name: 'Yuki' },
-    { id: 'demo-nao', checkInNo: 115, name: 'Nao' },
+    { id: 'demo-nao', checkInNo: 25, name: 'Nao' },
   ]);
 
   const PROFILE_BY_ID = Object.freeze(
@@ -211,7 +211,7 @@
   function buildPlanAFixture() {
     // Stage 1 ranks (strictly decreasing, zero ties):
     // 1: Nori (Seed 1), 2: Ember (Seed 2), 3: Nozomi #17 (Seed 3), 4: Hekiru (Seed 4) -> Top 4 advance
-    // 5: Aoi_Vesper_Chronicle (104) -> dropped in Revival to Revival #5 (overtaken by Rin/Echo/Sora/Lyn!)
+    // 5: Aoi_Vesper_Chronicle (16) -> dropped in Revival to Revival #5 (overtaken by Rin/Echo/Sora/Lyn!)
     // 6..9: Rin (Seed 5), Echo (Seed 6), Sora (Seed 7), Lyn (Seed 8)
     // 10..20: remaining 11 players
     const stage1Order = [
@@ -294,27 +294,27 @@
       'demo-mira',  // Order 1  (#17) -> A (A2 -> Seed 3)
       'demo-vale',  // Order 2  (#8)  -> B (B2 -> Seed 4)
       'demo-rin',   // Order 3  (#22) -> A (A3 -> Seed 5)
-      'demo-toma',  // Order 4  (#109)-> B (Out)
+      'demo-toma',  // Order 4  (#12)-> B (Out)
       'demo-nori',  // Order 5  (#4)  -> A (A1 -> Seed 1)
       'demo-ember', // Order 6  (#11) -> B (B1 -> Seed 2)
-      'demo-aoi',   // Order 7  (#104)-> A (Out)
+      'demo-aoi',   // Order 7  (#16)-> A (Out)
       'demo-echo',  // Order 8  (#5)  -> B (B3 -> Seed 6)
       'demo-sora',  // Order 9  (#13) -> A (A4 -> Seed 7)
       'demo-lyn',   // Order 10 (#19) -> B (B4 -> Seed 8)
       'demo-hana',  // Order 11 (#2)  -> A
       'demo-yuna',  // Order 12 (#15) -> B
       'demo-ren',   // Order 13 (#26) -> A
-      'demo-mio',   // Order 14 (#118)-> B
+      'demo-mio',   // Order 14 (#20)-> B
       'demo-kaede', // Order 15 (#7)  -> A
       'demo-kaito', // Order 16 (#31) -> B
-      'demo-sena',  // Order 17 (#121)-> A
+      'demo-sena',  // Order 17 (#21)-> A
       'demo-riku',  // Order 18 (#14) -> B
       'demo-noa',   // Order 19 (#18) -> A
-      'demo-saki',  // Order 20 (#130)-> B
+      'demo-saki',  // Order 20 (#23)-> B
       'demo-haru',  // Order 21 (#9)  -> A
-      'demo-kei',   // Order 22 (#102)-> B
+      'demo-kei',   // Order 22 (#10)-> B
       'demo-yuki',  // Order 23 (#24) -> A
-      'demo-nao',   // Order 24 (#115)-> B
+      'demo-nao',   // Order 24 (#25)-> B
     ];
 
     const groupARankingIds = [
