@@ -885,41 +885,6 @@
   gap: 18px;
 }
 
-.rb .rb-de-score {
-  inset: 300px 240px auto;
-  grid-template-rows: 98px repeat(3, 82px);
-  gap: 0;
-  padding: 28px 52px 38px;
-  border-block: 2px solid #b9b1d5;
-  background: linear-gradient(110deg, #221a36ed, #39284aeb, #201c38ef);
-}
-.rb-de-score .rb-sel-players {margin-bottom: 20px}
-.rb-de-score .rb-sel-pname {font-size: 34px}
-.rb-de-score .rb-sel-ptotal {font-size: 40px}
-.rb-de-track {
-  display: grid;
-  grid-template-columns: 1fr 200px 1fr;
-  align-items: center;
-  border-top: 1px solid #c7b7dc55;
-  text-align: center;
-  color: #fff;
-  font: 400 36px var(--arc-font-score);
-}
-.rb-de-track small {
-  color: #ddd1ef;
-  font: 400 24px var(--arc-font-ui);
-  letter-spacing: .06em;
-}
-.rb-de-track small::before, .rb-de-track small::after {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin: 0 14px 4px;
-  background: #bdefff;
-  transform: rotate(45deg);
-}
-
 #sceneViewport .rb .rb-sel-panel span:not(.match-level) {
   display: inline-block;
   overflow: visible;

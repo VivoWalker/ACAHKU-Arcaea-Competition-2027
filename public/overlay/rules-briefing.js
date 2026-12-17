@@ -59,7 +59,6 @@ window.RulesBriefing = (function () {
 
   let rafId = 0;
   let activeKey = null;
-  let prevAppliedStep = null;
   let prevRenderChapter = null;
   let prepareToken = 0;
 
@@ -102,7 +101,6 @@ window.RulesBriefing = (function () {
     }
     activeKey = null;
     prepareToken += 1;
-    prevAppliedStep = null;
   }
 
   function resolvePlan(st, D) {
@@ -883,7 +881,6 @@ window.RulesBriefing = (function () {
       : (a, b, c, d) => fallbackConnector(pos, a, b, c, d);
     const fix = D.DE_FIXTURE;
     const pBySeed = Object.fromEntries(fix.top8.map((p) => [p.seed, p]));
-    const fm = fix.featuredMatch;
     const matchById = Object.fromEntries(fix.matches.map((m) => [m.id, m]));
 
     const plateHtml = BM.playerPlate || ((playerObj, extraCls = '', outputVal = '', attrs = '') => `
@@ -1038,50 +1035,18 @@ window.RulesBriefing = (function () {
 
       </div>
 
-      <div class="rb-sel-panel rb-de-score" data-de-score style="opacity:0;visibility:hidden">
-        <div class="rb-sel-players">
-          ${[fm.p1, fm.p2].map((player, i) => `
-            <div class="rb-sel-player" data-de-p${i+1}>
-              <div class="rb-sel-pinfo">
-                ${checkInBadge(ctx, player.checkInNo, true)}
-                <span class="rb-sel-pname">${ctx.esc(player.name)}</span>
-              </div>
-              <span class="rb-sel-ptotal" data-de-p${i+1}tot>—</span>
-            </div>`).join('<span class="rb-sel-vs">VS</span>')}
-        </div>
-        ${fm.p1TrackScores.map((score, i) => `
-          <div class="rb-de-track" data-de-track>
-            <span>${ctx.esc(ctx.R.formatScore(score))}</span>
-            <small>Track 0${i+1}</small>
-            <span>${ctx.esc(ctx.R.formatScore(fm.p2TrackScores[i]))}</span>
-          </div>`).join('')}
-      </div>
     </div>`;
   }
 
-  function applyDoubleElim(root, stepId, rawT, ctx, opts = {}) {
-    const D = ctx.D;
+  function applyDoubleElim(root, stepId, rawT, ctx) {
     const BM = ctx.BracketMap || {};
     const pos = BM.positions || OFFICIAL_POSITIONS;
-    const fm = D.DE_FIXTURE.featuredMatch;
     // Map elapsed server time to the choreography shared by the plates and paths.
     const t = briefingTime(stepId, rawT);
-    // D8 and all subsequent cues retain their original animation clocks.
+    // Keep the original cue numbers after retiring D2 through D8.
     const rel = Number(stepId.slice(1)) - 1;
 
-    const bmEl = root.querySelector('[data-de-bm]');
     const shadeEl = root.querySelector('[data-de-shade]');
-    const scorePanel = root.querySelector('[data-de-score]');
-    const comingFromD8 = rel === 8 && prevAppliedStep === 'D8' && !opts.settled && rawT < 0.20;
-    const scoreOpacity = rel === 7 ? glide(rawT, 0, 0.36)
-      : comingFromD8 ? 1 - seg(t, 0, 0.20) : 0;
-    if (scorePanel) {
-      scorePanel.style.opacity = String(scoreOpacity);
-      scorePanel.style.visibility = scoreOpacity > 0.005 ? 'visible' : 'hidden';
-      scorePanel.style.transform = `translateY(${(1 - scoreOpacity) * 18}px)`;
-    }
-    if (bmEl) bmEl.style.opacity = String(lerp(1, 0.16, scoreOpacity));
-
     const setVis = (el, op) => {
       if (!el) return;
       el.style.opacity = String(op);
@@ -1651,22 +1616,6 @@ window.RulesBriefing = (function () {
         });
       }
     }
-
-    resultFlash(root.querySelector('[data-de-p1]'), 'win', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
-    resultFlash(root.querySelector('[data-de-p2]'), 'drop', rel === 7 ? (rawT - 0.75) / 0.24 : 0);
-    if (rel === 7) {
-      const count = easeOutCubic((rawT - 0.15) / 0.57);
-      root.querySelectorAll('[data-de-track]').forEach((row, i) => {
-        row.style.opacity = String(glide(rawT, 0.08 + i * 0.1, 0.34 + i * 0.1));
-      });
-      [fm.p1Total, fm.p2Total].forEach((total, i) => {
-        const output = root.querySelector(`[data-de-p${i+1}tot]`);
-        if (output) output.textContent = ctx.R.formatScore(Math.round(total * count));
-      });
-      root.querySelector('[data-de-p1]')?.classList.toggle('is-winner', rawT > 0.75);
-    }
-
-    if (!comingFromD8) prevAppliedStep = stepId;
   }
 
   // ===================== CHAPTER 4: GRAND FINAL (F1-F9) =====================
@@ -2076,20 +2025,15 @@ window.RulesBriefing = (function () {
     if (chapter.id === 'overview') {
       rb.style.setProperty('--rb-light-weight', '1');
       applyOverview(stage, stepId, rawT, plan);
-      prevAppliedStep = stepId;
     } else if (chapter.id === 'qualifiers') {
       rb.style.setProperty('--rb-light-weight', '1');
       if (plan === 'plan-b' && stepId.startsWith('B')) applyPlanB(stage, stepId, rawT, ctx);
       else applyPlanA(stage, stepId, rawT, ctx);
-      prevAppliedStep = stepId;
     } else if (chapter.id === 'double-elimination') {
       rb.style.setProperty('--rb-light-weight', '0');
-      applyDoubleElim(stage, stepId, rawT, ctx, {
-        settled: Boolean(b.settled),
-      });
+      applyDoubleElim(stage, stepId, rawT, ctx);
     } else if (chapter.id === 'grand-final') {
       applyGrandFinal(stage, rb, stepId, rawT, ctx);
-      prevAppliedStep = stepId;
     }
 
     return rawT;

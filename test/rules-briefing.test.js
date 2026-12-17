@@ -210,13 +210,13 @@ test('Step sequences, exact labels, chapter mapping, and boundary enforcement', 
   assert.deepEqual([...RulesBriefingData.PLAN_A_SEQUENCE], [
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
-    'D1', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
     'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
   ]);
   assert.deepEqual([...RulesBriefingData.PLAN_B_SEQUENCE], [
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
-    'D1', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
     'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
   ]);
 
@@ -237,12 +237,12 @@ test('Step sequences, exact labels, chapter mapping, and boundary enforcement', 
   assert.equal(RulesBriefingData.getNextStep('F9', 'plan-a'), null);
 });
 
-test('DE skips draft cues in both plans and resumes legacy snapshots on the bracket', () => {
+test('DE skips draft and score cues in both plans and resumes legacy snapshots on the bracket', () => {
   for (const plan of ['plan-a', 'plan-b']) {
-    assert.equal(RulesBriefingData.getNextStep('D1', plan), 'D8');
-    assert.equal(RulesBriefingData.getPreviousStep('D8', plan), 'D1');
-    assert.equal(RulesBriefingData.getNextStep('D8', plan), 'D9');
-    for (let i = 2; i <= 7; i++) {
+    assert.equal(RulesBriefingData.getNextStep('D1', plan), 'D9');
+    assert.equal(RulesBriefingData.getPreviousStep('D9', plan), 'D1');
+    for (let i = 2; i <= 8; i++) {
+      assert.equal(RulesBriefingData.STEPS['D' + i], undefined);
       const state = createDefaultArcaeaState({ scene: 'rules-briefing' });
       state.broadcast.briefing = { stepId: 'D' + i, plan, seq: 2, startedAt: 1000 };
       const restored = validateImport(state);
@@ -753,24 +753,19 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     }
   };
 
-  // Only compare properties visible on the active layer. A hidden selection
-  // panel may still hold the last rendered picks from an earlier rehearsal.
+  const mapOpacity = () => Number(q('[data-de-bm]').style.opacity || '1');
   const snapshot = () => ({
-    map: numOp(q('[data-de-bm]')).toFixed(6),
-    selection: numOp(q('[data-de-score]')),
+    map: mapOpacity(),
     plates: qAll('[data-de-plate]').map(el => [
       el.dataset.populated, numOp(el), el.classList.contains('bm-win'),
       el.classList.contains('bm-out'), el.querySelector('output').textContent,
     ]),
     nodes: qAll('[data-match]').map(el => [numOp(el), el.classList.contains('bm-active')]),
     paths: qAll('[data-de-conn]').map(el => [numOp(el), numOp(el) ? el.style.strokeDashoffset : null]),
-    totals: numOp(q('[data-de-score]')) ? [
-      q('[data-de-p1tot]').textContent, q('[data-de-p2tot]').textContent,
-    ] : [],
   });
   assert.equal(q('[data-de-cand]'), null);
   assert.equal(q('[data-de-pass-chip]'), null);
-  assert.equal(qAll('[data-de-track]').length, 3);
+  assert.equal(qAll('[data-de-track]').length, 0);
   const steps = RulesBriefingData.getStepSequence('plan-a').filter(id => id.startsWith('D'));
   for (let i = 1; i < steps.length; i++) {
     driveAt(mkState(steps[i-1], 2 * i, 1000, true), 1000);
@@ -779,12 +774,11 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     assert.deepEqual(snapshot(), end, `${steps[i-1]} to ${steps[i]}`);
   }
 
-  // The score panel must survive more than one frame when leaving D8.
-  driveAt(mkState('D8', 0, 9000, true), 9000);
+  driveAt(mkState('D1', 0, 9000, true), 9000);
   driveAt(stD9, 10000);
-  assert.equal(numOp(q('[data-de-score]')), 1);
   driveAt(stD9, 10000 + RulesBriefingData.STEPS.D9.durationMs * 0.1);
-  assert.ok(Math.abs(numOp(q('[data-de-score]')) - 0.5) < 0.001);
+  assert.equal(q('[data-de-score]'), null);
+  assert.equal(mapOpacity(), 1);
 
   const css = (selector, key) => Number(q(selector).style.getPropertyValue(key));
   const poolCard = '[data-reseed-seed="3"]';

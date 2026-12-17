@@ -658,12 +658,6 @@
       durationMs: 1400,
       mcCue: 'Winners Round 1 pairs seeds 1v8, 2v7, 3v6, and 4v5. Let us follow Seed 3 Nozomi (#17) vs Seed 6 Echo.',
     },
-    D8: {
-      id: 'D8', chapter: 'double-elimination',
-      prompt: '3 tracks · Higher total wins',
-      durationMs: 1600,
-      mcCue: 'Play all 3 tracks; the higher 3-track cumulative total wins the match.',
-    },
     D9: {
       id: 'D9', chapter: 'double-elimination',
       prompt: 'Win → Stay in Winners',
@@ -760,14 +754,14 @@
   const PLAN_A_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
-    'D1', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
     'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
   ]);
 
   const PLAN_B_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
-    'D1', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
     'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
   ]);
 
