@@ -110,6 +110,11 @@
   font-style: normal;
 }
 
+/* Match the zoomed title when reseeding activates this match. */
+.rb .bm-node[data-match="W-R2-M2"] > em {
+  font-weight: 400;
+}
+
 .rb-prompt-bar {
   position: absolute;
   left: 96px;
