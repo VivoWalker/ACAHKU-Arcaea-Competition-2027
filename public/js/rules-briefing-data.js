@@ -393,10 +393,6 @@
       title: 'Grand Final',
       p1: TOP8_PROFILES[1], // Seed 2 Ember (Winners' Champion)
       p2: TOP8_PROFILES[3], // Seed 4 Hekiru (Losers' Champion)
-      candidateIds: ['de-15', 'de-34', 'de-28', 'de-16', 'de-39', 'de-25', 'de-27', 'de-42'],
-      aud1Index: 0, // Candidate 01: World Ender (de-15) -> Track 1
-      aud2Index: 3, // Candidate 04: Testify (de-16) -> Track 2
-      hostTrackId: 'de-12', // #1f1e33 (public de-pool demo host track) -> Track 3
       p1TrackScores: [9960000, 9955000, 9975000],
       p2TrackScores: [9985000, 9978000, 9982000],
       p1Total: 29890000,
@@ -707,30 +703,6 @@
       durationMs: 1500,
       mcCue: 'The Winners Champion and Losers Champion converge into the Grand Final.',
     },
-    F3: {
-      id: 'F3', chapter: 'grand-final',
-      prompt: 'Final 8',
-      durationMs: 1400,
-      mcCue: 'Grand Final draws 8 dedicated tracks—with no player bans.',
-    },
-    F4: {
-      id: 'F4', chapter: 'grand-final',
-      prompt: 'Audience Pick 1',
-      durationMs: 1200,
-      mcCue: 'Audience Pick 1 sets Track 1 of the Grand Final.',
-    },
-    F5: {
-      id: 'F5', chapter: 'grand-final',
-      prompt: 'Audience Pick 2',
-      durationMs: 1200,
-      mcCue: 'Audience Pick 2 sets Track 2.',
-    },
-    F6: {
-      id: 'F6', chapter: 'grand-final',
-      prompt: 'Host Pick',
-      durationMs: 1400,
-      mcCue: 'The Host Pick completes the 3-track Grand Final lineup.',
-    },
     F7: {
       id: 'F7', chapter: 'grand-final',
       prompt: 'One final · No reset',
@@ -755,14 +727,14 @@
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
     'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
+    'F1', 'F2', 'F7', 'F8', 'F9',
   ]);
 
   const PLAN_B_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
     'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
+    'F1', 'F2', 'F7', 'F8', 'F9',
   ]);
 
   function normalizePlan(plan) {

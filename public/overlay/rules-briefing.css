@@ -149,7 +149,6 @@
 .rb-groups .qs-score {visibility:hidden}
 .rb-groups .qs-cut,.rb-groups h2 {width:850px}
 .rb-final {color:white;--glass:#32294c;--ray:#91f8ff;--jewel:url('/assets/arcaea/player/rating_0.png')}
-.rb-final .selection {position:absolute;pointer-events:none}
 .rb-duel {text-align:center}
 .rb-duel h2 {position:absolute;top:180px;left:660px;width:600px}
 .rb-side {position:absolute;top:440px;left:620px;width:680px}
@@ -168,4 +167,3 @@
 .rb .qs-row .qs-compact b {font-size:21px}
 .rb .qs-row .qs-player b {flex-shrink:0}
 .rb-route .qs-row .qs-compact .title {font-size:17px}
-.rb-final .draw-card .title {font-size:28px;line-height:1.15;white-space:normal}

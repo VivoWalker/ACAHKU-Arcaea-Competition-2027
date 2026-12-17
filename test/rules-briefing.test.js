@@ -212,13 +212,13 @@ test('Step sequences, exact labels, chapter mapping, and boundary enforcement', 
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
     'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
+    'F1', 'F2', 'F7', 'F8', 'F9',
   ]);
   assert.deepEqual([...RulesBriefingData.PLAN_B_SEQUENCE], [
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
     'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9',
+    'F1', 'F2', 'F7', 'F8', 'F9',
   ]);
 
   assert.equal(RulesBriefingData.getStep('A4').prompt, 'Others → Revival');
@@ -236,6 +236,21 @@ test('Step sequences, exact labels, chapter mapping, and boundary enforcement', 
   assert.equal(RulesBriefingData.getNextStep('B6', 'plan-b'), 'D1');
   assert.equal(RulesBriefingData.getNextStep('D14', 'plan-a'), 'F1');
   assert.equal(RulesBriefingData.getNextStep('F9', 'plan-a'), null);
+});
+
+test('Finalists proceed directly to totals and old draw snapshots resume before the result', () => {
+  for (const plan of ['plan-a', 'plan-b']) {
+    assert.equal(RulesBriefingData.getNextStep('F2', plan), 'F7');
+    assert.equal(RulesBriefingData.getPreviousStep('F7', plan), 'F2');
+    for (const stepId of ['F3', 'F4', 'F5', 'F6']) {
+      assert.equal(RulesBriefingData.STEPS[stepId], undefined);
+      const state = createDefaultArcaeaState({ scene: 'rules-briefing' });
+      state.broadcast.briefing = { stepId, plan, seq: 2, startedAt: 1000 };
+      const restored = validateImport(state).broadcast.briefing;
+      assert.equal(restored.stepId, 'F2');
+      assert.equal(restored.settled, true);
+    }
+  }
 });
 
 test('DE skips draft and score cues in both plans and resumes legacy snapshots on the bracket', () => {
@@ -461,7 +476,6 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
   const fakeCtx = {
     board, BracketMap,
     title: esc, art: s => esc(s.art),
-    drawDemo: st => st.tournament.matches[0].songs.map(esc).join(''),
     podiumCards: st => st.derived.finalStandings.map(r => esc(r.playerId)).join(''),
     R: ScoreRules,
     M: {},

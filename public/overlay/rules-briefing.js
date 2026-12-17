@@ -1067,19 +1067,10 @@ window.RulesBriefing = (function () {
     const { top8, grandFinal: gf } = ctx.D.DE_FIXTURE;
     const winners = [gf.podium.first,gf.podium.second,gf.podium.third];
     const demo = {
-      library: Object.values(ctx.D.DEMO_CHARTS),
       qualifier: { players: top8 },
       event: { prizes: ['Champion','Runner-up','3rd Place'].map((label,i) => ({ label, prize: '#'+winners[i].checkInNo })) },
       derived: { finalStandings: winners.map((p,i) => ({ playerId:p.id, place:['1st','2nd','3rd'][i] })) },
     };
-    const lineup = [gf.candidateIds[gf.aud1Index], gf.candidateIds[gf.aud2Index], gf.hostTrackId];
-    const draw = [0,1,2,3].map(n => {
-      const match = {
-        id:'GF', isGrandFinal:true, players:[gf.p1.id,gf.p2.id], songs:lineup.slice(0,n),
-        songSelection:{ drawnPool:gf.candidateIds, hostRevealed:n===3 },
-      };
-      return ctx.drawDemo({ ...demo, tournament:{ matches:[match] } });
-    }).join('');
     return `<div class="rb-final">
       <div class="rb-duel">
         <h2>One match · No reset</h2>
@@ -1089,7 +1080,6 @@ window.RulesBriefing = (function () {
         </div>`).join('')}
         <div class="rb-third">3rd Place ${ctx.BracketMap.playerPlate(gf.podium.third)}</div>
       </div>
-      ${draw}
       <div class="rb-awards">${ctx.podiumCards(demo)}</div>
       ${buildOverviewDom(ctx,plan,true)}
     </div>`;
@@ -1098,10 +1088,10 @@ window.RulesBriefing = (function () {
   function applyGrandFinal(root, rb, id, t, ctx) {
     const clock = clockAt(id,t);
     const gf = ctx.D.DE_FIXTURE.grandFinal;
-    const join = phase(clock,2), draw = phase(clock,3,0,.72);
-    const duel = phase(clock,7,0,.44), award = phase(clock,8,0,.64), recap = phase(clock,9,0,.82);
+    const join = phase(clock,2);
+    const award = phase(clock,8,0,.64), recap = phase(clock,9,0,.82);
     rb.style.setProperty('--rb-light-weight', String(recap));
-    show(root.querySelector('.rb-duel'),1-draw+duel-award);
+    show(root.querySelector('.rb-duel'),1-award);
     show(root.querySelector('.rb-third'),phase(clock,1),24*(1-phase(clock,1)));
     show(root.querySelector('.rb-duel h2'),join);
     root.querySelectorAll('.rb-side').forEach((el,i) => {
@@ -1109,17 +1099,10 @@ window.RulesBriefing = (function () {
       el.style.transform = `translate(${dir*405*(1-join)}px,${dir*96*join}px)`;
       show(el.querySelector('h3'),1-join);
       const plate = el.querySelector('.bm-plate');
-      const count = phase(clock,7,.38,.76);
+      const count = phase(clock,7,.06,.76);
       plate.querySelector('output').textContent = count ? ctx.R.formatScore(Math.round((i ? gf.p2Total : gf.p1Total)*count)) : '';
       resultFlash(plate,i?'win':'out',(clock-6.75)/.47);
       plate.classList.toggle('bm-win',!!i && clock>=6.8);
-    });
-    root.querySelectorAll('.selection').forEach((el,i) => {
-      const enter = phase(clock,3+i,0,.72);
-      const leave = i===3 ? duel : phase(clock,4+i,0,.72);
-      show(el,enter-leave);
-      const focus = el.querySelector(i===3 ? '.draw-lineup' : '.jacket-frame');
-      focus.style.transform = `translateY(${(1-enter)*32}px) scale(${.965+.035*enter})`;
     });
     show(root.querySelector('.rb-awards'),award-recap,24*(1-award));
     root.querySelectorAll('.podium article').forEach((el,i) => {
@@ -1246,7 +1229,7 @@ window.RulesBriefing = (function () {
 
   function mount(viewport, st, ctx) {
     const token = ++prepareToken;
-    const urls = [...DE_BRACKET_ASSETS, ...Object.values(ctx.D.DEMO_CHARTS).map(song => song.art),
+    const urls = [...DE_BRACKET_ASSETS, ...ctx.D.PLAN_A_FIXTURE.stage1Charts.map(song => song.art), ...ctx.D.PLAN_A_FIXTURE.revivalCharts.map(song => song.art),
       '/assets/placeholders/partner-light.svg','/assets/placeholders/partner-conflict.svg'];
     preloadAssets(urls, token, () => {
       if (viewport.querySelector('.rb .bm')) ctx.BracketMap?.fit?.(viewport);
