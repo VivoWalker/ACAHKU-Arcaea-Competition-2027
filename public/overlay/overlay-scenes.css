@@ -763,7 +763,7 @@ img { display: block; object-fit: cover; }
 .draw-lineup .match-level {margin:8px auto 0}
 .draw-spec::before {content:"";position:absolute;left:50%;top:-6px;width:10px;height:10px;transform:rotate(45deg);background:white;border:1px solid #693973}
 .draw-wait {font-size:54px;padding:84px 0;background:linear-gradient(90deg,transparent,#241934cc,transparent)}
-#poolGrid {display:grid;grid-template-rows:repeat(8,98px)}
+#poolGrid,.rb-pool {display:grid;grid-template-rows:repeat(8,98px)}
 .draw-card {
   display:grid;grid-template-columns:68px 92px 1fr 144px 192px;align-items:center;
   position:relative;overflow:hidden;border:0;border-bottom:1px solid var(--divider);

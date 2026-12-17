@@ -202,7 +202,8 @@ function loadOverlayBriefingHarness() {
   ctx.globalThis = ctx;
   vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'public', 'overlay', 'bracket.js'), 'utf8'), ctx);
   vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'public', 'overlay', 'rules-briefing.js'), 'utf8'), ctx);
-  return { RulesBriefing: ctx.window.RulesBriefing, BracketMap: ctx.window.BracketMap, rafQueue };
+  vm.runInNewContext(fs.readFileSync(path.join(REPO_ROOT, 'public', 'overlay', 'standings.js'), 'utf8'), ctx);
+  return { RulesBriefing: ctx.RulesBriefing, BracketMap: ctx.BracketMap, board: ctx.StandingsBoard, rafQueue };
 }
 
 test('Step sequences, exact labels, chapter mapping, and boundary enforcement', () => {
@@ -455,9 +456,13 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
   live.tournament.matches[0].songSelection.hostPick = EVENT_CHARTS.find((c) => c.pool === 'host').id;
   const secretHostTitle = EVENT_CHARTS.find((c) => c.pool === 'host').title;
 
-  const { RulesBriefing } = loadOverlayBriefingHarness();
+  const { RulesBriefing, board, BracketMap } = loadOverlayBriefingHarness();
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fakeCtx = {
+    board, BracketMap,
+    title: esc, art: s => esc(s.art),
+    drawDemo: st => st.tournament.matches[0].songs.map(esc).join(''),
+    podiumCards: st => st.derived.finalStandings.map(r => esc(r.playerId)).join(''),
     R: ScoreRules,
     M: {},
     D: RulesBriefingData,
@@ -478,6 +483,16 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
         broadcast: { ...live.broadcast, briefing: { sessionId: 's1', plan, stepId, seq: 1, startedAt: 49_000, settled: true } },
       };
       const html = RulesBriefing.render(stStep, fakeCtx);
+      assert.doesNotMatch(html, /rb-prompt-|rb-ov-card|rb-bm-node|data-de-score|data-song-id/);
+      if (/^[AB]/.test(stepId)) {
+        assert.equal(html.match(/class="qs-row /g)?.length, 10);
+        assert.equal(html.match(/class="qs-cut"/g)?.length, plan === 'plan-a' ? 1 : 2);
+      }
+      if (/^[OF]/.test(stepId)) {
+        assert.match(html, /class="rb-route"/);
+        assert.match(html, /First loss/);
+        assert.match(html, /Second loss/);
+      }
       assert.equal(html.includes('RealSecretCompetitorX'), false);
       assert.equal(html.includes('RealSecretCompetitorY'), false);
       assert.equal(html.includes(secretHostTitle), false);
@@ -485,6 +500,17 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
       assert.doesNotMatch(html, /MC Prompt|MC line|PREVIEW · LOCAL REHEARSAL/i);
     }
   }
+});
+
+test('Shared standings reorder swaps a full-width row only while hidden and lands on its rank', () => {
+  const { board } = loadOverlayBriefingHarness();
+  const frame = (p, move) => board.rankFlight(2, p, move, 380, 152, true);
+  assert.equal(frame(0, 0).y, 380);
+  assert.equal(frame(0, 0).opacity, 1);
+  assert.equal(frame(.38, 0).opacity, 0);
+  assert.equal(frame(1, 1).y, 152);
+  assert.equal(frame(1, 1).opacity, 1);
+  assert.equal(board.rankFlight(2, .5, .5, 380, 152, false).y, 266);
 });
 
 test('HTTP guards, role restrictions, double-click prevention, state immutability, and session persistence', async (t) => {

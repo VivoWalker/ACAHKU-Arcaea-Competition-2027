@@ -141,6 +141,7 @@
       R, M,
       D: window.RulesBriefingData,
       BracketMap: window.BracketMap,
+      board: window.StandingsBoard, drawDemo: st => selection(st, true, true), podiumCards,
       esc, score, top, title, art, matchLevel,
       cfg, now,
     };
@@ -668,7 +669,7 @@
       <span>BPM ${esc(song.bpm)}</span><span>${esc(song.totalNotes)} NOTES</span></div>`;
   }
 
-  function selection(st, final = false) {
+  function selection(st, final = false, demo = false) {
     const m = match(st, final ? 'GF' : undefined);
     const sel = m.songSelection;
     const spin = !final && st.broadcast.roulette?.active ? st.broadcast.roulette : null;
@@ -677,10 +678,10 @@
     const bans = [sel.p1Ban, sel.p2Ban];
     const picks = m.songs.slice(0, 2);
     const secret = songAt(st, m, 2);
-    const playing = window.StudioMedia?.previewSongId?.();
+    const playing = demo ? null : window.StudioMedia?.previewSongId?.();
     const preview = sel.preview?.ids;
     const latest = (preview?.includes(playing) ? playing : preview?.at(-1)) || picks[1] || picks[0] || bans[1] || bans[0];
-    const active = songs.find(s => s && s.id === (selectedSongId || latest)) || songs[0];
+    const active = songs.find(s => s && s.id === ((!demo && selectedSongId) || latest)) || songs[0];
     const card = (s, i) => {
       const ban = s ? bans.indexOf(s.id) : -1;
       const pick = s ? picks.indexOf(s.id) : -1;
@@ -688,14 +689,14 @@
       const status = ban >= 0 ? 'BAN' : pick >= 0 ? 'PICK' : '';
       const badge = m.isGrandFinal ? 'A' + (side + 1) : player(st, m.players[side])?.checkInNo ?? '—';
       const focused = s && !spin && active === s;
-      return `<button class="draw-card ${ban >= 0 ? 'banned' : ''} ${focused ? 'focused' : ''}"
-        data-song-id="${esc(s?.id || '')}" ${spin || !s ? 'disabled' : ''}>
+      return `<${demo ? 'div' : 'button'} class="draw-card ${ban >= 0 ? 'banned' : ''} ${focused ? 'focused' : ''}"
+        ${demo ? '' : `data-song-id="${esc(s?.id || '')}"`} ${spin || !s ? 'disabled' : ''}>
         <i>0${i + 1}</i>
         <div class="draw-art">${s ? art(s) : '◇'}</div>
         <div>${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p></div>
         ${compactLevel(s)}
         ${status ? `<div class="draw-status side-${side}"><b>${esc(badge)}</b>${status}</div>` : '<div class="draw-blank"></div>'}
-      </button>`;
+      </${demo ? 'div' : 'button'}>`;
     };
     const playerPanel = (id, i) => {
       const p = player(st, id);
@@ -711,15 +712,15 @@
     };
     const heading = spin ? spin.label : m.isGrandFinal ? 'Audience Selection' : 'Song Selection';
     const lineup = secret && picks.every(Boolean) && !spin;
-    return `${top(st, heading, m.title)}
-      <section class="selection" data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
+    return `${demo ? '' : top(st, heading, m.title)}
+      <section class="selection"${demo ? ' inert' : ''} data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
         <div class="draw-main">
           <aside class="focus-chart">${active ? focusChart(active) : '<div class="draw-wait">Awaiting draw</div>'}</aside>
-          <div id="poolGrid">${Array.from({ length: 8 }, (_, i) => card(songs[i], i)).join('')}</div>
+          <div ${demo ? 'class="rb-pool"' : 'id="poolGrid"'}>${Array.from({ length: 8 }, (_, i) => card(songs[i], i)).join('')}</div>
         </div>
         <footer class="draw-footer">
           ${playerPanel(m.players[0], 0)}
-          <div class="draw-lock">${secret ? art(secret) : '<b></b>'}<span>${esc(secret?.title || 'Secret Track')}</span></div>
+          <div class="draw-lock">${secret ? art(secret) : '<b></b>'}<span>${esc(secret?.title || (demo ? 'Host Pick' : 'Secret Track'))}</span></div>
           ${playerPanel(m.players[1], 1)}
         </footer>
         ${lineup ? `<div class="draw-lineup">${m.songs.map((id, i) => {
@@ -916,11 +917,9 @@
     }
   });
 
-  function podium(st) {
+  function podiumCards(st) {
     const standings = st.derived.finalStandings;
-    return `${top(st, 'Final standings')}
-      <section class="awards">
-        <div class="podium">
+    return `<div class="podium">
           ${[2, 1, 3].map(place => {
             const entry = standings.find(row => row.place === ['1st', '2nd', '3rd'][place - 1]);
             const p = player(st, entry?.playerId);
@@ -932,7 +931,14 @@
               <p>${esc(prize?.prize)}</p>
             </article>`;
           }).join('')}
-        </div>
+        </div>`;
+  }
+
+  function podium(st) {
+    const standings = st.derived.finalStandings;
+    return `${top(st, 'Final standings')}
+      <section class="awards">
+        ${podiumCards(st)}
         <h2>Double Elimination <small>Top 8</small></h2>
         <div class="finalists">
           ${st.qualifier.seededTop8.map(row => {
@@ -1137,7 +1143,7 @@
     }
     if (renderedScene === 'rules-briefing' && viewport.querySelector('.rb')) {
       const chapId = window.RulesBriefingData?.getChapter(effState.broadcast?.briefing?.stepId || 'O1')?.id || 'overview';
-      if (viewport.querySelector('.rb').dataset.chapter === chapId) {
+      if (window.RulesBriefing?.sync) {
         window.RulesBriefing.sync(viewport, effState, briefingContext());
         lastBriefingChapter = chapId;
         renderedHtml = `rules-briefing:${chapId}:${effState.broadcast?.briefing?.plan || ''}`;
@@ -1160,7 +1166,7 @@
       if (renderedScene === 'bracket' || (renderedScene === 'rules-briefing' && viewport.querySelector('.bm'))) {
         window.BracketMap?.fit(viewport);
       }
-      animateSelection();
+      if (renderedScene !== 'rules-briefing') animateSelection();
       renderedHtml = html;
     }
     if (renderedScene === 'qualifier-waiting') window.QualifierWaiting.mount(viewport, waitingContext());
