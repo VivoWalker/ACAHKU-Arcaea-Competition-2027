@@ -95,7 +95,7 @@
 }
 
 
-.rb h2,.rb h3 {margin:0;font:400 38px var(--arc-font-ui)}
+.rb :where(.rb-route,.rb-qual,.rb-duel) :is(h2,h3) {margin:0;font:400 38px var(--arc-font-ui)}
 .rb-route,.rb-route svg,.rb-qual,.rb-final,.rb-duel {position:absolute;inset:0}
 .rb-route {color:#382143}
 .rb-route [data-ov-node] {position:absolute;text-align:center}
@@ -158,7 +158,11 @@
 .rb-side .bm-plate::after {box-shadow:inset 0 0 0 80px var(--result-fill,transparent)}
 .rb-third {position:absolute;top:822px;left:780px;width:360px;font-size:28px}
 .rb-third .bm-plate {margin-top:16px}
-.rb-awards {position:absolute;top:240px;left:140px;right:140px}
+.rb[data-chapter="grand-final"] .rb-topbar-wrap {opacity:calc(1 - var(--standings-opacity,0))}
+.rb-awards {
+  position:absolute;inset:0;color:white;font:500 27px/1.3 var(--broadcast-font);
+  background:var(--haze),var(--scenery) center 65% / cover,var(--arc-theme-bg);
+}
 
 .rb-route [data-ov-node=de] h2::before {display:none}
 .rb-route .qs-player {gap:13px;padding-left:12px}
@@ -176,7 +180,6 @@
 .rb-route .qs-row output {padding-right:14px}
 .rb-route .qs-row .qs-player b::before {inset:9px}
 .rb-route .qs-row .qs-player .title {padding-right:0;line-height:1.5}
-.rb-awards .podium .title {line-height:1.45}
 .rb-final-trails {position:absolute;inset:0;fill:none;stroke:#56dcff;stroke-width:4}
 .rb-final-trails circle {fill:#91f8ff;stroke:white;stroke-width:2;filter:drop-shadow(0 0 8px #35c6ff)}
 .rb-side h3 {height:38px;line-height:38px}

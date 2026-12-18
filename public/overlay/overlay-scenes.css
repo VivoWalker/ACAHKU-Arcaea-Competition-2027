@@ -729,7 +729,7 @@ img { display: block; object-fit: cover; }
 
 #canvas:is([data-scene="double-elimination-waiting"],[data-scene="double-elimination-processing"],
   [data-scene="double-elimination-tiebreak-announcement"],[data-scene="song-selection"],
-  [data-scene="grand-final-announcement"],[data-scene="grand-final-video"],[data-scene="final-standings"]) {
+  [data-scene="grand-final-announcement"],[data-scene="grand-final-video"],[data-scene="final-standings"]), #canvas .rb-awards {
   --scenery:url('/assets/arcaea/bg/bg_select_dark.jpg');
   --haze:linear-gradient(110deg,#17112e66,#33244166,#1b112c99);
   --muted:#ded2ed;

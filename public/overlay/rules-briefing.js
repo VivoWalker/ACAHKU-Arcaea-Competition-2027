@@ -1063,13 +1063,17 @@ window.RulesBriefing = (function () {
   }
 
   // ===================== CHAPTER 4: GRAND FINAL (F1-F9) =====================
-  function buildGrandFinalDom(ctx, plan) {
+  function buildGrandFinalDom(ctx, plan, eventTitle) {
     const { top8, grandFinal: gf } = ctx.D.DE_FIXTURE;
     const winners = [gf.podium.first,gf.podium.second,gf.podium.third];
+    const places = { 'L-R3': '4th', 'L-R2': '5th\u20136th', 'L-R1': '7th\u20138th' };
+    const eliminated = ctx.D.DE_FIXTURE.matches.filter(m => places[m.round]).map(m => ({
+      place: places[m.round], playerId: top8.find(p => p.seed === m.loserSeed).id,
+    }));
     const demo = {
-      qualifier: { players: top8 },
-      event: { prizes: ['Champion','Runner-up','3rd Place'].map((label,i) => ({ label, prize: '#'+winners[i].checkInNo })) },
-      derived: { finalStandings: winners.map((p,i) => ({ playerId:p.id, place:['1st','2nd','3rd'][i] })) },
+      qualifier: { players: top8, seededTop8: top8.map(p => ({ playerId: p.id })) },
+      event: { title: eventTitle, prizes: ['Champion','Runner-up','3rd Place'].map((label,i) => ({ label, prize: '#'+winners[i].checkInNo })) },
+      derived: { finalStandings: winners.map((p,i) => ({ playerId:p.id, place:['1st','2nd','3rd'][i] })).concat(eliminated) },
     };
     return `<div class="rb-final">
       <div class="rb-duel bm-scrub">
@@ -1086,7 +1090,7 @@ window.RulesBriefing = (function () {
         </div>`).join('')}
         <div class="rb-third">3rd Place ${ctx.BracketMap.playerPlate(gf.podium.third)}</div>
       </div>
-      <div class="rb-awards">${ctx.podiumCards(demo)}</div>
+      <div class="rb-awards">${ctx.podium(demo)}</div>
       ${buildOverviewDom(ctx,plan,true)}
     </div>`;
   }
@@ -1127,7 +1131,15 @@ window.RulesBriefing = (function () {
       resultFlash(plate,i?'win':'out',(clock-6.69)/.38);
       plate.classList.toggle('bm-win',!!i && clock>=6.8);
     });
-    show(root.querySelector('.rb-awards'),1-recap,-24*recap);
+    const standings = phase(clock,8,.1,.42)*(1-recap);
+    rb.style.setProperty('--standings-opacity',String(standings));
+    show(root.querySelector('.rb-awards'),standings);
+    show(root.querySelector('.awards h2'),phase(clock,8,.45,.68));
+    root.querySelectorAll('.finalists > div').forEach((el,i) => {
+      const start = .56 + .03*i;
+      const p = phase(clock,8,start,start+.21);
+      show(el,p,20*(1-p));
+    });
     root.querySelectorAll('.podium article').forEach((el,i) => {
       const start = [.34,.55,.14][i];
       const p = phase(clock,8,start,start+.39);
@@ -1230,7 +1242,7 @@ window.RulesBriefing = (function () {
       return buildQualifiers(ctx, stepId.startsWith('B'));
     }
     if (chapter.id === 'double-elimination') return buildDoubleElimDom(ctx);
-    return buildGrandFinalDom(ctx, plan);
+    return buildGrandFinalDom(ctx, plan, st.event.title);
   }
 
   function render(st, ctx) {

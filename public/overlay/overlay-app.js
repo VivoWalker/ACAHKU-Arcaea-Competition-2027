@@ -141,7 +141,7 @@
       R, M,
       D: window.RulesBriefingData,
       BracketMap: window.BracketMap,
-      board: window.StandingsBoard, podiumCards,
+      board: window.StandingsBoard, podium,
       esc, score, top, title, art, matchLevel,
       cfg, now,
     };

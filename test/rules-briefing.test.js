@@ -476,7 +476,13 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
   const fakeCtx = {
     board, BracketMap,
     title: esc, art: s => esc(s.art),
-    podiumCards: st => st.derived.finalStandings.map(r => esc(r.playerId)).join(''),
+    podium: st => {
+      const byId = new Map(st.derived.finalStandings.map(r => [r.playerId, r.place]));
+      assert.equal(byId.size, 8);
+      assert.deepEqual(Array.from(st.qualifier.seededTop8, r => byId.get(r.playerId)),
+        ['4th','2nd','3rd','1st','7th\u20138th','5th\u20136th','7th\u20138th','5th\u20136th']);
+      return st.qualifier.players.map(p => esc(p.name)).join('');
+    },
     R: ScoreRules,
     M: {},
     D: RulesBriefingData,
