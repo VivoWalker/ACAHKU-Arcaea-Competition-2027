@@ -1087,9 +1087,9 @@ window.RulesBriefing = (function () {
             <circle r="7"/>
           </g>`).join('')}
         </svg>
-        ${[gf.p1,gf.p2].map((p,i) => `<div class="rb-side">
-          <h3>${i ? 'Losers' : 'Winners'} Bracket</h3>
-          ${ctx.BracketMap.playerPlate(p,'','',`data-finalist="${i}"`)}
+        ${['Winners', 'Losers'].map((side,i) => `<div class="rb-side">
+          <h3>${side} Bracket</h3>
+          ${ctx.BracketMap.playerPlate({ name: 'TBD' },'','',`data-finalist="${i}"`)}
         </div>`).join('')}
         <div class="rb-third">3rd Place ${ctx.BracketMap.playerPlate(gf.podium.third)}</div>
       </div>
@@ -1116,6 +1116,14 @@ window.RulesBriefing = (function () {
       const local = (clock-start)/.55;
       const travel = glide(local,.21,.62);
       const plate = el.querySelector('.bm-plate');
+      // Swap identity while the source is folded. Reverse seeks restore the placeholder.
+      const finalist = local >= .30 ? (i ? gf.p2 : gf.p1) : null;
+      const badge = plate.querySelector('b');
+      const name = plate.querySelector('span');
+      const number = String(finalist?.checkInNo ?? '');
+      const label = finalist?.name || 'TBD';
+      if (badge.textContent !== number) badge.textContent = number;
+      if (name.textContent !== label) name.textContent = label;
       const path = trails[i].querySelector('path');
       const dot = trails[i].querySelector('circle');
       const point = path.getPointAtLength(path.getTotalLength()*travel);
@@ -1293,7 +1301,8 @@ window.RulesBriefing = (function () {
     const plan = resolvePlan(st, ctx.D) || '';
     const chapter = ctx.D.getChapter(stepId);
     const currentStagePlan = rb?.dataset.plan || '';
-    if (!rb || rb.dataset.chapter !== chapter.id || (chapter.id === 'qualifiers' && plan && currentStagePlan !== plan)) {
+    const planChanged = currentStagePlan !== plan && ['qualifiers', 'grand-final'].includes(chapter.id);
+    if (!rb || rb.dataset.chapter !== chapter.id || planChanged) {
       stop();
       const stageEl = rb?.querySelector('.rb-stage');
       if (rb && stageEl && typeof stageEl.innerHTML === 'string' && prevRenderChapter === rb.dataset.chapter) {

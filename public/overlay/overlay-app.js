@@ -989,6 +989,7 @@
     return {
       ...st,
       scene: 'rules-briefing',
+      derived: { ...st.derived, briefingLockedPlan: null },
       broadcast: {
         ...st.broadcast,
         briefing: previewBriefingOverride.briefing,
@@ -1223,7 +1224,11 @@
     }
     currentState = st;
     clockOffset = (st.serverNow || Date.now()) - Date.now();
+    renderSnapshot(st, previous);
+  }
 
+  // Local preview messages carry no new server timestamp.
+  function renderSnapshot(st, previous) {
     const eff = effectiveStateForRender(st);
     const prevEff = previous ? effectiveStateForRender(previous) : null;
     const scene = pinnedScene || eff.scene || 'start';
@@ -1329,11 +1334,11 @@
         refresh();
       } else if (event.data?.type === 'briefing-preview') {
         previewBriefingOverride = event.data;
-        if (currentState) applyState(currentState);
+        if (currentState) renderSnapshot(currentState, currentState);
         else refresh();
       } else if (event.data?.type === 'briefing-preview-exit') {
         previewBriefingOverride = null;
-        if (currentState) applyState(currentState);
+        if (currentState) renderSnapshot(currentState, currentState);
         refresh();
       }
     });

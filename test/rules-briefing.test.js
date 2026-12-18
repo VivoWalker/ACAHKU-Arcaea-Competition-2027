@@ -269,6 +269,60 @@ test('DE skips draft and score cues in both plans and resumes legacy snapshots o
   }
 });
 
+test('Preview messages reuse the running clock and isolate the Program plan', () => {
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'public/overlay/overlay-app.js'), 'utf8');
+  const parent = {};
+  const origin = 'http://localhost';
+  let message;
+  const state = { broadcast: {}, derived: { briefingLockedPlan: 'plan-a' }, serverNow: 1000 };
+  const frames = [];
+  const context = {
+    currentState: state, previewBriefingOverride: null, location: { origin },
+    window: { parent, addEventListener: (_, fn) => { message = fn; } },
+    query: new URLSearchParams('preview=1'), refresh() {},
+    applyState() { assert.fail('A local redraw must not resync from the old serverNow'); },
+    renderSnapshot(st) { frames.push(context.effectiveStateForRender(st)); },
+  };
+  const listener = code.indexOf("window.addEventListener('message',");
+  vm.runInNewContext(code.slice(code.indexOf('function effectiveStateForRender('), code.indexOf('function updateCountdown(')) +
+    code.slice(listener, code.indexOf('    });', listener) + 7), context);
+  for (const type of ['briefing-preview', 'briefing-preview', 'briefing-preview-exit']) {
+    message({ source: parent, origin, data: { type, briefing: { plan: 'plan-b' } } });
+  }
+  assert.equal(frames[0].derived.briefingLockedPlan, null);
+  assert.equal(frames[1].broadcast.briefing.plan, 'plan-b');
+  assert.equal(frames[2], state);
+  assert.equal(state.derived.briefingLockedPlan, 'plan-a');
+});
+
+test('Setup changes and restored snapshots keep paging on the active qualifier route', () => {
+  for (const [before, after, first] of [['plan-a', 'plan-b', 'B1'], ['plan-b', 'plan-a', 'A1']]) {
+    let state = createDefaultArcaeaState();
+    const act = (type, payload) => { state = applyAction(state, { type, ...payload }, { now: 9000 }); };
+    act('set-qualifier-plan', { plan: before });
+    act('take-cue', { scene: 'rules-briefing' });
+    for (let i = 0; i < 3; i++) act('briefing-action', { action: 'next' });
+    const old = state.broadcast.briefing;
+    act('set-qualifier-plan', { plan: after });
+    assert.deepEqual(state.broadcast.briefing, {
+      ...old, stepId: first, seq: old.seq + 1, plan: after, startedAt: 9000, settled: false,
+    });
+    const stale = structuredClone(state);
+    stale.broadcast.briefing = old;
+    const recovered = validateImport(stale).broadcast.briefing;
+    assert.equal(recovered.stepId, first);
+    assert.equal(recovered.settled, true);
+    assert.equal(stale.broadcast.briefing.plan, before);
+    act('briefing-action', { action: 'prev' });
+    assert.equal(state.broadcast.briefing.stepId, 'O2');
+    act('briefing-action', { action: 'next' });
+    assert.equal(state.broadcast.briefing.stepId, first);
+    act('set-qualifier-plan', { plan: 'auto' });
+    assert.equal(state.broadcast.briefing.planLocked, false);
+    assert.equal(state.broadcast.briefing.plan, after);
+  }
+});
+
 test('Empty auto roster stays unconfirmed; briefing confirmation never writes qualifier.plan', () => {
   let state = createDefaultArcaeaState({ scene: 'start' });
   assert.equal(state.qualifier.plan, 'auto');
@@ -534,6 +588,35 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
         assert.match(html, /class="rb-route"/);
         assert.match(html, /First loss/);
         assert.match(html, /Second loss/);
+      }
+      if (stepId === 'F1') {
+        const viewport = parseFakeDom('<main>' + html + '</main>');
+        for (const path of viewport.querySelectorAll('.rb-final-trails path')) {
+          path.getTotalLength = () => 1;
+          path.getPointAtLength = () => ({ x: 0, y: 0 });
+        }
+        const finalists = () => viewport.querySelectorAll('.rb-side .bm-plate').map(plate =>
+          [plate.querySelector('b').textContent, plate.querySelector('span').textContent]);
+        const hidden = [['', 'TBD'], ['', 'TBD']];
+        assert.deepEqual(finalists(), hidden);
+        for (const id of ['F2', 'F1', 'F1']) {
+          stStep.broadcast.briefing.stepId = id;
+          RulesBriefing.sync(viewport, stStep, fakeCtx);
+          assert.deepEqual(finalists(), id === 'F1' ? hidden : [['11', 'Ember'], ['8', 'Hekiru']]);
+        }
+      }
+      if (stepId === 'F9') {
+        const viewport = parseFakeDom('<main>' + html + '</main>');
+        for (const path of viewport.querySelectorAll('.rb-final-trails path')) {
+          path.getTotalLength = () => 1;
+          path.getPointAtLength = () => ({ x: 0, y: 0 });
+        }
+        stStep.broadcast.briefing.plan = plan === 'plan-a' ? 'plan-b' : 'plan-a';
+        RulesBriefing.sync(viewport, stStep, fakeCtx);
+        const rebuilt = viewport.querySelector('.rb-stage').innerHTML;
+        const expected = RulesBriefing.render(stStep, fakeCtx);
+        assert.ok(rebuilt.length > 0 && expected.includes(rebuilt));
+        assert.ok(!html.includes(rebuilt));
       }
       assert.equal(html.includes('RealSecretCompetitorX'), false);
       assert.equal(html.includes('RealSecretCompetitorY'), false);
