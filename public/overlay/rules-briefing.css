@@ -161,7 +161,6 @@
 .rb[data-chapter="grand-final"] .rb-topbar-wrap {opacity:calc(1 - var(--standings-opacity,0))}
 .rb-awards {
   position:absolute;inset:0;color:white;font:500 27px/1.3 var(--broadcast-font);
-  background:var(--haze),var(--scenery) center 65% / cover,var(--arc-theme-bg);
 }
 
 .rb-route [data-ov-node=de] h2::before {display:none}

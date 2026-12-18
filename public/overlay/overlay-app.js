@@ -21,9 +21,7 @@
   const chart = (st, id) => st.library.find((s) => s.id === id);
   const match = (st, id = st.tournament.currentMatchId) => st.tournament.matches.find((m) => m.id === id) || st.tournament.matches[0];
   const title = (text) => `<strong class="title">${esc(text)}</strong>`;
-  const side = (i) => i === 0 ? 'light' : 'conflict';
   const art = (s) => `<img class="jacket" alt="" src="${esc(s?.art || '/assets/placeholders/jacket-conflict.svg')}">`;
-  const portrait = (p, i) => `<img class="portrait" alt="" src="${esc(p?.portrait || '/assets/placeholders/partner-' + side(i) + '.svg')}">`;
   const ptt = (p) => p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2);
   const difficultyNames = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
   const songAt = (st, m, i) => i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]);
@@ -141,7 +139,7 @@
       R, M,
       D: window.RulesBriefingData,
       BracketMap: window.BracketMap,
-      board: window.StandingsBoard, podium,
+      board: window.StandingsBoard, podium, fitLabels: fitMatchLabels,
       esc, score, top, title, art, matchLevel,
       cfg, now,
     };
@@ -584,6 +582,7 @@
   function fitMatchLabels() {
     for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
+      '.awards .title, [data-scene="final-standings"] .arc-topbar > *, .rb-awards .arc-topbar > *, ' +
       '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
@@ -917,35 +916,29 @@
     }
   });
 
-  function podiumCards(st) {
-    const standings = st.derived.finalStandings;
-    return `<div class="podium">
-          ${[2, 1, 3].map(place => {
-            const entry = standings.find(row => row.place === ['1st', '2nd', '3rd'][place - 1]);
-            const p = player(st, entry?.playerId);
-            const prize = st.event.prizes[place - 1];
-            return `<article class="place-${place}">
-              ${portrait(p, place % 2)}
-              <span>${esc(prize?.label || '#' + place)}</span>
-              ${title(p?.name || 'TBD')}
-              <p>${esc(prize?.prize)}</p>
-            </article>`;
-          }).join('')}
-        </div>`;
-  }
-
   function podium(st) {
     const standings = st.derived.finalStandings;
-    return `${top(st, 'Final standings')}
+    const person = entry => {
+      const p = entry && player(st, entry.playerId);
+      return `<div class="award-person">${p ? `<b>${esc(checkIn(p))}</b>` : ''}${title(p?.name || 'TBD')}</div>`;
+    };
+    const group = (place, count) => {
+      const rows = standings.filter(row => row.place === place);
+      return `<article>
+        <div class="award-place-label">${place}</div>
+        <div>${Array.from({ length: count }, (_, i) => person(rows[i])).join('')}
+        </div>
+      </article>`;
+    };
+    return `${top(st, 'Final Standings', 'Double Elimination')}
       <section class="awards">
-        ${podiumCards(st)}
-        <h2>Double Elimination <small>Top 8</small></h2>
-        <div class="finalists">
-          ${st.qualifier.seededTop8.map(row => {
-            const standing = standings.find(s => s.playerId === row.playerId);
-            const p = player(st, row.playerId);
-            return `<div><b>${esc(standing?.place || '—')}</b>${title(p ? checkIn(p) + ' ' + p.name : 'TBD')}</div>`;
-          }).join('')}
+        <div class="award-champion">
+          <div class="award-label">${title(st.event.prizes[0]?.label || 'Champion')}</div>
+          ${person(standings.find(row => row.place === '1st'))}
+        </div>
+        <div class="award-places">
+          ${group('2nd', 1)}${group('3rd', 1)}
+          ${group('4th', 1)}${group('5th–6th', 2)}${group('7th–8th', 2)}
         </div>
       </section>`;
   }
@@ -1162,7 +1155,7 @@
       stopLobbyMotion();
       stopBriefingMotion();
       viewport.innerHTML = html;
-      if (['qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (['final-standings', 'qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
       if (renderedScene === 'bracket' || (renderedScene === 'rules-briefing' && viewport.querySelector('.bm'))) {
         window.BracketMap?.fit(viewport);
       }

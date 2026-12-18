@@ -1134,16 +1134,18 @@ window.RulesBriefing = (function () {
     const standings = phase(clock,8,.1,.42)*(1-recap);
     rb.style.setProperty('--standings-opacity',String(standings));
     show(root.querySelector('.rb-awards'),standings);
-    show(root.querySelector('.awards h2'),phase(clock,8,.45,.68));
-    root.querySelectorAll('.finalists > div').forEach((el,i) => {
-      const start = .56 + .03*i;
-      const p = phase(clock,8,start,start+.21);
-      show(el,p,20*(1-p));
-    });
-    root.querySelectorAll('.podium article').forEach((el,i) => {
-      const start = [.34,.55,.14][i];
-      const p = phase(clock,8,start,start+.39);
-      show(el,p,68*(1-p));
+    // Use the same Light awards view as the on-air Final Standings scene.
+    // Only its reveal timing belongs to the briefing.
+    const champion = root.querySelector('.award-champion .award-person');
+    const championLabel = root.querySelector('.award-champion .award-label');
+    const winner = phase(clock,8,.54,.96);
+    show(championLabel,phase(clock,8,.39,.69));
+    show(champion,winner,32*(1-winner));
+    root.querySelectorAll('.award-places article').forEach((el,i) => {
+      const start = .18 + .10*i;
+      const p = phase(clock,8,start,start+.27);
+      show(el,p);
+      el.style.transform = `translateX(${34*(1-p)}px)`;
     });
     const route = root.querySelector('.rb-route');
     show(route,phase(clock,9,.10,.39));
@@ -1274,11 +1276,12 @@ window.RulesBriefing = (function () {
   function mount(viewport, st, ctx) {
     const token = ++prepareToken;
     const urls = [...DE_BRACKET_ASSETS, ...ctx.D.PLAN_A_FIXTURE.stage1Charts.map(song => song.art), ...ctx.D.PLAN_A_FIXTURE.revivalCharts.map(song => song.art),
-      '/assets/placeholders/partner-light.svg','/assets/placeholders/partner-conflict.svg'];
+      '/assets/standby/framed-illustration.png'];
     preloadAssets(urls, token, () => {
       if (viewport.querySelector('.rb .bm')) ctx.BracketMap?.fit?.(viewport);
     });
     if (viewport.querySelector('.rb .bm')) ctx.BracketMap?.fit?.(viewport);
+    if (viewport.querySelector('.rb-awards')) ctx.fitLabels?.();
     startMotionLoop(viewport, st, ctx);
   }
 

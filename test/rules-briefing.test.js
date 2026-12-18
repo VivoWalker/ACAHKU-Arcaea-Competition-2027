@@ -473,6 +473,21 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
 
   const { RulesBriefing, board, BracketMap } = loadOverlayBriefingHarness();
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Exercise the production final-standings renderer with the same demo state.
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'public/overlay/overlay-app.js'), 'utf8');
+  const podiumSource = code.slice(code.indexOf('  function podium(st)'), code.indexOf('  function sceneHtml'));
+  const officialPodium = vm.runInNewContext(podiumSource + '\npodium', {
+    esc, title: text => `<strong class="title">${esc(text)}</strong>`,
+    player: (st, id) => st.qualifier.players.find(p => p.id === id),
+    checkIn: p => '#' + p.checkInNo,
+    top: (_st, title, detail) => `<header>${esc(title)} ${esc(detail)}</header>`,
+  });
+  const emptyStandings = officialPodium({
+    derived: { finalStandings: [] }, qualifier: { players: [] },
+    event: { prizes: [{ label: 'Champion', prize: 'Hidden Prize' }] },
+  });
+  assert.equal(emptyStandings.match(/>TBD</g)?.length, 8);
+  assert.doesNotMatch(emptyStandings, /Hidden Prize/);
   const fakeCtx = {
     board, BracketMap,
     title: esc, art: s => esc(s.art),
@@ -481,7 +496,14 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
       assert.equal(byId.size, 8);
       assert.deepEqual(Array.from(st.qualifier.seededTop8, r => byId.get(r.playerId)),
         ['4th','2nd','3rd','1st','7th\u20138th','5th\u20136th','7th\u20138th','5th\u20136th']);
-      return st.qualifier.players.map(p => esc(p.name)).join('');
+      const markup = officialPodium(st);
+      assert.match(markup, /class="award-champion"/);
+      assert.match(markup, /class="award-places"/);
+      assert.equal(markup.match(/class="award-person"/g)?.length, 8);
+      assert.equal(markup.match(/class="award-place-label"/g)?.length, 5);
+      assert.doesNotMatch(markup, /class="podium"|class="finalists"|>TBD</);
+      assert.match(markup, /class="award-champion"[\s\S]*?#8[\s\S]*?Hekiru/);
+      return markup;
     },
     R: ScoreRules,
     M: {},
