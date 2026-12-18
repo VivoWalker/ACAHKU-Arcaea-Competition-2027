@@ -86,9 +86,56 @@
     </section>`;
   }
 
+  let pending = false;
+
+  function renderBriefing() {
+    const data = window.RulesBriefingData;
+    const { stepId, plan } = state.broadcast.briefing;
+    const activePlan = state.derived.briefingLockedPlan || plan;
+    const step = data.getStep(stepId);
+    const page = data.getStepIndex(stepId, activePlan) + 1;
+    const previous = data.getPreviousStep(stepId, activePlan);
+    const next = data.getNextStep(stepId, activePlan);
+    const hint = next ? '' : activePlan ? 'End of briefing. The director starts Qualifiers.'
+      : 'Waiting for the director to confirm Plan A or B.';
+    root.innerHTML = `<section class="host-briefing">
+      <div class="host-page"><strong>${esc(data.getChapter(stepId).label)}</strong>
+        <span>Page ${page}${activePlan ? ' / ' + data.getStepSequence(activePlan).length : ''}</span></div>
+      <div aria-live="polite" aria-atomic="true">
+        <h2>${esc(step.prompt)}</h2>
+        <p>${esc(step.mcCue)}</p>
+      </div>
+      <div class="host-turn">
+        ${hint ? `<small>${hint}</small>` : ''}
+        <button type="button" data-turn="prev"${!previous || pending ? ' disabled' : ''}>← Previous</button>
+        <button type="button" data-turn="next"${!next || pending ? ' disabled' : ''}>Next →</button>
+      </div>
+    </section>`;
+  }
+
+  root.addEventListener('click', async event => {
+    const button = event.target.closest('button[data-turn]');
+    if (!button || button.disabled || pending || state.scene !== 'rules-briefing') return;
+    pending = true;
+    root.querySelectorAll('[data-turn]').forEach(el => { el.disabled = true; });
+    try {
+      receive(await window.StudioStaff.post('host', 'briefing-action', {
+        action: button.dataset.turn, fromStepId: state.broadcast.briefing.stepId, expectedRevision: state.revision,
+      }));
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      pending = false;
+      if (state.scene === 'rules-briefing') renderBriefing();
+    }
+  });
+
   function receive(next) {
     if (state && state.revision >= next.revision) return;
     state = next;
+    const briefing = state.scene === 'rules-briefing' && !!state.broadcast.briefing;
+    document.body.classList.toggle('show-briefing', briefing);
+    if (briefing) return renderBriefing();
     const { qualifier: q, derived, tournament, event } = state;
     const match = tournament.matches.find((m) => m.id === tournament.currentMatchId) || tournament.matches[0];
     const round = derived.activeRound;

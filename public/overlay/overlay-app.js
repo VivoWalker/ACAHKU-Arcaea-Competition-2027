@@ -134,6 +134,25 @@
     return window.QualifierWaiting.render(st, waitingContext());
   }
 
+  function briefingContext() {
+    return {
+      R, M,
+      D: window.RulesBriefingData,
+      BracketMap: window.BracketMap,
+      board: window.StandingsBoard, podium, fitLabels: fitMatchLabels,
+      esc, score, top, title, art, matchLevel,
+      cfg, now,
+    };
+  }
+
+  function stopBriefingMotion() {
+    window.RulesBriefing?.stop();
+  }
+
+  function rulesBriefing(st) {
+    return window.RulesBriefing.render(st, briefingContext());
+  }
+
   function qualifierMatch(st) {
     const { group, round, songs, slot } = qualifierInfo(st);
     const frames = st.broadcast.showCaptureFrames !== false;
@@ -563,7 +582,7 @@
   function fitMatchLabels() {
     for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
-      '.awards .title, [data-scene="final-standings"] .arc-topbar > *, ' +
+      '.awards .title, [data-scene="final-standings"] .arc-topbar > *, .rb-awards .arc-topbar > *, ' +
       '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
@@ -892,7 +911,9 @@
 
   let bracketCue = null;
   document.fonts.addEventListener('loadingdone', () => {
-    if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
+    if (renderedScene === 'bracket' || renderedScene === 'rules-briefing') {
+      window.BracketMap?.fit(viewport);
+    }
   });
 
   function podium(st) {
@@ -924,6 +945,7 @@
 
   function sceneHtml(st, scene) {
     switch (scene) {
+      case 'rules-briefing': return rulesBriefing(st);
       case 'intermission': return standby(st, true);
       case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle);
       case 'qualifier-standings': return standings(st);
@@ -954,11 +976,27 @@
   let renderedScene = null;
   let renderedHtml = '';
   let targetScene = null;
+  let previewBriefingOverride = null;
+  let lastBriefingChapter = null;
   let clockOffset = 0;
   let countdownTimer;
   let rouletteTimer;
   const transition = M.createTransitionFSM();
   const now = () => Date.now() + clockOffset;
+
+  function effectiveStateForRender(st) {
+    if (!st || !previewBriefingOverride || query.get('preview') !== '1' || window.parent === window) return st;
+    return {
+      ...st,
+      scene: 'rules-briefing',
+      derived: { ...st.derived, briefingLockedPlan: null },
+      broadcast: {
+        ...st.broadcast,
+        briefing: previewBriefingOverride.briefing,
+        transition: previewBriefingOverride.transition || st.broadcast.transition,
+      },
+    };
+  }
 
   // Always derive the step from server time, including after a reconnect or an OBS pause.
   function updateCountdown() {
@@ -1080,6 +1118,7 @@
   }
 
   function paint() {
+    const effState = effectiveStateForRender(currentState);
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
     if (renderedScene === 'qualifier-standings' &&
@@ -1096,8 +1135,17 @@
       renderedHtml = sceneHtml(currentState, renderedScene);
       return;
     }
+    if (renderedScene === 'rules-briefing' && viewport.querySelector('.rb')) {
+      const chapId = window.RulesBriefingData?.getChapter(effState.broadcast?.briefing?.stepId || 'O1')?.id || 'overview';
+      if (window.RulesBriefing?.sync) {
+        window.RulesBriefing.sync(viewport, effState, briefingContext());
+        lastBriefingChapter = chapId;
+        renderedHtml = `rules-briefing:${chapId}:${effState.broadcast?.briefing?.plan || ''}`;
+        return;
+      }
+    }
 
-    const html = sceneHtml(currentState, renderedScene);
+    const html = sceneHtml(effState, renderedScene);
     const replaced = html !== renderedHtml;
     // Capture only the already visible map, before rendering the confirmed draw.
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
@@ -1106,10 +1154,13 @@
       stopStandingsMotion();
       stopWaitingMotion();
       stopLobbyMotion();
+      stopBriefingMotion();
       viewport.innerHTML = html;
       if (['final-standings', 'qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
-      if (renderedScene === 'bracket') window.BracketMap.fit(viewport);
-      animateSelection();
+      if (renderedScene === 'bracket' || (renderedScene === 'rules-briefing' && viewport.querySelector('.bm'))) {
+        window.BracketMap?.fit(viewport);
+      }
+      if (renderedScene !== 'rules-briefing') animateSelection();
       renderedHtml = html;
     }
     if (renderedScene === 'qualifier-waiting') window.QualifierWaiting.mount(viewport, waitingContext());
@@ -1121,6 +1172,13 @@
     }
     if (renderedScene === 'qualifier-standings') animateStandings(replaced);
     else stopStandingsMotion();
+    if (renderedScene === 'rules-briefing') {
+      lastBriefingChapter = window.RulesBriefingData?.getChapter(effState.broadcast?.briefing?.stepId || 'O1')?.id || 'overview';
+      window.RulesBriefing?.mount(viewport, effState, briefingContext());
+    } else {
+      lastBriefingChapter = null;
+      stopBriefingMotion();
+    }
     const covered = transition.getState() === 'COVERED';
     if (renderedScene === 'start' || renderedScene === 'intermission') {
       window.StandbyScene?.sync(viewport, currentState, renderedScene === 'intermission', {
@@ -1144,7 +1202,8 @@
     canvas.dataset.scene = renderedScene;
     paint();
     updateCountdown();
-    window.StudioMedia?.sync({ ...currentState, serverNow: now() }, renderedScene);
+    const effState = effectiveStateForRender(currentState);
+    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene);
   }
 
   function applyState(st) {
@@ -1165,23 +1224,35 @@
     }
     currentState = st;
     clockOffset = (st.serverNow || Date.now()) - Date.now();
+    renderSnapshot(st, previous);
+  }
 
-    const scene = pinnedScene || st.scene || 'start';
+  // Local preview messages carry no new server timestamp.
+  function renderSnapshot(st, previous) {
+    const eff = effectiveStateForRender(st);
+    const prevEff = previous ? effectiveStateForRender(previous) : null;
+    const scene = pinnedScene || eff.scene || 'start';
     const changed = scene !== targetScene;
-    if (changed || previous?.broadcast.cueSeq !== st.broadcast.cueSeq) {
+    const nextBriefingChap = scene === 'rules-briefing'
+      ? (window.RulesBriefingData?.getChapter(eff.broadcast?.briefing?.stepId || 'O1')?.id || 'overview')
+      : null;
+    const briefingChapterChanged = renderedScene === 'rules-briefing' && scene === 'rules-briefing' &&
+      Boolean(lastBriefingChapter && nextBriefingChap && nextBriefingChap !== lastBriefingChapter);
+
+    if (changed || prevEff?.broadcast.cueSeq !== eff.broadcast.cueSeq) {
       if (scene === 'bracket') window.BracketMap.stop(viewport);
-      bracketCue = previous && scene === 'bracket' && st.scene === scene && !cfg.reducedMotion &&
-        !canvas.classList.contains('is-offline') ? st.broadcast.bracketPlay : null;
+      bracketCue = prevEff && scene === 'bracket' && eff.scene === scene && !cfg.reducedMotion &&
+        !canvas.classList.contains('is-offline') ? eff.broadcast.bracketPlay : null;
     }
     canvas.classList.remove('is-offline');
-    const manual = previous && st.broadcast.transitionSeq !== previous.broadcast.transitionSeq;
+    const manual = prevEff && eff.broadcast.transitionSeq !== prevEff.broadcast.transitionSeq;
     const current = match(st);
     if (changed || previous?.tournament.currentMatchId !== current?.id ||
         (previous && match(previous)?.songSelection.preview?.startedAt !== current?.songSelection.preview?.startedAt)) selectedSongId = null;
     targetScene = scene;
-    document.documentElement.dataset.theme = query.get('theme') || st.event.theme || 'conflict';
-    const type = st.broadcast.transition;
-    if (changed || manual || type === 'cut') {
+    document.documentElement.dataset.theme = query.get('theme') || eff.event.theme || 'conflict';
+    const type = eff.broadcast.transition;
+    if (changed || briefingChapterChanged || manual || type === 'cut') {
       transition.abort();
       shutter.className = '';
       if (renderedScene && type !== 'cut' && !cfg.reducedMotion) {
@@ -1190,19 +1261,20 @@
         const openMs = beam ? 460 : 620;
         shutter.style.setProperty('--close-time', closeMs + 'ms');
         shutter.style.setProperty('--open-time', openMs + 'ms');
+        const muteSfx = scene === 'rules-briefing' || renderedScene === 'rules-briefing';
         transition.trigger({
           // Allow the closed panels to paint before switching the underlying scene.
           closeMs: closeMs + 40, holdMs: beam ? 160 : 320, openMs,
           onCloseStart: () => {
             beginAudio();
             shutter.className = beam ? 'beam' : 'doors';
-            if (!beam && scene === st.scene) window.StudioMedia.effect('shutter_close');
+            if (!beam && !muteSfx && scene === eff.scene) window.StudioMedia.effect('shutter_close');
           },
           onCovered: renderLatest,
           onOpenStart: () => {
             shutter.classList.add('open');
             beginAudio(true);
-            if (!beam && scene === currentState.scene) window.StudioMedia.effect('shutter_open');
+            if (!beam && !muteSfx && scene === effectiveStateForRender(currentState).scene) window.StudioMedia.effect('shutter_open');
             resultCue = null;
             revealResults();
           },
@@ -1231,6 +1303,7 @@
   window.addEventListener('pagehide', () => {
     window.StandbyScene?.stop();
     stopLobbyMotion();
+    stopBriefingMotion();
   });
 
   // Embedded previews leave a free HTTP/1.1 connection for the operator's commands.
@@ -1256,7 +1329,18 @@
       }
     }
     window.addEventListener('message', (event) => {
-      if (event.source === window.parent && event.origin === location.origin && event.data === 'refresh-program') refresh();
+      if (event.source !== window.parent || event.origin !== location.origin) return;
+      if (event.data === 'refresh-program') {
+        refresh();
+      } else if (event.data?.type === 'briefing-preview') {
+        previewBriefingOverride = event.data;
+        if (currentState) renderSnapshot(currentState, currentState);
+        else refresh();
+      } else if (event.data?.type === 'briefing-preview-exit') {
+        previewBriefingOverride = null;
+        if (currentState) renderSnapshot(currentState, currentState);
+        refresh();
+      }
     });
     refresh();
   } else {

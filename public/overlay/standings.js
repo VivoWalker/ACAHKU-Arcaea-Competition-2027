@@ -167,6 +167,23 @@
     return now() < cue.start + timeline.end;
   }
 
+  function rankFlight(index, p, flyP, startY, endY, reorder) {
+    const swapAt = index === 0 ? 0.22 : 0.38;
+    const sorted = reorder && p >= swapAt;
+    const y = sorted ? endY + 42 * (1 - flyP) : lerp(startY, endY, flyP);
+    let opacity = 1;
+    if (reorder) {
+      const delay = Math.max(0, index - 1) * 0.08;
+      opacity = sorted ? smoothstep((p - swapAt - delay) / 0.28)
+        : 1 - smoothstep((p - 0.02) / (swapAt - 0.02));
+    }
+    return { y, opacity, sorted };
+  }
+
+  function cutoffLine(tie = false) {
+    return `<div class="qs-cut${tie ? ' tie' : ''}"><b>Top 4</b></div>`;
+  }
+
   function renderRow(r, opts, ctx, animated = false) {
     const { hasCutoffTie, tiedPlayerIds, cutoff, confirmed, canQualify } = opts;
     const { esc, title, score, player, checkIn, st } = ctx;
@@ -194,7 +211,7 @@
         data-id="${esc(r.playerId)}" ${animated ? '' : `data-rank="${r.rank}"`}
         data-tb="${r.tiebreakScore ?? ''}" data-confirmed="${confirmed.has(r.playerId) ? '1' : ''}">
       <div class="qs-rank"><span class="rank-old">${animated ? '' : rank}</span>${animated ? '<span class="rank-new"></span>' : ''}</div>
-      <div class="qs-player"><b>${esc(checkText)}</b>${title(r.name)}</div>
+      <div class="qs-player${opts.compactName ? ' qs-compact' : ''}"><b>${esc(checkText)}</b>${title(r.name)}</div>
       ${r.scores.map((value, i) => `<div class="qs-score" data-track="${i}">${animated ? '' : score(value)}</div>`).join('')}
       <output data-total="${totalAttr}">${totalText}</output>
       <small>${animated ? '' : status}</small>
@@ -245,7 +262,7 @@
       confirmed: confirmedList,
       rows,
     });
-    const cut = `<div class="qs-cut${hasCutoffTie ? ' tie' : ''}"><b>Top 4</b></div>`;
+    const cut = cutoffLine(hasCutoffTie);
     const arenaCut = '<div class="qs-cut qs-arena-cut"><b>Top 4</b></div>';
     const arena = active
       ? `<div class="qs-arena">
@@ -912,16 +929,10 @@
           ps.x = arcX;
           // The first slot is above all source cards, so it can arrive
           // while the other names are still fading without crossing them.
-          const swapAt = info.index === 0 ? 0.22 : 0.38;
-          const sorted = reorder && p >= swapAt;
-          ps.y = sorted ? endY + 42 * (1 - flyP) : lerp(startY, endY, flyP);
+          const { y, opacity, sorted } = rankFlight(info.index, p, flyP, startY, endY, reorder);
+          ps.y = y;
           ps.scale = 1;
-          ps.opacity = 1;
-          if (reorder) {
-            const delay = Math.max(0, info.index - 1) * 0.08;
-            ps.opacity = sorted ? smoothstep((p - swapAt - delay) / 0.28)
-              : 1 - smoothstep((p - 0.02) / (swapAt - 0.02));
-          }
+          ps.opacity = opacity;
           ps.tall = sorted ? 0 : 1 - flyP;
           ps.rail = 0;
           ps.focus = 1 - flyP;
@@ -1928,6 +1939,7 @@
   }
 
   window.StandingsBoard = {
+    renderRow, cutoffLine, rankFlight,
     render,
     mount,
     isRevealActive,

@@ -987,12 +987,12 @@ img { display: block; object-fit: cover; }
 .track-info p {font-size:26px;color:#62516d}
 
 /* Final standings use the Light backdrop and actual elimination places. */
-[data-scene="final-standings"] #sceneBg {
+[data-scene="final-standings"] #sceneBg, #sceneViewport .rb-awards {
   background:linear-gradient(105deg,#f5f1ff88,#fffafde8 48%,#f7f3ffde),
     #faf6ff url('/assets/arcaea/bg/bg_select_light.jpg') center/cover;
 }
-[data-scene="final-standings"] .arc-topbar {font:400 28px var(--arc-font-ui)}
-[data-scene="final-standings"] .arc-topbar strong {font-weight:400}
+[data-scene="final-standings"] .arc-topbar, .rb-awards .arc-topbar {font:400 28px var(--arc-font-ui)}
+[data-scene="final-standings"] .arc-topbar strong, .rb-awards .arc-topbar strong {font-weight:400}
 #sceneViewport .awards {
   inset:62px 0 0;overflow:hidden;display:grid;grid-template-columns:816px 1fr;
   color:#382143;font:400 32px/1.2 var(--arc-font-ui);

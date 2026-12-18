@@ -1,5 +1,5 @@
 window.StudioScenes = {
-  'Event': {start:'Opening', intermission:'Intermission', 'arcaea-trailer':'Arcaea trailer'},
+  'Event': {start:'Opening', 'rules-briefing':'Rules briefing', intermission:'Intermission', 'arcaea-trailer':'Arcaea trailer'},
   'Qualifiers': {
     'qualifier-waiting':'Batch ready', 'qualifier-match':'Link Play', 'qualifier-processing':'Checking scores',
     'qualifier-standings':'Live standings', 'qualifier-tiebreak-announcement':'Qualifier tiebreak',

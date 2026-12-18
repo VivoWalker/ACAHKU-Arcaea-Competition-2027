@@ -1,0 +1,181 @@
+.rb {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--arc-font-ui);
+  color: #382143;
+  user-select: none;
+  pointer-events: none;
+  --rb-light-weight: 1;
+}
+
+.rb[data-chapter="double-elimination"],
+.rb[data-chapter="grand-final"] {
+  --rb-light-weight: 0;
+}
+
+.rb-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.rb-bg-light {
+  background:
+    linear-gradient(108deg, rgba(250, 246, 255, 0.90), rgba(246, 240, 255, 0.82) 55%, rgba(226, 218, 246, 0.74)),
+    #faf6ff url('/assets/arcaea/bg/bg_select_light.jpg') center / cover no-repeat;
+  opacity: var(--rb-light-weight);
+}
+
+.rb-bg-dark {
+  background:
+    radial-gradient(circle at 72% 24%, rgba(117, 71, 161, 0.28), transparent 52%),
+    linear-gradient(115deg, rgba(22, 16, 38, 0.92), rgba(40, 24, 62, 0.88) 54%, rgba(20, 14, 34, 0.94)),
+    #1e162e url('/assets/arcaea/bg/bg_select_dark.jpg') center / cover no-repeat;
+  opacity: calc(1 - var(--rb-light-weight));
+}
+
+.rb-bg-light::after,
+.rb-bg-dark::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(116, 83, 136, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(116, 83, 136, 0.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.rb-topbar-wrap {
+  position: relative;
+  z-index: 20;
+  color: color-mix(in srgb, #382143 calc(var(--rb-light-weight) * 100%), #f0eaf7);
+}
+
+.rb-topbar-wrap .arc-topbar {
+  background: color-mix(in srgb, rgba(244, 240, 248, 0.88) calc(var(--rb-light-weight) * 100%), rgba(24, 18, 38, 0.84));
+  border-bottom: 1px solid color-mix(in srgb, rgba(116, 83, 136, 0.26) calc(var(--rb-light-weight) * 100%), rgba(164, 134, 212, 0.34));
+  color: inherit;
+}
+
+.rb-topbar-wrap .arc-topbar span {
+  display: block;
+}
+
+.rb[data-chapter="double-elimination"] .rb-bg-layer { display:none }
+.rb-stage { position:absolute; inset:0; z-index:1 }
+.rb-de-wrap { position:relative; width:100%; height:100%; color:#f3edf9 }
+.rb[data-chapter="double-elimination"] .bm {
+  color: white;
+}
+
+.rb[data-chapter="double-elimination"] .rb-topbar-wrap .arc-topbar {
+  background: var(--paper) url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;
+  color: var(--ink);
+  border-bottom: 3px solid #bcabce;
+}
+
+#sceneViewport .rb .bm-plate span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #e5dff1;
+}
+
+#sceneViewport .rb .bm em,
+#sceneViewport .rb .bm-action-cue {
+  font-style: normal;
+}
+
+/* Match the zoomed title when reseeding activates this match. */
+.rb .bm-node[data-match="W-R2-M2"] > em {
+  font-weight: 400;
+}
+
+
+.rb :where(.rb-route,.rb-qual,.rb-duel) :is(h2,h3) {margin:0;font:400 38px var(--arc-font-ui)}
+.rb-route,.rb-route svg,.rb-qual,.rb-final,.rb-duel {position:absolute;inset:0}
+.rb-route {color:#382143}
+.rb-route [data-ov-node] {position:absolute;text-align:center}
+.rb-route [data-ov-node=qualifiers] {left:60px;top:302px;width:568px}
+.rb :is(.rb-route,.rb-labels) .bm-heading {
+  --jewel:url('/assets/arcaea/player/rating_0.png');
+  --ray:#91f8ff;
+  position:relative; top:0; width:100%; height:64px; padding:0 24px 0 94px; justify-content:flex-start; white-space:nowrap; font-size:32px;
+  background:url('/assets/arcaea/song-select/scorelist_header.png') center/100% 100% no-repeat;
+  color:#37263f; clip-path:none;
+}
+.rb :is(.rb-route,.rb-labels) .bm-heading::before {top:0;left:17px;width:64px;height:64px;transform:none}
+.rb :is(.rb-route,.rb-labels) .bm-heading::after {left:45px;top:28px}
+.rb-route .qs-row {width:100%;height:82px;grid-template-columns:68px 300px 0 0 0 200px 0}
+.rb-route .qs-score,.rb-route small:empty {visibility:hidden}
+.rb-route .qs-row output {font-size:34px}
+.rb-route [data-ov-node=top8] {left:708px;top:250px;width:268px}
+.rb-seed,.rb-place,.rb-route [data-ov-node=de] div {
+  display:flex;align-items:center;justify-content:space-between;padding:0 26px;
+  height:68px;background:#ffffffc9;border-bottom:2px solid #c8b3d6;font-size:30px;color:#106183;
+}
+.rb-seed b,.rb-place b {color:#362843;font-weight:500}
+.rb-route [data-ov-node=de] {left:1056px;top:224px;width:320px}
+.rb .rb-route [data-ov-node=de] .bm-heading {font-size:24px;padding-left:72px;letter-spacing:0}
+.rb .rb-route [data-ov-node=de] .bm-heading::before {left:6px}
+.rb .rb-route [data-ov-node=de] .bm-heading::after {left:34px}
+.rb-route [data-ov-node=de] div {height:104px;justify-content:center;padding:0}
+.rb-route [data-ov-node=de] div:first-of-type {margin:30px 0 256px}
+.rb-route [data-ov-node=de] small {position:absolute;top:304px;left:0;width:100%;color:#a3184a;font-size:26px;background:#f5f1f9;padding:6px}
+.rb-route [data-ov-node=de] small:last-child {top:594px}
+.rb-route [data-ov-node=champion] {left:1456px;top:392px;width:404px}
+.rb-place {height:96px}
+.rb-place:last-child {margin-top:220px}
+.rb-qual .qs-row {position:absolute;top:231px;left:0;height:73px;width:1380px;grid-template-columns:80px 330px repeat(3,194px) 220px 168px;font-size:33px}
+.rb-qual .qs-row output {font-size:39px}
+.rb-qual .qs-player {gap:18px}
+.rb-qual .qs-player .title {font-size:30px}
+.rb-qual .qs-cut {position:absolute;top:535px;width:1380px}
+.rb-qual .rb-seeds {position:absolute;left:1500px;top:231px;width:350px}
+.rb-qual .rb-seed {height:93px}
+.rb-tracks {position:absolute;top:75px;left:70px;display:flex;gap:28px;width:1780px}
+.rb-tracks>div {display:flex;width:574px;align-items:center;gap:16px}
+.rb-tracks .jacket {width:76px;height:76px}
+.rb-tracks .title {font-size:29px;flex:1}
+.rb-tracks .match-level {zoom:.55}
+.rb-labels {position:absolute;top:163px;left:70px;right:70px;display:flex;justify-content:space-between;text-align:center}
+.rb .rb-labels .bm-heading {width:350px}
+.rb-groups .qs-row {width:850px;grid-template-columns:80px 335px 0 0 0 265px 170px}
+.rb-groups .qs-score {visibility:hidden}
+.rb-groups .qs-cut,.rb .rb-groups .rb-labels .bm-heading {width:850px}
+.rb-final {color:white;--glass:#32294c;--ray:#91f8ff;--jewel:url('/assets/arcaea/player/rating_0.png')}
+.rb-duel {text-align:center}
+.rb-side {position:absolute;top:440px;left:620px;width:680px}
+.rb-side h3 {margin-bottom:32px}
+.rb-side .bm-plate {transform:scale(var(--finalist-scale));width:500px;margin:auto}
+.rb-side .bm-plate output {font-size:34px}
+.rb-side .bm-plate::after {box-shadow:inset 0 0 0 80px var(--result-fill,transparent)}
+.rb-third {position:absolute;top:822px;left:780px;width:360px;font-size:28px}
+.rb-third .bm-plate {margin-top:16px}
+.rb[data-chapter="grand-final"] .rb-topbar-wrap {opacity:calc(1 - var(--standings-opacity,0))}
+.rb-awards {
+  position:absolute;inset:0;color:white;font:500 27px/1.3 var(--broadcast-font);
+}
+
+.rb-route .qs-player {gap:13px;padding-left:12px}
+.rb .qs-player .title {line-height:1.2}
+.rb .qs-row .qs-compact .title {font-size:20px;white-space:normal;overflow-wrap:anywhere}
+.rb .qs-row .qs-compact b {font-size:21px}
+.rb .qs-row .qs-player b {flex-shrink:0}
+.rb-route .qs-row .qs-compact .title {font-size:19px}
+
+.rb-route :is(.rb-place,.rb-seed) {gap:20px}
+.rb-route .qs-row .qs-player b {width:60px;height:60px;font-size:20px}
+.rb-route .qs-row .qs-rank {font-size:34px}
+.rb-route .qs-row output {padding-right:14px}
+.rb-route .qs-row .qs-player b::before {inset:9px}
+.rb-route .qs-row .qs-player .title {padding-right:0;line-height:1.5}
+.rb-final-trails {position:absolute;inset:0;fill:none;stroke:#56dcff;stroke-width:4}
+.rb-final-trails circle {fill:#91f8ff;stroke:white;stroke-width:2;filter:drop-shadow(0 0 8px #35c6ff)}
+.rb-side h3 {height:38px;line-height:38px}
+.rb-side .bm-plate {text-align:left}
+.rb-side .bm-plate span {padding-left:14px}
+.rb-side .bm-plate output {margin-right:20px}

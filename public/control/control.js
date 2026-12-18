@@ -11,6 +11,23 @@
   let clockOffset = 0;
   let standingsTimer = 0;
   const serverNow = () => Date.now() + clockOffset;
+  let briefingPreview = {
+    active: false,
+    plan: 'plan-a',
+    stepId: 'O1',
+    seq: 0,
+    startedAt: 0,
+    settled: false,
+  };
+
+  function syncBriefingPreviewFrame() {
+    if (!briefingPreview.active) return;
+    $('livePreviewFrame')?.contentWindow?.postMessage({
+      type: 'briefing-preview',
+      briefing: { sessionId: 'local-preview', ...briefingPreview },
+      transition: state?.broadcast?.transition || 'shutter',
+    }, location.origin);
+  }
 
   function esc(v) {
     return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -580,6 +597,22 @@
 
   async function take(step) {
     if (busy) return;
+    if (step.briefingMissingPlan) {
+      return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
+    }
+    if (step.briefingAction) {
+      busy = true;
+      try {
+        await postAction('briefing-action', {
+          action: step.briefingAction,
+          fromStepId: step.fromStepId,
+          expectedRevision: state.revision,
+        });
+      } finally {
+        busy = false;
+      }
+      return;
+    }
     if (activeTab === 'broadcast' && !$('scores').hidden && !step.scores && document.querySelector('[data-scores] [data-draft]:not([hidden])')) {
       return showToast('Save your score entries before changing the cue.', true);
     }
@@ -587,14 +620,254 @@
     if (step.scores) return $('scores').scrollIntoView();
     if (step.reveal && !confirm('Reveal the secret third track on air?')) return;
     const stage = step.scene.startsWith('qualifier-') ? 'qualifier' :
-      ['start','intermission','arcaea-trailer'].includes(step.scene) ? state.stage : 'double-elimination';
+      ['start', 'rules-briefing', 'intermission', 'arcaea-trailer'].includes(step.scene) ? state.stage : 'double-elimination';
     busy = true;
     try {
+      if (step.scene === 'rules-briefing' && briefingPreview.active) {
+        briefingPreview.active = false;
+        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+      }
       const next = await postAction('take-cue', { ...step, stage, expectedRevision: state.revision });
       if (next && activeTab !== 'broadcast') switchTab('broadcast');
     } finally {
       busy = false;
     }
+  }
+
+  function renderBriefingBox(container) {
+    if (typeof RulesBriefingData === 'undefined') return;
+    const isPreview = briefingPreview.active;
+    const onBriefingScene = state.scene === 'rules-briefing';
+    if (!onBriefingScene && state.scene !== 'start' && !isPreview) return;
+
+    const box = document.createElement('div');
+    const lockedPlan = state.derived?.briefingLockedPlan || null;
+
+    if (!onBriefingScene && !isPreview) {
+      box.className = 'briefing-panel';
+      box.innerHTML = `<div class="briefing-mode-bar">
+          <span class="briefing-badge">Rules Briefing</span>
+          <span class="briefing-meta">Opening → Rules Briefing → Qualifiers</span>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="btnStartBriefing">Start Rules Briefing</button>
+          <button type="button" class="btn" id="btnOpenBriefingPreview">Local Preview Rehearsal</button>
+        </div>`;
+      container.append(box);
+      box.querySelector('#btnStartBriefing').onclick = () => take({ scene: 'rules-briefing', restartBriefing: true });
+      box.querySelector('#btnOpenBriefingPreview').onclick = () => {
+        briefingPreview = {
+          active: true,
+          plan: lockedPlan || 'plan-a',
+          stepId: 'O1',
+          seq: (briefingPreview.seq || 0) + 1,
+          startedAt: serverNow(),
+          settled: false,
+        };
+        renderAll();
+        syncBriefingPreviewFrame();
+      };
+      return;
+    }
+
+    const b = isPreview ? briefingPreview : (state.broadcast?.briefing || {});
+    const plan = isPreview ? briefingPreview.plan : (lockedPlan || b.plan || null);
+    const stepId = b.stepId || 'O1';
+    const step = RulesBriefingData.getStep(stepId);
+    const chapter = RulesBriefingData.getChapter(stepId);
+    const sequence = RulesBriefingData.getStepSequence(plan);
+    const stepIndex = RulesBriefingData.getStepIndex(stepId, plan);
+    const prevId = RulesBriefingData.getPreviousStep(stepId, plan);
+    const nextId = RulesBriefingData.getNextStep(stepId, plan);
+    const nextStep = nextId ? RulesBriefingData.getStep(nextId) : null;
+    const needsPlanConfirm = !isPreview && stepId === 'O2' && !plan;
+    const isFinalStep = stepId === 'F9';
+
+    box.className = `briefing-panel${isPreview ? ' is-preview' : ''}`;
+    const planControls = isPreview
+      ? `<div class="briefing-plan-bar">
+          <span class="briefing-plan-note">Local Preview Plan (Rehearsal only · never modifies tournament setup or Program)</span>
+          <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
+          <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (>20)</button>
+        </div>`
+      : lockedPlan
+        ? `<div class="briefing-plan-bar">
+            <span class="briefing-plan-note">Confirmed Tournament Plan (Locked by setup · ${lockedPlan === 'plan-a' ? 'Plan A: ≤20 Players · Stage 1 + Revival' : 'Plan B: >20 Players · Group A & B'})</span>
+          </div>`
+        : `<div class="briefing-plan-bar">
+            <span class="briefing-plan-note">Confirm Briefing Plan (Required before leaving Overview · Does not modify event qualifier settings)</span>
+            <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
+            <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (>20)</button>
+          </div>`;
+
+    const nextLabel = isPreview
+      ? (isFinalStep ? 'End of Preview' : `Next · ${nextId}`)
+      : (isFinalStep ? 'Go to Qualifiers →' : nextId ? `Next · ${nextId}` : 'Confirm Plan A or B');
+
+    box.innerHTML = `<div class="briefing-mode-bar">
+        <span class="briefing-badge${isPreview ? ' is-preview' : ''}">${isPreview ? 'PREVIEW · LOCAL REHEARSAL (NOT ON AIR)' : 'ON AIR · PROGRAM BRIEFING'}</span>
+        <div class="actions">
+          ${isPreview && !onBriefingScene ? '<button type="button" class="btn primary" id="btnStartProgramBriefing">Start On Air (O1)</button>' : ''}
+          <button type="button" class="btn" id="btnToggleBriefingPreview">${isPreview ? 'Exit Preview (Show Program)' : 'Local Preview Rehearsal'}</button>
+        </div>
+      </div>
+      <div class="briefing-meta">
+        <span>Chapter: <strong>${esc(chapter.label)}</strong> · Step <strong>${esc(stepId)}</strong> (${stepIndex + 1}/${sequence.length})</span>
+        <span>${nextStep ? `Next: <strong>${esc(nextId)} · ${esc(nextStep.prompt)}</strong>` : (isFinalStep ? 'Next: <strong>Go to Qualifiers</strong>' : 'Next: <strong>Confirm Plan</strong>')}</span>
+      </div>
+      ${needsPlanConfirm ? '<div class="badge-warn">Plan unconfirmed: select Plan A or Plan B before advancing past Overview.</div>' : ''}
+      ${planControls}
+      <div class="actions">
+        <button type="button" class="btn" id="btnBriefingPrev"${!prevId ? ' disabled' : ''}>Previous</button>
+        <button type="button" class="btn primary" id="btnBriefingNext"${(isPreview && isFinalStep) || needsPlanConfirm ? ' disabled' : ''}>${esc(nextLabel)}</button>
+        <button type="button" class="btn" id="btnBriefingReplay">Replay</button>
+        <button type="button" class="btn" id="btnBriefingSkip">${isPreview ? 'Exit Preview (Skip)' : 'Skip Briefing'}</button>
+      </div>
+      <div class="briefing-mc-box">
+        <small>MC Cue (Off-stage only · Never broadcast)</small>
+        <div><strong>On-screen label:</strong> ${esc(step?.prompt || stepId)}</div>
+        <div><strong>MC line:</strong> ${esc(step?.mcCue || '')}</div>
+      </div>`;
+
+    container.append(box);
+
+    box.querySelector('#btnStartProgramBriefing')?.addEventListener('click', () => {
+      take({ scene: 'rules-briefing', restartBriefing: true });
+    });
+
+    box.querySelector('#btnToggleBriefingPreview').onclick = () => {
+      if (isPreview) {
+        briefingPreview.active = false;
+        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+        renderAll();
+      } else {
+        briefingPreview = {
+          active: true,
+          plan: lockedPlan || plan || 'plan-a',
+          stepId: 'O1',
+          seq: (briefingPreview.seq || 0) + 1,
+          startedAt: serverNow(),
+          settled: false,
+        };
+        renderAll();
+        syncBriefingPreviewFrame();
+      }
+    };
+
+    box.querySelectorAll('[data-briefing-plan]').forEach((btn) => {
+      btn.onclick = async () => {
+        const targetPlan = btn.dataset.briefingPlan;
+        if (isPreview) {
+          briefingPreview.plan = targetPlan;
+          if (!RulesBriefingData.isStepValidForPlan(briefingPreview.stepId, targetPlan)) {
+            briefingPreview.stepId = targetPlan === 'plan-a' ? 'A1' : 'B1';
+            briefingPreview.startedAt = serverNow();
+            briefingPreview.settled = false;
+          }
+          briefingPreview.seq += 1;
+          renderAll();
+          syncBriefingPreviewFrame();
+          return;
+        }
+        if (busy) return;
+        busy = true;
+        try {
+          await postAction('briefing-action', {
+            action: 'confirm-plan',
+            plan: targetPlan,
+            fromStepId: stepId,
+            expectedRevision: state.revision,
+          });
+        } finally {
+          busy = false;
+        }
+      };
+    });
+
+    box.querySelector('#btnBriefingPrev').onclick = async () => {
+      if (!prevId) return;
+      if (isPreview) {
+        briefingPreview.stepId = prevId;
+        briefingPreview.seq += 1;
+        briefingPreview.startedAt = serverNow();
+        briefingPreview.settled = true;
+        renderAll();
+        syncBriefingPreviewFrame();
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'prev', fromStepId: stepId, expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+
+    box.querySelector('#btnBriefingNext').onclick = async () => {
+      if (isPreview) {
+        if (!nextId) return;
+        const prevChap = RulesBriefingData.getChapter(stepId).id;
+        const nextChap = RulesBriefingData.getChapter(nextId).id;
+        const transition = state.broadcast?.transition || 'shutter';
+        const leadIn = prevChap !== nextChap ? (transition === 'shutter' ? 920 : transition === 'crystal-beam' ? 620 : 0) : 0;
+        briefingPreview.stepId = nextId;
+        briefingPreview.seq += 1;
+        briefingPreview.startedAt = serverNow() + leadIn;
+        briefingPreview.settled = false;
+        renderAll();
+        syncBriefingPreviewFrame();
+        return;
+      }
+      if (isFinalStep) {
+        take({ scene: 'qualifier-waiting', stage: 'qualifier' });
+        return;
+      }
+      if (needsPlanConfirm) {
+        return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'next', fromStepId: stepId, expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+
+    box.querySelector('#btnBriefingReplay').onclick = async () => {
+      if (isPreview) {
+        briefingPreview.seq += 1;
+        briefingPreview.startedAt = serverNow();
+        briefingPreview.settled = false;
+        renderAll();
+        syncBriefingPreviewFrame();
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'replay', fromStepId: stepId, expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+
+    box.querySelector('#btnBriefingSkip').onclick = async () => {
+      if (isPreview) {
+        briefingPreview.active = false;
+        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+        renderAll();
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'skip', expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
   }
 
   function renderProgram() {
@@ -607,7 +880,7 @@
     const step = productionStep(state);
     const ctx = $('context');
     $('workflow').innerHTML = `<div><small>ON AIR</small><strong>${esc(labels[state.scene])}</strong></div>
-      ${isLive ? `<button class="btn primary" id="nextCue">${step.label} →</button>` :
+      ${isLive ? `<button class="btn primary" id="nextCue">${esc(step.label)} →</button>` :
         '<button class="btn" data-jump="broadcast">Live production →</button>'}`;
     $('advanced').hidden = $('countdown').hidden = !isLive;
     $('scores').hidden = !isLive || (qualifier ? !group : !m.players.every(Boolean));
@@ -648,6 +921,7 @@
       ctx.append(box);
       bindStandbyTimerForms(box);
     }
+    renderBriefingBox(ctx);
     if (qualifier) {
       const controls = document.createElement('div');
       controls.className = 'actions';
@@ -808,20 +1082,33 @@
 
   function receive(next) {
     if (state && next.revision <= state.revision) return;
+    const enteringProgramBriefing = state?.scene !== 'rules-briefing' && next.scene === 'rules-briefing';
     if (state && (state.eventId !== next.eventId || state.qualifier.drawnAt !== next.qualifier.drawnAt ||
         state.qualifier.seededTop8.length !== next.qualifier.seededTop8.length)) drafts.clear();
     clockOffset = (next.serverNow || Date.now()) - Date.now();
     state = next;
+    if (enteringProgramBriefing && briefingPreview.active) {
+      briefingPreview.active = false;
+      $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+    }
     renderAll();
-    $('livePreviewFrame').contentWindow.postMessage('refresh-program', location.origin);
+    if (briefingPreview.active) {
+      syncBriefingPreviewFrame();
+    } else {
+      $('livePreviewFrame').contentWindow.postMessage('refresh-program', location.origin);
+    }
   }
+
+  $('livePreviewFrame')?.addEventListener('load', () => {
+    if (briefingPreview.active) syncBriefingPreviewFrame();
+  });
 
   $('workspace').addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
     const { tab, jump, cue } = button.dataset;
     if (tab || jump) switchTab(tab || jump);
-    if (cue) take({scene:cue});
+    if (cue) take({ scene: cue });
   });
   $('advanced').ontoggle = () => { if ($('advanced').open && state) renderAdvanced(); };
   $('btnTriggerCountdown').onclick = () => postAction('trigger-countdown');

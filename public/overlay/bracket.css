@@ -131,3 +131,90 @@
   77%,100% {opacity:0;transform:none}
 }
 @keyframes bm-shards {0%,100% {opacity:0} 12% {opacity:1} 100% {transform:translate(var(--dx),var(--dy)) rotate(var(--spin))}}
+
+/* Time-scrubbed briefing overlay mode: same geometry and look, driven frame-by-frame by JS timeline. */
+.bm.bm-scrub .bm-arrival,
+.bm.bm-scrub .bm-target b,
+.bm.bm-scrub .bm-champion b,
+.bm.bm-scrub .bm-trail,
+.bm.bm-scrub .bm-trail path,
+.bm.bm-scrub .bm-flight,
+.bm.bm-scrub .bm-place,
+.bm.bm-scrub .bm-moving,
+.bm.bm-scrub .bm-moving::before,
+.bm.bm-scrub .bm-route i {
+  animation: none;
+}
+.bm-scrub-shade {position:absolute;inset:0;background:#190f324d;pointer-events:none;z-index:1;opacity:0}
+/* Keep text in the same compositing layer across opacity ramps. */
+.bm.bm-scrub,.bm-scrub .bm-map .bm-node {will-change:opacity}
+.bm-scrub .bm-map .bm-node {z-index:0}
+.bm-scrub .bm-final::before {opacity:var(--final-frame,1)}
+.bm-scrub .bm-moving span {max-width:177px}
+.bm-scrub .bm-detail {z-index:5;pointer-events:none}
+/* Let the travelling jewel reach its centre without drawing across the check-in number. */
+.bm-scrub [data-detail="d11"] .bm-trail {
+  mask-image:linear-gradient(to right, black 1284px, transparent 1304px);
+}
+.bm-reseed-veil {
+  position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;
+  background:linear-gradient(115deg,#f6f4ffab,#ede8fa66),var(--sky);
+}
+.bm-reseed-layer {position:absolute;inset:0;z-index:4;pointer-events:none;transform-origin:705px 397px}
+.bm-reseed-layer [data-reseed-seed]::before {
+  background:color-mix(in srgb,var(--ray) calc(100% * var(--pair-light,0)),white);
+}
+.bm-reseed-layer [data-reseed-seed] output {
+  font:400 19px var(--arc-font-ui);
+  color:color-mix(in srgb,var(--ray) calc(100% * var(--pair-light,0)),white);
+}
+.bm-reseed-layer .bm-plate {position:absolute;width:310px;box-sizing:border-box;transform-origin:0 0}
+.bm-reseed-brackets {position:absolute;inset:0;pointer-events:none}
+.bm-reseed-brackets path {
+  stroke:#544369;stroke-width:2;fill:none;stroke-linecap:round;
+  filter:drop-shadow(0 0 3px white);
+}
+.bm-reseed-brackets polygon {fill:#725786;stroke:white;stroke-width:2}
+.bm-reseed-brackets text {
+  font:500 21px var(--arc-font-ui);fill:#302241;
+  paint-order:stroke;stroke:#fcfaff;stroke-width:4px;stroke-linejoin:round;
+}
+.bm-reseed-tag {
+  position:absolute;left:574px;top:226px;min-width:260px;padding:0 0 6px 12px;
+  font:400 26px/1.2 var(--arc-font-ui);color:#35243e;
+  text-shadow:0 0 6px white,0 0 14px white;
+  background:linear-gradient(90deg,#624978,transparent) left bottom / 100% 2px no-repeat;
+}
+.bm-reseed-tag::before {
+  content:"";position:absolute;left:-14px;bottom:-6px;width:12px;height:12px;
+  background:var(--ray);border:2px solid white;transform:rotate(45deg);box-shadow:0 0 6px #402b59;
+}
+/* Rules briefing only. Progress is sampled from the broadcast clock. */
+.bm-scrub .bm-cue-dot,
+.bm-scrub :is([data-d11-win-jewel],[data-d11-lose-jewel],[data-d14-win-jewel]) {
+  position:absolute;left:0;top:0;width:13px;height:13px;border-radius:50%;
+  offset-rotate:0deg;pointer-events:none;background:#bbf7ff;border:2px solid #fff;
+  box-shadow:0 0 4px #008ddd,0 0 12px 4px #35c6ff;
+}
+.bm-scrub :is([data-dot="drop"],[data-d11-lose-jewel]) {
+  background:#ffb0bf;box-shadow:0 0 4px #e81b52,0 0 12px 4px #ff6389;
+}
+.bm-scrub [data-drop] {stroke:#ff6389}
+.bm-scrub [data-de-conn],.bm-scrub [data-guide="d9"],.bm-scrub [data-gather] {stroke:#56dcff}
+.bm-scrub .bm-reseed-layer .bm-plate {transform-origin:50% 50%}
+.bm-scrub .bm-plate b {position:relative;z-index:1;scale:var(--badge-scale,1)}
+.bm-scrub .bm-plate::before,.bm-scrub .bm-plate::after {
+  transform-origin:25px 50%;scale:var(--unroll,1) 1;
+}
+.bm-scrub .bm-plate span {
+  translate:calc((var(--unroll,1) - 1) * 100%) 0;
+  clip-path:inset(-8px -4px -8px calc((1 - var(--unroll,1)) * 100%));
+}
+.bm-scrub .bm-plate output {opacity:var(--unroll,1)}
+.bm-scrub .bm-plate::after,.rb .rb-sel-player {
+  box-shadow:inset 0 0 0 120px var(--result-fill,transparent);
+}
+.bm-scrub .bm-plate.bm-out {filter:grayscale(var(--desaturate,.85))}
+.bm-scrub [data-detail="d14"] .bm-trail {
+  mask-image:linear-gradient(to right, black 1284px, transparent 1304px);
+}
