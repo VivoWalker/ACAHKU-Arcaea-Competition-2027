@@ -138,11 +138,11 @@ window.RulesBriefing = (function () {
         ${rows.slice(0,4).map((r,i) => boardRow(ctx,r,i+1)).join('')}
         ${ctx.board.cutoffLine()}${boardRow(ctx,rows[4],5)}
       </div>
-      <div data-ov-node="top8"><h2>Top 8</h2>${top8.map(r => `<div class="rb-seed">S${r.seed}<b>${recap ? ctx.esc(r.name) : '—'}</b></div>`).join('')}</div>
-      <div data-ov-node="de"><h2>Double Elimination</h2>
+      <div data-ov-node="top8"><h2 class="bm-heading">Top 8</h2>${top8.map(r => `<div class="rb-seed">S${r.seed}<b>${recap ? ctx.esc(r.name) : '—'}</b></div>`).join('')}</div>
+      <div data-ov-node="de"><h2 class="bm-heading">Double Elimination</h2>
         <div>Winners Bracket</div><small>First loss</small><div>Losers Bracket</div><small>Second loss · Out</small>
       </div>
-      <div data-ov-node="champion"><h2>Grand Final</h2>${place('first','Champion')}${place('second','Runner-up')}${place('third','3rd Place')}</div>
+      <div data-ov-node="champion"><h2 class="bm-heading">Grand Final</h2>${place('first','Champion')}${place('second','Runner-up')}${place('third','3rd Place')}</div>
     </div>`;
   }
 
@@ -172,7 +172,7 @@ window.RulesBriefing = (function () {
     return `<div class="rb-qual ${split ? 'rb-groups' : ''}">
       <div class="rb-tracks">${charts(ctx,split ? b.charts : a.stage1Charts)}</div>
       ${split ? '' : `<div class="rb-tracks">${charts(ctx,a.revivalCharts)}</div>`}
-      <div class="rb-labels"><h2></h2><h2></h2></div>
+      <div class="rb-labels"><h2 class="bm-heading"></h2><h2 class="bm-heading"></h2></div>
       ${ctx.board.cutoffLine()}${split ? ctx.board.cutoffLine() : ''}
       ${rows.map((r,i) => boardRow(ctx,r,i+1)).join('')}
       <div class="rb-seeds">${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed">S${r.seed}<b>${ctx.esc(r.name)}</b></div>`).join('')}</div>
@@ -1063,6 +1063,10 @@ window.RulesBriefing = (function () {
   }
 
   // ===================== CHAPTER 4: GRAND FINAL (F1-F9) =====================
+  // The number jewel is 25px into a 500px plate, scaled about its center.
+  const finalistScale = 1.55;
+  const finalistX = 960 - (250 - 25) * finalistScale;
+
   function buildGrandFinalDom(ctx, plan, eventTitle) {
     const { top8, grandFinal: gf } = ctx.D.DE_FIXTURE;
     const winners = [gf.podium.first,gf.podium.second,gf.podium.third];
@@ -1076,14 +1080,13 @@ window.RulesBriefing = (function () {
       derived: { finalStandings: winners.map((p,i) => ({ playerId:p.id, place:['1st','2nd','3rd'][i] })).concat(eliminated) },
     };
     return `<div class="rb-final">
-      <div class="rb-duel bm-scrub">
+      <div class="rb-duel bm-scrub" style="--finalist-scale:${finalistScale}">
         <svg class="rb-final-trails" viewBox="0 0 1920 1080" aria-hidden="true">
           ${[1,-1].map(dir => `<g>
-            <path pathLength="1" stroke-dasharray="1" d="M${656-405*dir} 534 C${656-210*dir} 534 ${656-195*dir} ${534-96*dir} 656 ${534-96*dir}"/>
+            <path pathLength="1" stroke-dasharray="1" d="M${finalistX-405*dir} 534 C${finalistX-210*dir} 534 ${finalistX-195*dir} ${534-96*dir} ${finalistX} ${534-96*dir}"/>
             <circle r="7"/>
           </g>`).join('')}
         </svg>
-        <h2>One match · No reset</h2>
         ${[gf.p1,gf.p2].map((p,i) => `<div class="rb-side">
           <h3>${i ? 'Losers' : 'Winners'} Bracket</h3>
           ${ctx.BracketMap.playerPlate(p,'','',`data-finalist="${i}"`)}
@@ -1098,7 +1101,6 @@ window.RulesBriefing = (function () {
   function applyGrandFinal(root, rb, id, t, ctx) {
     const clock = clockAt(id,t);
     const gf = ctx.D.DE_FIXTURE.grandFinal;
-    const join = phase(clock,2,.07,.72);
     const award = phase(clock,8,0,.36);
     const recap = phase(clock,9,0,.34);
     rb.style.setProperty('--rb-light-weight', String(phase(clock,9,.18,.56)));
@@ -1106,7 +1108,6 @@ window.RulesBriefing = (function () {
     const third = root.querySelector('.rb-third');
     show(third,phase(clock,1,0,.45),20*(1-phase(clock,1)));
     unfold(third.querySelector('.bm-plate'),(clock-.08)/.8);
-    show(root.querySelector('.rb-duel h2'),join,24*(1-join));
 
     // Collapse each source plate into its jewel and draw up to the moving tip.
     const trails = root.querySelectorAll('.rb-final-trails g');
@@ -1123,7 +1124,7 @@ window.RulesBriefing = (function () {
       dot.setAttribute('cx',point.x);
       dot.setAttribute('cy',point.y);
       dot.style.opacity = String(seg(local,.12,.21)*(1-seg(local,.62,.71)));
-      el.style.transform = `translate(${point.x-656}px,${point.y-534}px)`;
+      el.style.transform = `translate(${point.x-finalistX}px,${point.y-534}px)`;
       show(el.querySelector('h3'),1-seg(local,0,.18));
       unfold(plate,local < .3 ? 1-local/.21 : (local-.62)/.29);
       const count = phase(clock,7,.06,.68);

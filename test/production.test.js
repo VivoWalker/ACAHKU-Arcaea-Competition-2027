@@ -81,11 +81,12 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
   const panel = { parentElement: { dataset: {} }, querySelector: () => null };
   const sibling = { replaceWith() {} };
   const root = {
+    addEventListener() {},
     querySelector: selector => selector === '#hostSelection' ? panel : sibling,
     lastElementChild: sibling,
   };
   const context = {
-    document: { getElementById: () => root, createElement: () => ({ content: root }) },
+    document: { body: { classList: { toggle() {} } }, getElementById: () => root, createElement: () => ({ content: root }) },
     window: {
       ArcaeaScoreRules: { formatScore: String },
       StudioStaff: { connect(role, el, label, callback) { receive = callback; } },

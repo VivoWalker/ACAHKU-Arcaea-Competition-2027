@@ -608,9 +608,25 @@ test('HTTP guards, role restrictions, double-click prevention, state immutabilit
     library: structuredClone(state.library),
   };
 
-  // Host & scorekeeper must be rejected (403)
+  // Only the current page can be moved by the host. Plan and scene stay with control.
+  const hostTurn = (action, s) => actState(hostCookie, 'host', 'briefing-action', {
+    action, fromStepId: s.broadcast.briefing.stepId, expectedRevision: s.revision,
+  });
+  for (const action of ['skip', 'replay', 'confirm-plan']) {
+    assert.equal((await act(hostCookie, 'host', 'briefing-action', {
+      action, plan: 'plan-a', expectedRevision: state.revision, fromStepId: 'O1',
+    })).status, 403);
+  }
+  const second = await hostTurn('next', state);
+  assert.equal(second.broadcast.briefing.stepId, 'O2');
+  state = await hostTurn('prev', second);
+  assert.equal(state.broadcast.briefing.stepId, 'O1');
+  assert.equal(state.broadcast.briefing.settled, true);
+  assert.equal((await act(hostCookie, 'host', 'briefing-action', {
+    action: 'next', fromStepId: 'O1', expectedRevision: second.revision,
+  })).status, 400);
   assert.equal((await act(hostCookie, 'host', 'briefing-action', { action: 'next', fromStepId: 'O1' })).status, 403);
-  assert.equal((await act(skCookie, 'scorekeeper', 'briefing-action', { action: 'next', fromStepId: 'O1' })).status, 403);
+  assert.equal((await act(skCookie, 'scorekeeper', 'briefing-action', { action: 'next', fromStepId: 'O1', expectedRevision: state.revision })).status, 403);
 
   // Advance O1 -> O2 with expectedRevision & fromStepId
   const s2 = await actState(controlCookie, 'control', 'briefing-action', {

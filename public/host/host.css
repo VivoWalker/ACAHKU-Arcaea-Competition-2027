@@ -85,3 +85,34 @@
   .host-col table.studio-table :is(th,td) { padding: 8px 4px; font-size: 13px; }
   .host-col table.studio-table td:last-child { white-space: nowrap; }
 }
+
+.show-briefing .studio-wrap {max-width:740px;margin:auto;padding:16px}
+.show-briefing .studio-topbar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.show-briefing .studio-brand img,.show-briefing .studio-eyebrow,.show-briefing .nav-pill {display:none}
+.show-briefing .studio-topbar::before {display:none}
+.show-briefing .studio-title {font-size:20px;color:#292436}
+.show-briefing .status-dot {color:#10674f}
+.show-briefing .status-dot.offline {color:#a32043}
+.show-briefing .studio-nav {width:auto;margin:0}
+.host-briefing {
+  grid-column:1/-1;display:flex;flex-direction:column;gap:24px;min-width:0;
+  min-height:calc(100dvh - 110px);color:#292436;font:400 20px/1.5 system-ui,sans-serif;
+}
+.host-page {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#534660;font-size:16px}
+.host-page span {font-variant-numeric:tabular-nums}
+.host-briefing h2 {font:700 clamp(24px,6vw,32px)/1.22 system-ui,sans-serif;margin:0 0 16px;text-wrap:balance}
+.host-briefing p {margin:0;font-size:clamp(20px,5vw,24px)}
+.host-turn {
+  position:sticky;bottom:0;margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;
+  padding:14px 0 max(14px,env(safe-area-inset-bottom));background:#faf9fc;
+}
+.host-turn small {grid-column:1/-1;font-size:16px}
+.host-turn button {
+  min-height:64px;border-radius:12px;padding:8px 4px;touch-action:manipulation;
+  font:600 18px system-ui,sans-serif;color:#38274e;background:white;border:1px solid #94899d;
+}
+.host-turn button[data-turn=next] {background:#462969;color:white;border-color:#462969}
+.host-turn button:disabled {background:#e9e6ec;color:#746f7a;border-color:transparent}
+.host-turn button:active:enabled {filter:brightness(.83)}
+body.show-briefing {min-height:100dvh;background:#faf9fc}
+.show-briefing .host-notice {bottom:110px}
