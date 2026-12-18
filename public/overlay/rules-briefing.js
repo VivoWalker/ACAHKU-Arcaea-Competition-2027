@@ -128,11 +128,11 @@ window.RulesBriefing = (function () {
     const line = (n, d, color) => `<path data-ov-line="${n}" d="${d}" stroke="${color}" pathLength="1" stroke-dasharray="1"/>`;
     return `<div class="rb-route">
       <svg viewBox="0 0 1920 1080" fill="none" stroke-width="4">
-        ${line(1,'M576 535H678','#47849d')}
-        ${line(2,'M946 535H998V356H1060 M998 535V716H1060','#47849d')}
-        ${line(3,'M1198 409V660','#be537b')}
-        ${line(3,'M1340 356H1410V716H1340 M1410 535H1490','#47849d')}
-        ${line(3,'M1198 770V866H1490','#915185')}
+        ${line(1,'M628 562H708','#47849d')}
+        ${line(2,'M976 562H1016V370H1056 M1016 562V730H1056','#47849d')}
+        ${line(3,'M1216 422V678','#be537b')}
+        ${line(3,'M1376 370H1416V730H1376 M1416 562H1456','#47849d')}
+        ${line(3,'M1216 782V916H1456','#915185')}
       </svg>
       <div data-ov-node="qualifiers"><h2 class="bm-heading">Qualifiers</h2>
         ${rows.slice(0,4).map((r,i) => boardRow(ctx,r,i+1)).join('')}
@@ -1072,7 +1072,13 @@ window.RulesBriefing = (function () {
       derived: { finalStandings: winners.map((p,i) => ({ playerId:p.id, place:['1st','2nd','3rd'][i] })) },
     };
     return `<div class="rb-final">
-      <div class="rb-duel">
+      <div class="rb-duel bm-scrub">
+        <svg class="rb-final-trails" viewBox="0 0 1920 1080" aria-hidden="true">
+          ${[1,-1].map(dir => `<g>
+            <path pathLength="1" stroke-dasharray="1" d="M${656-405*dir} 534 C${656-210*dir} 534 ${656-195*dir} ${534-96*dir} 656 ${534-96*dir}"/>
+            <circle r="7"/>
+          </g>`).join('')}
+        </svg>
         <h2>One match · No reset</h2>
         ${[gf.p1,gf.p2].map((p,i) => `<div class="rb-side">
           <h3>${i ? 'Losers' : 'Winners'} Bracket</h3>
@@ -1088,28 +1094,48 @@ window.RulesBriefing = (function () {
   function applyGrandFinal(root, rb, id, t, ctx) {
     const clock = clockAt(id,t);
     const gf = ctx.D.DE_FIXTURE.grandFinal;
-    const join = phase(clock,2);
-    const award = phase(clock,8,0,.64), recap = phase(clock,9,0,.82);
-    rb.style.setProperty('--rb-light-weight', String(recap));
-    show(root.querySelector('.rb-duel'),1-award);
-    show(root.querySelector('.rb-third'),phase(clock,1),24*(1-phase(clock,1)));
-    show(root.querySelector('.rb-duel h2'),join);
+    const join = phase(clock,2,.07,.72);
+    const award = phase(clock,8,0,.36);
+    const recap = phase(clock,9,0,.34);
+    rb.style.setProperty('--rb-light-weight', String(phase(clock,9,.18,.56)));
+    show(root.querySelector('.rb-duel'),1-award,-32*award);
+    const third = root.querySelector('.rb-third');
+    show(third,phase(clock,1,0,.45),20*(1-phase(clock,1)));
+    unfold(third.querySelector('.bm-plate'),(clock-.08)/.8);
+    show(root.querySelector('.rb-duel h2'),join,24*(1-join));
+
+    // Collapse each source plate into its jewel and draw up to the moving tip.
+    const trails = root.querySelectorAll('.rb-final-trails g');
     root.querySelectorAll('.rb-side').forEach((el,i) => {
-      const dir = i ? 1 : -1;
-      el.style.transform = `translate(${dir*405*(1-join)}px,${dir*96*join}px)`;
-      show(el.querySelector('h3'),1-join);
+      const start = 1 + i*.49;
+      const local = (clock-start)/.55;
+      const travel = glide(local,.21,.62);
       const plate = el.querySelector('.bm-plate');
-      const count = phase(clock,7,.06,.76);
+      const path = trails[i].querySelector('path');
+      const dot = trails[i].querySelector('circle');
+      const point = path.getPointAtLength(path.getTotalLength()*travel);
+      path.style.strokeDashoffset = String(1-travel);
+      path.style.opacity = String(seg(travel,0,.08)*(1-seg(local,.61,.84)));
+      dot.setAttribute('cx',point.x);
+      dot.setAttribute('cy',point.y);
+      dot.style.opacity = String(seg(local,.12,.21)*(1-seg(local,.62,.71)));
+      el.style.transform = `translate(${point.x-656}px,${point.y-534}px)`;
+      show(el.querySelector('h3'),1-seg(local,0,.18));
+      unfold(plate,local < .3 ? 1-local/.21 : (local-.62)/.29);
+      const count = phase(clock,7,.06,.68);
       plate.querySelector('output').textContent = count ? ctx.R.formatScore(Math.round((i ? gf.p2Total : gf.p1Total)*count)) : '';
-      resultFlash(plate,i?'win':'out',(clock-6.75)/.47);
+      resultFlash(plate,i?'win':'out',(clock-6.69)/.38);
       plate.classList.toggle('bm-win',!!i && clock>=6.8);
     });
-    show(root.querySelector('.rb-awards'),award-recap,24*(1-award));
+    show(root.querySelector('.rb-awards'),1-recap,-24*recap);
     root.querySelectorAll('.podium article').forEach((el,i) => {
-      const p = phase(clock,8,i === 1 ? .28 : i === 0 ? .12 : 0,.96);
-      show(el,p,55*(1-p));
+      const start = [.34,.55,.14][i];
+      const p = phase(clock,8,start,start+.39);
+      show(el,p,68*(1-p));
     });
-    show(root.querySelector('.rb-route'),recap,22*(1-recap));
+    const route = root.querySelector('.rb-route');
+    show(route,phase(clock,9,.10,.39));
+    applyOverview(route,'O1',clamp((clock-8.1)/.9,0,1));
   }
 
   function applyStateToRoot(viewport, st, ctx) {
@@ -1124,29 +1150,35 @@ window.RulesBriefing = (function () {
     rb.dataset.step = stepId;
     rb.dataset.plan = plan || '';
 
-    const rightText = chapter.id === 'overview'
-      ? (plan ? (plan === 'plan-a' ? 'Plan A' : 'Plan B') : '')
-      : chapter.id === 'qualifiers'
-        ? (plan === 'plan-b' ? 'Plan B' : 'Plan A')
-        : chapter.id === 'double-elimination'
-          ? 'Top 8'
-          : (stepId === 'F9' ? (plan === 'plan-b' ? 'Plan B' : 'Plan A') : 'Finals');
-
-    const topSpan = rb.querySelector('.rb-topbar-wrap .arc-topbar span');
-    const topStrong = rb.querySelector('.rb-topbar-wrap .arc-topbar strong');
-    if (topStrong) topStrong.textContent = stepId === 'F9' ? 'Tournament Rules' : chapter.label;
-    if (topSpan) topSpan.textContent = rightText;
-
-
-    const stage = rb.querySelector('.rb-stage');
-    if (!stage) return;
-
     const duration = D.stepDuration(stepId, ctx.cfg.reducedMotion);
     let rawT = 1;
     if (!b.settled && !ctx.cfg.reducedMotion && duration > 0 && Number.isFinite(b.startedAt)) {
       const elapsed = Math.max(0, ctx.now() - b.startedAt);
       rawT = clamp(elapsed / duration, 0, 1);
     }
+
+    const recapProgress = stepId === 'F9' ? seg(rawT,.11,.39) : 0;
+    const recapTitle = recapProgress >= .5;
+    const rightText = chapter.id === 'overview'
+      ? (plan ? (plan === 'plan-a' ? 'Plan A' : 'Plan B') : '')
+      : chapter.id === 'qualifiers'
+        ? (plan === 'plan-b' ? 'Plan B' : 'Plan A')
+        : chapter.id === 'double-elimination'
+          ? 'Top 8'
+          : (recapTitle ? (plan === 'plan-b' ? 'Plan B' : 'Plan A') : 'Finals');
+
+    const topSpan = rb.querySelector('.rb-topbar-wrap .arc-topbar span');
+    const topStrong = rb.querySelector('.rb-topbar-wrap .arc-topbar strong');
+    if (topStrong) topStrong.textContent = recapTitle ? 'Tournament Rules' : chapter.label;
+    if (topSpan) topSpan.textContent = rightText;
+
+
+    for (const label of [topSpan, topStrong]) {
+      if (label) label.style.opacity = String(Math.abs(1 - 2*recapProgress));
+    }
+
+    const stage = rb.querySelector('.rb-stage');
+    if (!stage) return;
 
     if (chapter.id === 'overview') {
       rb.style.setProperty('--rb-light-weight', '1');

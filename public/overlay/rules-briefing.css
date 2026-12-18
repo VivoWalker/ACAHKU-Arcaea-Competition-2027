@@ -103,7 +103,7 @@
   background:linear-gradient(110deg,#322544,#51395f);color:white;line-height:64px;
   clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);
 }
-.rb-route [data-ov-node=qualifiers] {left:66px;top:316px;width:510px}
+.rb-route [data-ov-node=qualifiers] {left:60px;top:302px;width:568px}
 .rb-route .bm-heading {
   --jewel:url('/assets/arcaea/player/rating_0.png');
   --ray:#91f8ff;
@@ -111,26 +111,26 @@
   background:url('/assets/arcaea/song-select/scorelist_header.png') center/100% 100% no-repeat;
   color:#37263f; clip-path:none;
 }
-.rb-route .bm-heading::before {top:-3px;transform:none}
+.rb-route .bm-heading::before {top:0;left:25px;width:64px;height:64px;transform:none}
 .rb-route .bm-heading::after {top:28px}
-.rb-route .qs-row {width:510px;height:68px;grid-template-columns:58px 270px 0 0 0 182px 0}
+.rb-route .qs-row {width:100%;height:82px;grid-template-columns:68px 300px 0 0 0 200px 0}
 .rb-route .qs-score,.rb-route small:empty {visibility:hidden}
 .rb-route .qs-row output {font-size:34px}
-.rb-route [data-ov-node=top8] {left:678px;top:230px;width:268px}
+.rb-route [data-ov-node=top8] {left:708px;top:250px;width:268px}
 .rb-seed,.rb-place,.rb-route [data-ov-node=de] div {
   display:flex;align-items:center;justify-content:space-between;padding:0 26px;
   height:68px;background:#ffffffc9;border-bottom:2px solid #c8b3d6;font-size:30px;color:#106183;
 }
 .rb-seed b,.rb-place b {color:#362843;font-weight:500}
-.rb-route [data-ov-node=de] {left:1060px;top:224px;width:280px}
+.rb-route [data-ov-node=de] {left:1056px;top:224px;width:320px}
 .rb-route [data-ov-node=de] h2 {font-size:25px;padding:0 22px;gap:10px;justify-content:center}
-.rb-route [data-ov-node=de] div {height:108px;justify-content:center;padding:0}
-.rb-route [data-ov-node=de] div:first-of-type {margin:14px 0 252px}
-.rb-route [data-ov-node=de] small {position:absolute;top:286px;left:0;width:100%;color:#a3184a;font-size:26px;background:#f5f1f9;padding:6px}
-.rb-route [data-ov-node=de] small:last-child {top:560px}
-.rb-route [data-ov-node=champion] {left:1490px;top:413px;width:370px}
-.rb-place {height:88px}
-.rb-place:last-child {margin-top:169px}
+.rb-route [data-ov-node=de] div {height:104px;justify-content:center;padding:0}
+.rb-route [data-ov-node=de] div:first-of-type {margin:30px 0 256px}
+.rb-route [data-ov-node=de] small {position:absolute;top:304px;left:0;width:100%;color:#a3184a;font-size:26px;background:#f5f1f9;padding:6px}
+.rb-route [data-ov-node=de] small:last-child {top:594px}
+.rb-route [data-ov-node=champion] {left:1456px;top:392px;width:404px}
+.rb-place {height:96px}
+.rb-place:last-child {margin-top:220px}
 .rb-qual .qs-row {position:absolute;top:231px;left:0;height:73px;width:1380px;grid-template-columns:80px 330px repeat(3,194px) 220px 168px;font-size:33px}
 .rb-qual .qs-row output {font-size:39px}
 .rb-qual .qs-player {gap:18px}
@@ -161,9 +161,25 @@
 .rb-awards {position:absolute;top:240px;left:140px;right:140px}
 
 .rb-route [data-ov-node=de] h2::before {display:none}
-.rb-route .qs-player {gap:14px}
+.rb-route .qs-player {gap:13px;padding-left:12px}
 .rb .qs-player .title {line-height:1.2}
 .rb .qs-row .qs-compact .title {font-size:20px;white-space:normal;overflow-wrap:anywhere}
 .rb .qs-row .qs-compact b {font-size:21px}
 .rb .qs-row .qs-player b {flex-shrink:0}
-.rb-route .qs-row .qs-compact .title {font-size:17px}
+.rb-route .qs-row .qs-compact .title {font-size:19px}
+
+.rb-route h2 {height:64px;justify-content:center;padding:0 22px;gap:14px;font-size:32px}
+.rb-route .bm-heading {justify-content:flex-start}
+.rb-route :is(.rb-place,.rb-seed) {gap:20px}
+.rb-route .qs-row .qs-player b {width:60px;height:60px;font-size:20px}
+.rb-route .qs-row .qs-rank {font-size:34px}
+.rb-route .qs-row output {padding-right:14px}
+.rb-route .qs-row .qs-player b::before {inset:9px}
+.rb-route .qs-row .qs-player .title {padding-right:0;line-height:1.5}
+.rb-awards .podium .title {line-height:1.45}
+.rb-final-trails {position:absolute;inset:0;fill:none;stroke:#56dcff;stroke-width:4}
+.rb-final-trails circle {fill:#91f8ff;stroke:white;stroke-width:2;filter:drop-shadow(0 0 8px #35c6ff)}
+.rb-side h3 {height:38px;line-height:38px}
+.rb-side .bm-plate {text-align:left}
+.rb-side .bm-plate span {padding-left:14px}
+.rb-side .bm-plate output {margin-right:20px}

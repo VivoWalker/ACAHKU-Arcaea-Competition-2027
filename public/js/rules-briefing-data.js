@@ -694,31 +694,31 @@
     F1: {
       id: 'F1', chapter: 'grand-final',
       prompt: '3rd Place',
-      durationMs: 1300,
+      durationMs: 1800,
       mcCue: 'The Losers Final runner-up settles cleanly into 3rd Place.',
     },
     F2: {
       id: 'F2', chapter: 'grand-final',
       prompt: 'Winners’ Champion + Losers’ Champion',
-      durationMs: 1500,
+      durationMs: 4000,
       mcCue: 'The Winners Champion and Losers Champion converge into the Grand Final.',
     },
     F7: {
       id: 'F7', chapter: 'grand-final',
       prompt: 'One final · No reset',
-      durationMs: 1600,
+      durationMs: 2600,
       mcCue: 'Grand Final is decided in one single match—there is no bracket reset even if the Winners side falls.',
     },
     F8: {
       id: 'F8', chapter: 'grand-final',
       prompt: 'Champion · Runner-up',
-      durationMs: 1600,
+      durationMs: 2400,
       mcCue: 'The Grand Final winner is Champion, the loser is Runner-up, and the Losers Finalist stands 3rd.',
     },
     F9: {
       id: 'F9', chapter: 'grand-final',
       prompt: 'Qualifiers → Top 8 → Double Elimination → Grand Final',
-      durationMs: 1500,
+      durationMs: 3200,
       mcCue: 'Qualify for the top eight, fight through double elimination, and win one Grand Final to take the title.',
     },
   });
