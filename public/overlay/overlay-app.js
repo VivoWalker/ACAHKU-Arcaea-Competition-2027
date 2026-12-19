@@ -31,9 +31,10 @@
     return m.isGrandFinal ? 'Audience ' + (i + 1) : checkIn(player(st, m.players[i]));
   }
 
-  function top(st, section, detail = '') {
+  function top(st, section, detail = '', slot = null) {
+    const status = slot === null ? esc(detail) : `Track <b>${esc(slot + 1)} / 3</b>`;
     return `<header class="arc-topbar"><div>${esc(st.event.title)}</div>
-      <strong>${esc(section)}</strong><span>${esc(detail)}</span></header>`;
+      <strong>${esc(section)}</strong><span>${status}</span></header>`;
   }
 
   function standby(st, pause = false) {
@@ -561,8 +562,7 @@
   }
 
   function matchHeader(st, label, slot) {
-    return `<header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(label)}</strong>
-        <span>Track <b>${slot + 1} / 3</b></span></header>`;
+    return top(st, label, '', slot);
   }
 
   function matchTrack(s, slot) {
@@ -582,11 +582,11 @@
   function fitMatchLabels() {
     for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
-      '.awards .title, [data-scene="final-standings"] .arc-topbar > *, .rb-awards .arc-topbar > *, ' +
-      '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.awards .title, .arc-topbar > *, ' +
+      '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
-      '.de-lobby .arc-topbar :is(div,strong), .de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
+      '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
     // Measure names at their destination size, never halfway through the CSS transition.
     const probes = labels.map(el => {
@@ -1117,7 +1117,15 @@
     reveal('[data-judgement] > div', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
   }
 
+  let snapVote = true;
   function paint() {
+    if (renderedScene === 'song-vote') {
+      renderedHtml = 'song-vote';
+      window.SongVote.paint(viewport,currentState,{top,art,matchLevel,esc,chart,now,snap:snapVote||cfg.reducedMotion});
+      snapVote = false;
+      return;
+    }
+    snapVote = true;
     const effState = effectiveStateForRender(currentState);
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
@@ -1156,7 +1164,7 @@
       stopLobbyMotion();
       stopBriefingMotion();
       viewport.innerHTML = html;
-      if (['final-standings', 'qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (viewport.querySelector('.arc-topbar')) fitMatchLabels();
       if (renderedScene === 'bracket' || (renderedScene === 'rules-briefing' && viewport.querySelector('.bm'))) {
         window.BracketMap?.fit(viewport);
       }
@@ -1319,7 +1327,8 @@
         const response = await fetch('/api/public-state', { signal: AbortSignal.timeout(4000) });
         if (!response.ok) throw new Error('State unavailable');
         const st = await response.json();
-        if (st.revision !== currentState?.revision || canvas.classList.contains('is-offline')) applyState(st);
+        if (canvas.classList.contains('is-offline')) snapVote = true;
+        if (pinnedScene === 'song-vote' || st.scene === 'song-vote' || st.revision !== currentState?.revision || canvas.classList.contains('is-offline')) applyState(st);
       } catch {
         canvas.classList.add('is-offline');
       } finally {
@@ -1346,8 +1355,13 @@
   } else {
     // The stream sends the complete snapshot immediately. Avoid racing it with a stale fetch.
     const es = new EventSource('/api/events');
-    es.addEventListener('state', (event) => applyState(JSON.parse(event.data)));
-    es.onerror = () => { canvas.classList.add('is-offline'); };
+    es.addEventListener('state', (event) => {
+      const next = JSON.parse(event.data);
+      if (next.revision === currentState?.revision && renderedScene !== 'song-vote' &&
+          !canvas.classList.contains('is-offline') && targetScene !== 'song-vote' && next.vote) return;
+      applyState(next);
+    });
+    es.onerror = () => { snapVote = true; canvas.classList.add('is-offline'); };
   }
 
   window.ArcaeaOverlay = {

@@ -2,6 +2,7 @@
   'use strict';
 
   function connect(role, status, label, receive) {
+    const eventTitle = document.querySelector('[data-event-title]');
     let latestRevision = -1;
     let stream;
     let dialog;
@@ -10,6 +11,7 @@
     function accept(state) {
       if (state.revision < latestRevision) return;
       latestRevision = state.revision;
+      if (eventTitle && eventTitle.textContent !== state.event.title) eventTitle.textContent = state.event.title;
       receive(state);
     }
 

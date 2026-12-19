@@ -1,0 +1,43 @@
+/* Shared match header. Overlay dimensions are native stage pixels. */
+header.arc-topbar, .studio-topbar {
+  --bar-height:68px;
+  --bar-title:660px;
+  --bar-inset:62px;
+  --bar-cut:38px;
+  --bar-font:32px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) var(--bar-title) minmax(0,1fr);
+  align-items:center;
+  min-height:var(--bar-height);
+  background:#f5f2fa url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;
+  color:var(--ink,#352d3d);
+  box-shadow:0 4px 18px #29193566;
+  font:400 var(--bar-font)/1.2 var(--arc-font-ui);
+}
+header.arc-topbar > div, .studio-topbar > .studio-brand {
+  padding:0 26px 0 var(--bar-inset);
+  font-weight:500;
+}
+header.arc-topbar > strong, .studio-topbar > .studio-title {
+  margin:0;
+  padding:0 calc(var(--bar-cut) + 8px);
+  background:linear-gradient(90deg,#372840,#665072,#372840);
+  color:white;
+  text-align:center;
+  font:400 var(--bar-font)/var(--bar-height) var(--arc-font-ui);
+  clip-path:polygon(0 0,100% 0,calc(100% - var(--bar-cut)) 100%,var(--bar-cut) 100%);
+}
+header.arc-topbar > span {
+  text-align:right;
+  padding-right:64px;
+  color:inherit;
+}
+header.arc-topbar > span b {
+  display:inline-block;
+  background:#493459;
+  color:white;
+  padding:6px 28px;
+  margin-left:12px;
+  clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%);
+  font:500 28px var(--arc-font-display);
+}

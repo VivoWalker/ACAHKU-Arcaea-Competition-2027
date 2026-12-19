@@ -7,17 +7,13 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/host/host.css">
   <link rel="stylesheet" href="/host/selection.css">
+  <link rel="stylesheet" href="/host/vote.css">
 </head>
 <body>
   <div class="studio-wrap">
     <header class="studio-topbar">
-      <div class="studio-brand">
-        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="ACAHKU">
-        <div>
-          <div class="studio-eyebrow">ACAHKU · UG104</div>
-          <h1 class="studio-title">MC / Host</h1>
-        </div>
-      </div>
+      <a class="studio-brand" href="/" aria-label="Broadcast hub"><span data-event-title>ACAHKU</span><small>UG104</small></a>
+      <h1 class="studio-title">MC / Host</h1>
       <nav class="studio-nav">
         <a class="nav-pill" href="/">Hub</a>
         <a class="nav-pill" href="/control/">Live production</a>
@@ -27,12 +23,15 @@
       </nav>
     </header>
 
+    <section id="voteDesk" class="studio-card" hidden></section>
     <main id="hostRoot" class="host-grid"></main>
     <div id="hostNotice" class="host-notice" role="status"></div>
   </div>
 
   <script src="/js/arcaea-score-rules.js"></script>
   <script src="/js/staff-session.js"></script>
+  <script src="/js/arcaea-components.js"></script>
+  <script src="/js/vote-desk.js"></script>
   <script src="/js/song-selection.js"></script>
   <script src="/js/rules-briefing-data.js"></script>
   <script src="/host/host.js"></script>

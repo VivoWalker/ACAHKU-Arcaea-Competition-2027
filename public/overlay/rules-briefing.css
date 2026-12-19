@@ -47,33 +47,13 @@
   background-size: 64px 64px;
 }
 
-.rb-topbar-wrap {
-  position: relative;
-  z-index: 20;
-  color: color-mix(in srgb, #382143 calc(var(--rb-light-weight) * 100%), #f0eaf7);
-}
-
-.rb-topbar-wrap .arc-topbar {
-  background: color-mix(in srgb, rgba(244, 240, 248, 0.88) calc(var(--rb-light-weight) * 100%), rgba(24, 18, 38, 0.84));
-  border-bottom: 1px solid color-mix(in srgb, rgba(116, 83, 136, 0.26) calc(var(--rb-light-weight) * 100%), rgba(164, 134, 212, 0.34));
-  color: inherit;
-}
-
-.rb-topbar-wrap .arc-topbar span {
-  display: block;
-}
+.rb-topbar-wrap { position:relative; z-index:20 }
 
 .rb[data-chapter="double-elimination"] .rb-bg-layer { display:none }
 .rb-stage { position:absolute; inset:0; z-index:1 }
 .rb-de-wrap { position:relative; width:100%; height:100%; color:#f3edf9 }
 .rb[data-chapter="double-elimination"] .bm {
   color: white;
-}
-
-.rb[data-chapter="double-elimination"] .rb-topbar-wrap .arc-topbar {
-  background: var(--paper) url('/assets/arcaea/topbar/top_bar_bg.png') center/cover;
-  color: var(--ink);
-  border-bottom: 3px solid #bcabce;
 }
 
 #sceneViewport .rb .bm-plate span {
