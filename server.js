@@ -1,3 +1,4 @@
+import { createPoller } from './lib/vote-poller.js';
 import { createMediaServer } from './lib/media.js';
 import { handleRecovery } from './lib/recovery.js';
 import { createServer } from 'node:http';
@@ -48,6 +49,7 @@ const ROUTE_ALIASES = new Map([
   ['/control/', 'control/index.html'],
   ['/scorekeeper', 'scorekeeper/index.html'],
   ['/scorekeeper/', 'scorekeeper/index.html'],
+  ['/vote/', 'vote/index.html'],
   ['/host', 'host/index.html'],
   ['/host/', 'host/index.html'],
 ]);
@@ -129,13 +131,19 @@ export function createApp(options = {}) {
   const attempts = new Map();
   const now = options.now ?? Date.now;
 
+  const voting = createPoller(store, publish, { now, simulation:process.env.VOTE_SIMULATION === '1', ...options.voting });
+  const deadline = setInterval(() => {
+    voting.tick().catch(() => console.error('Unable to save voting deadline.'));
+  }, 200).unref();
   const media = createMediaServer({ store, codes, now, publicDir: PUBLIC_DIR });
   const sseClients = new Set();
   let absenceTimer;
 
   function snapshot(state, role) {
-    if (role === 'control') return buildOperatorState(state);
-    return buildPublicState(state, { hostMatchId: role === 'host' ? state.tournament.currentMatchId : undefined });
+    const output = role === 'control' ? buildOperatorState(state) :
+      buildPublicState(state, { hostMatchId: role === 'host' ? state.tournament.currentMatchId : undefined });
+    output.vote = voting.snapshot(state,role);
+    return output;
   }
 
   function refreshAbsences(at) {
@@ -160,8 +168,7 @@ export function createApp(options = {}) {
     }, Math.min(2_147_483_647, Math.max(retryDelay, earliest - now()))).unref();
   }
 
-  const unsubscribe = store.subscribe((nextState) => {
-    scheduleAbsences(nextState);
+  function publish(nextState) {
     if (sseClients.size === 0) return;
     const frames = new Map();
     for (const client of sseClients) {
@@ -174,6 +181,10 @@ export function createApp(options = {}) {
         // Ignore write failures on closing sockets
       }
     }
+  }
+  const unsubscribe = store.subscribe(nextState => {
+    scheduleAbsences(nextState);
+    publish(nextState);
   });
   scheduleAbsences(store.getState());
 
@@ -195,7 +206,7 @@ export function createApp(options = {}) {
 
     if (media.handles(pathname)) return media.serve(request, response, urlObj);
     if (pathname === '/api/recovery') {
-      return handleRecovery({ request, response, urlObj, store, codes, readJsonBody, sendJson, now });
+      return handleRecovery({ request, response, urlObj, store, codes, readJsonBody, sendJson, now, simulation:voting.simulation });
     }
     if (pathname === '/favicon.ico') {
       response.writeHead(204).end();
@@ -245,12 +256,23 @@ export function createApp(options = {}) {
       return;
     }
 
+    if (pathname === '/api/rehearsal-ballot' && voting.simulation) {
+      if (request.method === 'GET') {
+        const v = store.getState().vote;
+        return sendJson(response,200,v?.phase === 'Open' ? { roundId:v.roundId, options:v.mapping } : {});
+      }
+      if (request.method !== 'POST') return response.writeHead(405).end();
+      try {
+        if (voting.submit(await readJsonBody(request))) return sendJson(response,200,{ok:true});
+      } catch { /* Never echo ballot content. */ }
+      return sendJson(response,400,{ok:false});
+    }
     if (pathname === '/api/public-state') {
       if (request.method !== 'GET') {
         response.writeHead(405, { Allow: 'GET' }).end();
         return;
       }
-      sendJson(response, 200, buildPublicState(store.getState()));
+      sendJson(response, 200, snapshot(store.getState(),'public'));
       return;
     }
 
@@ -296,7 +318,13 @@ export function createApp(options = {}) {
         refreshAbsences(at);
         if (!mayAct(store.getState(), role, body)) return sendJson(response, 403, { error: 'That action is unavailable for this role.' });
         if (body.type.trim() === 'import-state') return sendJson(response, 400, { error: 'Preview the backup in Event & library before restoring.' });
-        const nextState = store.mutate((draft) => applyAction(draft, body, { now: at }));
+        const payload = body.payload && typeof body.payload === 'object' ? body.payload : body;
+        if (body.type.trim() === 'ban-pick-action' && payload.audienceMethod === 'vote' &&
+            (payload.matchId || store.getState().tournament.currentMatchId) === 'GF')
+          return sendJson(response,400,{error:'Use verified vote confirmation.'});
+        const nextState = body.type.startsWith('vote-')
+          ? await voting.action(role,body.type,payload)
+          : store.mutate((draft) => applyAction(draft, body, { now: at }));
         sendJson(response, 200, { ok: true, state: snapshot(nextState, role) });
       } catch (err) {
         sendJson(response, 400, { ok: false, error: err?.message || 'Action failed.' });
@@ -347,6 +375,8 @@ export function createApp(options = {}) {
 
   const origClose = server.close.bind(server);
   server.close = (cb) => {
+    voting.close();
+    clearInterval(deadline);
     media.close();
     clearInterval(heartbeatTimer);
     clearTimeout(absenceTimer);

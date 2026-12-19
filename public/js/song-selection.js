@@ -37,7 +37,8 @@
         <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed ? ' disabled' : ''}>
           ${playing ? 'Skip video' : sel.hostRevealed ? 'Revealed' : video && onAir ? 'Reveal with video' : 'Reveal on air'}</button>
       </form>`;
-    const canDraw = !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
+    const voteLock = final && ['Open','Verifying','Ready','Confirmed'].includes(state.vote?.phase);
+    const canDraw = !voteLock && !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
     return `<div class="selection-board" data-reveal-start="${playing ? cue.startedAt : ''}" data-event="${esc(state.eventId)}">
       ${final ? '' : hostField}
       <div class="selection-draw"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>
@@ -54,12 +55,12 @@
           </div>`;
         }).join('')}
       </div>
-      <form data-ban-pick>
+      <form data-ban-pick${final && state.vote && state.vote.phase !== 'Manual' ? ' hidden' : ''}>
         <div class="selection-fields">
           ${final ? `${field('Audience pick 1', 'audiencePick1', candidates, locked || scored(0))}
             ${field('Audience pick 2', 'audiencePick2', candidates, locked || scored(1))}
             <label class="field">Audience decision<select name="audienceMethod" required${locked ? ' disabled' : ''}>
-              <option value="">Choose method</option><option value="vote"${sel.audienceMethod === 'vote' ? ' selected' : ''}>Vote</option>
+              <option value="">Choose method</option><option value="vote" disabled${sel.audienceMethod === 'vote' ? ' selected' : ''}>Vote</option>
               <option value="mc"${sel.audienceMethod === 'mc' ? ' selected' : ''}>MC decision</option></select></label>` : `
             ${field(`P1 Ban · #${esc(numbers[0])}`, 'p1Ban', candidates.filter(s => s.id !== bans[1]), lockedBans, 'Pass')}
             ${field(`P2 Ban · #${esc(numbers[1])}`, 'p2Ban', candidates.filter(s => s.id !== bans[0]), lockedBans || step < 1, 'Pass')}
