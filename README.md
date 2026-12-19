@@ -1,6 +1,6 @@
 # ACAHKU Arcaea Competition 2027
 
-[繁體中文](README.zh-Hant.md)
+[繁體中文](README.zh-Hant.md) · [Grand Final voting setup and rehearsal](docs/song-vote.md) · [MC runbook](docs/song-vote-runbook.md)
 
 Broadcast, scoring, and tournament management system for the **ACAHKU Arcaea Competition 2027** (Session 2026–2027), built with zero external npm dependencies on Node.js 24 ESM, SSE real-time state push, and a shared Arcaea-inspired interface with a local SVG backdrop.
 

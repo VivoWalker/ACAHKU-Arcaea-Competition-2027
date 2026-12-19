@@ -1117,7 +1117,15 @@
     reveal('[data-judgement] > div', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
   }
 
+  let snapVote = true;
   function paint() {
+    if (renderedScene === 'song-vote') {
+      renderedHtml = 'song-vote';
+      window.SongVote.paint(viewport,currentState,{top,art,matchLevel,esc,chart,now,snap:snapVote||cfg.reducedMotion});
+      snapVote = false;
+      return;
+    }
+    snapVote = true;
     const effState = effectiveStateForRender(currentState);
     // Selecting the next match must not replace a running reveal with its final map.
     if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
@@ -1319,7 +1327,8 @@
         const response = await fetch('/api/public-state', { signal: AbortSignal.timeout(4000) });
         if (!response.ok) throw new Error('State unavailable');
         const st = await response.json();
-        if (st.revision !== currentState?.revision || canvas.classList.contains('is-offline')) applyState(st);
+        if (canvas.classList.contains('is-offline')) snapVote = true;
+        if (pinnedScene === 'song-vote' || st.scene === 'song-vote' || st.revision !== currentState?.revision || canvas.classList.contains('is-offline')) applyState(st);
       } catch {
         canvas.classList.add('is-offline');
       } finally {
@@ -1346,8 +1355,13 @@
   } else {
     // The stream sends the complete snapshot immediately. Avoid racing it with a stale fetch.
     const es = new EventSource('/api/events');
-    es.addEventListener('state', (event) => applyState(JSON.parse(event.data)));
-    es.onerror = () => { canvas.classList.add('is-offline'); };
+    es.addEventListener('state', (event) => {
+      const next = JSON.parse(event.data);
+      if (next.revision === currentState?.revision && renderedScene !== 'song-vote' &&
+          !canvas.classList.contains('is-offline') && targetScene !== 'song-vote' && next.vote) return;
+      applyState(next);
+    });
+    es.onerror = () => { snapVote = true; canvas.classList.add('is-offline'); };
   }
 
   window.ArcaeaOverlay = {

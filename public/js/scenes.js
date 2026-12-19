@@ -10,7 +10,7 @@ window.StudioScenes = {
     'song-result':'Track result', result:'Match result', 'double-elimination-tiebreak-announcement':'Match tiebreak',
   },
   'Finals': {
-    'grand-final-announcement':'Final draw', 'grand-final-totals':'First two tracks',
+    'grand-final-announcement':'Final draw', 'song-vote':'Song vote', 'grand-final-totals':'First two tracks',
     'grand-final-video':'Final reveal', 'final-standings':'Final standings',
   },
 };

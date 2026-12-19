@@ -131,6 +131,7 @@
   });
 
   function receive(next) {
+    if ((next.vote || state?.vote) && (!state || next.revision >= state.revision)) window.voteDesk(document.getElementById('voteDesk'),next,'host');
     if (state && state.revision >= next.revision) return;
     state = next;
     const briefing = state.scene === 'rules-briefing' && !!state.broadcast.briefing;
@@ -159,7 +160,7 @@
 
     // Keep open selectors intact during unrelated updates (volume, scores, etc.).
     const old = root.querySelector('#hostSelection');
-    const signature = JSON.stringify([state.eventId, match.id, match.players, selectionActive, match.songSelection,
+    const signature = JSON.stringify([state.eventId, state.vote?.phase, match.id, match.players, selectionActive, match.songSelection,
       match.scores, match.tiebreaks.length, state.library, state.scene, match.hasRevealVideo,
       state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt]);
     const preserve = old && old.selectionSignature === signature;

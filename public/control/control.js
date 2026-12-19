@@ -567,7 +567,7 @@
     const m = currentMatch();
     pane.innerHTML = `<div class="monitor-head"><h2 class="ornament">Song selection</h2>
       <button class="btn primary" id="showSelection">Show selection →</button></div>
-      ${matchSelect(m)}${StudioSongSelection.render(state, m)}
+      ${matchSelect(m)}<div id="voteDesk" hidden></div>${StudioSongSelection.render(state, m)}
       <div class="actions"><button class="btn" id="spin">Spin song roulette</button>
         <button class="btn" id="stopSpin">Stop roulette</button></div>
       ${StudioMedia.render(state, 'reveals')}${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
@@ -577,6 +577,7 @@
     $('spin').disabled = !m.songSelection.drawnPool.length || state.scene !== 'song-selection';
     $('spin').onclick = () => postAction('trigger-roulette');
     $('stopSpin').onclick = () => postAction('clear-roulette');
+    window.voteDesk($('voteDesk'),state,'control');
     StudioSongSelection.bind(pane, m, postAction);
     StudioMedia.bind(pane, postAction, showToast);
   }
@@ -1081,6 +1082,10 @@
   }
 
   function receive(next) {
+    if (state && next.revision === state.revision) {
+      state.vote = next.vote;
+      window.voteDesk($('voteDesk'),state,'control');
+    }
     if (state && next.revision <= state.revision) return;
     const enteringProgramBriefing = state?.scene !== 'rules-briefing' && next.scene === 'rules-briefing';
     if (state && (state.eventId !== next.eventId || state.qualifier.drawnAt !== next.qualifier.drawnAt ||
