@@ -10,10 +10,8 @@
 <body>
   <main class="studio-wrap">
     <header class="studio-topbar">
-      <div class="studio-brand">
-        <img src="/assets/placeholders/emblem-arcaea-tourney.svg" alt="">
-        <div class="studio-title">ACAHKU <span>Broadcast hub</span></div>
-      </div>
+      <a class="studio-brand" href="/" aria-label="Broadcast hub"><span data-event-title>ACAHKU</span></a>
+      <div class="studio-title">Broadcast hub</div>
       <nav class="studio-nav">
         <a class="nav-pill" href="/overlay/">Standby</a>
         <a class="nav-pill active" href="/overlay/live.html?audio=0" target="_blank">Live preview ↗</a>
@@ -66,6 +64,7 @@
     events.addEventListener('state', event => {
       const s = JSON.parse(event.data);
       byId('eventTitle').textContent = s.event.title;
+      document.querySelector('[data-event-title]').textContent = s.event.title;
       byId('schedule').textContent = [s.event.date, s.event.time].filter(Boolean).join('  /  ');
       byId('venue').textContent = s.event.venue;
       byId('summary').textContent = s.qualifier.players.length + ' players · ' + (s.derived.plan === 'plan-b' ? 'Plan B' : 'Plan A') +

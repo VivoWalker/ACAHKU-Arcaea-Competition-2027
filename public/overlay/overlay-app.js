@@ -31,9 +31,10 @@
     return m.isGrandFinal ? 'Audience ' + (i + 1) : checkIn(player(st, m.players[i]));
   }
 
-  function top(st, section, detail = '') {
+  function top(st, section, detail = '', slot = null) {
+    const status = slot === null ? esc(detail) : `Track <b>${esc(slot + 1)} / 3</b>`;
     return `<header class="arc-topbar"><div>${esc(st.event.title)}</div>
-      <strong>${esc(section)}</strong><span>${esc(detail)}</span></header>`;
+      <strong>${esc(section)}</strong><span>${status}</span></header>`;
   }
 
   function standby(st, pause = false) {
@@ -561,8 +562,7 @@
   }
 
   function matchHeader(st, label, slot) {
-    return `<header class="arc-topbar"><div>${esc(st.event.title)}</div><strong>${esc(label)}</strong>
-        <span>Track <b>${slot + 1} / 3</b></span></header>`;
+    return top(st, label, '', slot);
   }
 
   function matchTrack(s, slot) {
@@ -582,11 +582,11 @@
   function fitMatchLabels() {
     for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
-      '.awards .title, [data-scene="final-standings"] .arc-topbar > *, .rb-awards .arc-topbar > *, ' +
-      '.score-check .arc-topbar > *, .score-check p, .qs .title, .qw-track-meta p, .link-match .arc-topbar :is(div,strong), .link-player :is(span,small), .link-gap > *, ' +
+      '.awards .title, .arc-topbar > *, ' +
+      '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
       '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
-      '.de-lobby .arc-topbar :is(div,strong), .de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
+      '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
     // Measure names at their destination size, never halfway through the CSS transition.
     const probes = labels.map(el => {
@@ -1164,7 +1164,7 @@
       stopLobbyMotion();
       stopBriefingMotion();
       viewport.innerHTML = html;
-      if (['final-standings', 'qualifier-processing', 'double-elimination-processing', 'qualifier-waiting', 'qualifier-standings', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match', 'result', 'grand-final-totals', 'song-selection', 'grand-final-announcement'].includes(renderedScene)) fitMatchLabels();
+      if (viewport.querySelector('.arc-topbar')) fitMatchLabels();
       if (renderedScene === 'bracket' || (renderedScene === 'rules-briefing' && viewport.querySelector('.bm'))) {
         window.BracketMap?.fit(viewport);
       }

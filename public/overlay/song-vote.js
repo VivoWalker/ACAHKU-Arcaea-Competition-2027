@@ -36,7 +36,11 @@ window.SongVote = (() => {
     const ids=v.ids || [];
     clearInterval(clock);
     if (!ids.length) {
-      root.innerHTML=top(st,'Grand Final / Song Vote','Standby')+'<section><h2>Waiting for voting to open</h2></section>';
+      root.innerHTML=top(st,'Grand Final / Song Vote','Standby')+`
+        <div class="sv-standby score-check">
+          <p>Waiting for voting to open</p>
+          <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>`;
       return;
     }
     let board=root.querySelector('.sv');
@@ -67,9 +71,9 @@ window.SongVote = (() => {
     const clear=rows[0].rank===1 && rows[1].rank===2 && rows[2].rank>2 && !tied;
     const line=board.querySelector('.sv-line');
     line.hidden=!clear;
-    list.classList.toggle('has-cut',clear);
     const nodes=new Map([...list.children].map(row=>[row.dataset.id,row]));
     const before=new Map([...nodes].map(([id,row])=>[id,row.getBoundingClientRect().top]));
+    list.classList.toggle('has-cut',clear);
     const moved=rows.some((r,i)=>list.children[i]?.dataset.id!==r.chartId);
     if (moved || snap) {
       board.reorder=null;
@@ -94,6 +98,7 @@ window.SongVote = (() => {
       const hasVotes=v.people?.online || v.people?.inPerson;
       row.querySelector('.sv-rank').textContent=hasVotes?tie?'='+r.rank:String(r.rank).padStart(2,'0'):'—';
       row.classList.toggle('leader',confirmed?v.winners.includes(r.chartId):!!hasVotes && r.rank<=2);
+      row.classList.toggle('contested',!confirmed && !!hasVotes && tie && r.rank<=2);
       const title=row.querySelector('.sv-title');
       title.style.fontSize='26px';
       if (title.scrollWidth>title.clientWidth) title.style.fontSize=Math.max(16,25*title.clientWidth/title.scrollWidth)+'px';
@@ -106,8 +111,13 @@ window.SongVote = (() => {
         const dy=(before.get(row.dataset.id)-row.getBoundingClientRect().top)/scale;
         if (!dy) continue;
         reordering=true;
-        row.motion=row.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],
-          {duration:440,easing:'cubic-bezier(.25,.75,.3,1)'});
+        // Give rising rows an opaque surface while they cross the rows below.
+        const surface=dy>0?{zIndex:2,backgroundColor:'#281d39'}:{zIndex:1};
+        row.motion=row.animate([
+          {transform:'translateY('+dy+'px)',...surface},
+          {...surface,offset:.94},
+          {transform:'translateY(0)',zIndex:surface.zIndex,backgroundColor:'transparent'}
+        ],{duration:440,easing:'cubic-bezier(.25,.75,.3,1)'});
       }
       if (reordering) {
         line.hidden=true;
@@ -127,18 +137,28 @@ window.SongVote = (() => {
     board.querySelector('.sv-total strong').textContent=v.people?.online??'—';
     const guide=board.querySelector('.sv-guide');
     const time=board.querySelector('.sv-time');
+    const footer=board.querySelector('footer');
     const refresh=()=>{
       if (!board.isConnected) return clearInterval(clock);
       const seconds=open?Math.max(0,Math.ceil((v.closesAt-now())/1000)):0;
       time.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+      const mode=seconds?'open':confirmed?'confirmed':'closed';
+      footer.dataset.mode=mode;
       if (seconds && !v.onlineCode) {
         guide.textContent='Voting unavailable';
       } else if (!seconds) {
         guide.removeAttribute('data-link');
         if (open) status.textContent='Voting Closed';
-        guide.innerHTML=confirmed?v.winners.map((id,i)=>`<strong>Track ${i+1} · ${esc(chart(st,id)?.title)}</strong>`).join(''):
-          '<strong>Voting Closed</strong>'+(open?'Verifying Results':phase);
+        const key=JSON.stringify([mode,phase,v.winners]);
+        if (guide.resultKey===key) return;
+        guide.resultKey=key;
+        guide.innerHTML=confirmed?v.winners.map((id,i)=>{
+          const song=chart(st,id);
+          return `<div class="sv-pick">${art(song)}<div><small>Track ${i+1}</small>
+            <strong>${esc(song?.title)}</strong></div>${matchLevel(song)}</div>`;
+        }).join(''):`<strong>Voting Closed</strong><div>${open?'Verifying Results':phase}</div>`;
       } else if (guide.dataset.link!==v.link || guide.dataset.code!==v.onlineCode) {
+        guide.resultKey=null;
         guide.dataset.link=v.link; guide.dataset.code=v.onlineCode;
         guide.innerHTML=`<div><strong>Scan to Vote</strong><div>Online: Code ${esc(v.onlineCode)}</div>In-Person: Follow the Host</div><canvas></canvas>`;
         window.voteQR(guide.querySelector('canvas'),new URL(v.link,location.origin).href);
