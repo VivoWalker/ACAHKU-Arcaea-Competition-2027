@@ -9,6 +9,7 @@ import {
   computeQualifierTop8,
   computeScoreEntry,
   expireAbsences,
+  getMatchDrawProfile,
   getQualifierLinkPlayGroups,
   rankQualifierRound,
   resolveQualifierPlan,
@@ -597,4 +598,97 @@ test('standings-page rejects commands during active reveal and enforces expected
   const nextPage = applyAction(skipped, { type: 'standings-page', command: 'next', expectedRevision: skipped.revision }, { now: 2100 });
   assert.equal(nextPage.broadcast.standings.startedAt, null);
   assert.ok(ScoreRules.standingsScroll(nextPage.broadcast.standings, 12, 2100).offset > 0);
+});
+
+test('double elimination 5-tier stratified draw enforces quotas, reserves Aegleseeker for L-R3 host, and preserves GF pool', () => {
+  const base = seedBracket();
+  // Simulate a legacy save where de-37 is still marked eligible: true
+  base.library.find((s) => s.id === 'de-37').eligible = true;
+  assert.equal(base.tournament.matches.find((m) => m.id === 'L-R3').songSelection.hostPick, 'host-11');
+
+  const bucketCounts = (state, ids) => {
+    const counts = { '10': 0, '10+': 0, '11': 0 };
+    for (const id of ids) {
+      counts[ScoreRules.difficultyBucket(state.library.find((s) => s.id === id))]++;
+    }
+    return counts;
+  };
+
+  const deMatches = base.tournament.matches.filter((m) => !m.isGrandFinal);
+  assert.equal(deMatches.length, 13);
+  const pentimentAppeared = new Set();
+  const displayOrders = new Set();
+
+  for (const seed of ['strat-a', 'strat-b', 'strat-c', 'strat-d', 'strat-e']) {
+    for (const m of deMatches) {
+      const drawn = applyAction(base, { type: 'draw-match-pool', matchId: m.id, seed });
+      const ids = drawn.tournament.matches.find((row) => row.id === m.id).songSelection.drawnPool;
+      assert.equal(new Set(ids).size, 8);
+      assert.ok(!ids.includes('de-37'), `${m.id} drew de-37`);
+      assert.ok(!ids.some((id) => {
+        const song = drawn.library.find((s) => s.id === id);
+        return song.title === 'Aegleseeker' && song.difficulty === 'FTR';
+      }));
+      assert.deepEqual(bucketCounts(drawn, ids), getMatchDrawProfile(m.id).quotas, `${m.id} (${seed})`);
+      if (ids.includes('de-13')) pentimentAppeared.add(m.id);
+      if (m.id === 'W-R1-M1') {
+        displayOrders.add(ids.map((id) => ScoreRules.difficultyBucket(drawn.library.find((s) => s.id === id))).join(','));
+      }
+    }
+  }
+  assert.ok(pentimentAppeared.size > 0, 'Pentiment FTR 10 (de-13) should remain drawable in early tiers');
+  assert.ok(displayOrders.size > 1 && [...displayOrders].some((sig) => !/^10,10,10,10,10,10\+,10\+,10\+$/.test(sig)),
+    'drawn cards should stay in shuffled display order rather than sorted by bucket');
+
+  // GF still draws all 8 gf-pool entries unchanged (including Aether Crest: Astral & Pentiment)
+  const gfDrawn = applyAction(base, { type: 'draw-match-pool', matchId: 'GF', seed: 'gf-keep' });
+  const gfIds = gfDrawn.tournament.matches.find((m) => m.id === 'GF').songSelection.drawnPool;
+  assert.equal(gfIds.length, 8);
+  assert.ok(gfIds.includes('gf-2') && gfIds.includes('gf-3'));
+});
+
+test('stratified draw avoids previously played charts across matches and falls back gracefully on reduced pools', () => {
+  let state = seedBracket();
+  // Mark 10 of the 15 eligible 11s as already played in W-R1-M1..M4 and L-R1-M1
+  const elevens = state.library.filter((s) => s.pool === 'de-pool' && s.eligible !== false && ScoreRules.difficultyBucket(s) === '11');
+  assert.equal(elevens.length, 15);
+  const playedElevens = new Set(elevens.slice(0, 10).map((s) => s.id));
+  const freshElevens = new Set(elevens.slice(10).map((s) => s.id));
+  let idx = 0;
+  for (const id of ['W-R1-M1', 'W-R1-M2', 'W-R1-M3', 'W-R1-M4', 'L-R1-M1']) {
+    const m = state.tournament.matches.find((row) => row.id === id);
+    m.songs = [elevens[idx].id, elevens[idx + 1].id, m.songs[2]];
+    idx += 2;
+  }
+
+  // W-F needs 5 level-11 charts and exactly 5 remain unplayed -> must pick all 5 fresh ones!
+  const wfDrawn = applyAction(state, { type: 'draw-match-pool', matchId: 'W-F', seed: 'avoid-played' });
+  const wfIds = wfDrawn.tournament.matches.find((row) => row.id === 'W-F').songSelection.drawnPool;
+  const wfElevens = wfIds.filter((id) => ScoreRules.difficultyBucket(wfDrawn.library.find((s) => s.id === id)) === '11');
+  assert.equal(wfElevens.length, 5);
+  assert.ok(wfElevens.every((id) => freshElevens.has(id)), 'W-F should prioritize the 5 unplayed level-11 charts');
+
+  // Consume one more fresh 11 in L-R2-M1 so only 4 remain -> W-F must smoothly reuse 1 played 11
+  state.tournament.matches.find((row) => row.id === 'L-R2-M1').songs[0] = elevens[10].id;
+  const wfReuse = applyAction(state, { type: 'draw-match-pool', matchId: 'W-F', seed: 'reuse-played' });
+  const wfReuseIds = wfReuse.tournament.matches.find((row) => row.id === 'W-F').songSelection.drawnPool;
+  const wfReuseElevens = wfReuseIds.filter((id) => ScoreRules.difficultyBucket(wfReuse.library.find((s) => s.id === id)) === '11');
+  assert.equal(wfReuseElevens.length, 5);
+  assert.equal(wfReuseElevens.filter((id) => playedElevens.has(id) || id === elevens[10].id).length, 1);
+
+  // Graceful fallback on reduced 8-song all-10 pool for Tier 5 (W-F)
+  const smallState = seedBracket();
+  const tens = smallState.library.filter((s) => s.pool === 'de-pool' && s.eligible !== false && ScoreRules.difficultyBucket(s) === '10');
+  const keepIds = new Set(tens.slice(0, 8).map((s) => s.id));
+  for (const song of smallState.library) {
+    if (song.pool === 'de-pool') song.eligible = keepIds.has(song.id);
+  }
+  const fallbackDrawn = applyAction(smallState, { type: 'draw-match-pool', matchId: 'W-F', seed: 'fallback-8' });
+  const fbIds = fallbackDrawn.tournament.matches.find((row) => row.id === 'W-F').songSelection.drawnPool;
+  assert.equal(new Set(fbIds).size, 8);
+  assert.ok(fbIds.every((id) => keepIds.has(id)));
+
+  // Only 7 eligible songs left -> still throws
+  smallState.library.find((s) => s.id === tens[0].id).eligible = false;
+  assert.throws(() => applyAction(smallState, { type: 'draw-match-pool', matchId: 'W-F', seed: 'fallback-7' }), /eight different/);
 });

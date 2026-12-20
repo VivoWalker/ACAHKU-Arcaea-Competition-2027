@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
-import { applyAction, buildPublicState } from '../lib/tournament-engine.js';
+import { applyAction, buildPublicState, getMatchDrawProfile } from '../lib/tournament-engine.js';
+import { ScoreRules } from '../lib/load-umd.js';
 import { validateImport } from '../lib/recovery.js';
 
 test('event library preserves chart order, separate appearances and playable media references', () => {
@@ -20,6 +21,10 @@ test('event library preserves chart order, separate appearances and playable med
   assert.equal(library.filter(s => s.difficulty === 'INS').length, 4);
   assert.equal(library.filter(s => s.full).length, 3);
   assert.equal(library.filter(s => s.pool === 'de-pool').length, 68);
+  assert.equal(library.filter(s => s.pool === 'de-pool' && s.eligible !== false).length, 67);
+  assert.equal(charts.get('de-37').eligible, false);
+  assert.equal(charts.get('host-11').title, 'Aegleseeker');
+  assert.equal(charts.get('host-11').eligible, true);
   assert.equal(library.filter(s => s.pool === 'gf-pool').length, 8);
   assert.equal(charts.get('de-2').bpm, '170?');
   assert.deepEqual([...qualifier.stage1Songs, ...qualifier.stage2Songs].map(id => charts.get(id).title),
@@ -56,6 +61,18 @@ test('applying the event preset updates existing idle events and preserves unrel
     const ids = drawn.tournament.matches.find(row => row.id === m.id).songSelection.drawnPool;
     assert.equal(new Set(ids).size, 8);
     assert.ok(ids.every(id => id.startsWith(m.isGrandFinal ? 'gf-' : 'de-')));
+    if (!m.isGrandFinal) {
+      assert.ok(!ids.includes('de-37'));
+      assert.ok(!ids.some((id) => {
+        const song = state.library.find((s) => s.id === id);
+        return song.title === 'Aegleseeker' && song.difficulty === 'FTR';
+      }));
+      const counts = { '10': 0, '10+': 0, '11': 0 };
+      for (const id of ids) {
+        counts[ScoreRules.difficultyBucket(state.library.find((s) => s.id === id))]++;
+      }
+      assert.deepEqual(counts, getMatchDrawProfile(m.id).quotas, m.id);
+    }
     assert.throws(() => applyAction(drawn, { type: 'apply-library-preset' }), /before the draw/);
   }
   assert.ok(!publicState.library.some(s => s.pool === 'host'));

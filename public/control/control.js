@@ -150,7 +150,7 @@
   }
 
   function tiebreakPicker(id, label) {
-    const charts = state.library.filter(s => s.eligible !== false);
+    const charts = state.library.filter(s => state.derived.nonReservedChartIds.includes(s.id));
     return `<form id="${id}" class="inline-form">
       <label class="field">Tiebreak chart<select required name="songId">
         <option value="">Choose a chart</option>
@@ -171,7 +171,7 @@
     const called = new Set((groups[q.currentGroupIndex]?.players || []).map((p) => p.id));
     const rosterLocked = q.drawnAt != null || Boolean(q.stage1Qualified || q.seededTop8.length);
     const setSelects = (ids, set) => [0, 1, 2].map((slot) => `<div class="field"><label>Set ${set} · Track ${slot + 1}
-      <select name="${set}${slot}" required><option value="">Choose a chart</option>${state.library.map((song) =>
+      <select name="${set}${slot}" required><option value="">Choose a chart</option>${state.library.filter(song => d.nonReservedChartIds.includes(song.id)).map((song) =>
         `<option value="${esc(song.id)}"${ids[slot] === song.id ? ' selected' : ''}>${esc(song.title)} · ${esc(song.difficulty)}</option>`).join('')}</select>
       </label></div>`).join('');
 
@@ -232,7 +232,7 @@
       ${rank.tiedPlayerIds?.length ? `
         <div class="badge-warn">
           <strong>Tied competitors</strong> · ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
-          ${tiebreakPicker('qualifierTie', 'Add Qualifier Tiebreaker')}
+          ${q.tiebreaks.some(tb=>tb.round===round && !tb.confirmed) ? '' : tiebreakPicker('qualifierTie', 'Add Qualifier Tiebreaker')}
         </div>
       ` : ''}
 
@@ -423,7 +423,7 @@
         <button class="btn">Confirm tie ruling</button></form>` : ''}
       ${m.decisionReason ? `<p>ACA ruling · ${esc(m.decisionReason)}</p>` : ''}
 
-      ${ev.tiebreakRequired && m.status !== 'completed' ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
+      ${ev.tiebreakRequired && m.status !== 'completed' && !m.tiebreaks.some(tb=>!tb.confirmed) ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
         <button type="button" class="btn success" id="btnCompleteMatch"${m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
         <button type="button" class="btn" id="btnForfeitP1"${p1 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p1?.checkInNo ?? "—")} (Forfeit/BYE)</button>
@@ -574,7 +574,7 @@
     const m = currentMatch();
     pane.innerHTML = `<div class="monitor-head"><h2 class="ornament">Song selection</h2>
       <button class="btn primary" id="showSelection">Show selection →</button></div>
-      ${matchSelect(m)}<div id="voteDesk" hidden></div>${StudioSongSelection.render(state, m)}
+      ${matchSelect(m)}<div id="voteDesk" hidden></div>${StudioSongSelection.render(state, m, 'control')}
       <div class="actions"><button class="btn" id="spin">Spin song roulette</button>
         <button class="btn" id="stopSpin">Stop roulette</button></div>
       ${StudioMedia.render(state, 'reveals')}${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
@@ -586,8 +586,8 @@
     $('stopSpin').onclick = () => postAction('clear-roulette');
     window.voteDesk($('voteDesk'),state,'control');
     const revision = state.revision;
-    StudioSongSelection.bind(pane, m, m.isGrandFinal && state.vote?.phase === 'Manual'
-      ? (type,payload) => postAction(type,{...payload,expectedRevision:revision}) : postAction);
+    StudioSongSelection.bind(pane, m, (type,payload) =>
+      postAction(type, { ...payload, expectedRevision:revision }));
     StudioMedia.bind(pane, postAction, showToast);
   }
 

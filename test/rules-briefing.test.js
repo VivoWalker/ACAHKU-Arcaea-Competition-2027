@@ -461,13 +461,15 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
 
   // 3. Double Elimination 14 matches: dynamic re-pairing + single GF no reset + Hekiru/Ember/Nozomi podium
   const pIdBySeed = Object.fromEntries(stA.qualifier.seededTop8.map((e) => [e.seed, e.playerId]));
-  const demoDeIds = stA.library.filter((s) => s.pool === 'de-pool').map((s) => s.id);
   for (const def of RulesBriefingData.DE_FIXTURE.matches) {
     const m = stA.tournament.matches.find((item) => item.id === def.id);
     assert.ok(m, def.id);
     assert.deepEqual([...m.seeds].sort((a, b) => a - b), [def.p1Seed, def.p2Seed].sort((a, b) => a - b), `${def.id} paired seeds mismatch`);
-    m.songs = [demoDeIds[0], demoDeIds[1], m.songSelection?.hostPick || demoDeIds[2]];
-    m.songSelection.hostRevealed = true;
+    stA = applyAction(stA, { type:'draw-match-pool', matchId:def.id, seed:def.id });
+    const [first, second] = stA.tournament.matches.find(item=>item.id===def.id).songSelection.drawnPool;
+    stA = applyAction(stA, { type:'ban-pick-action', matchId:def.id, ...(m.isGrandFinal
+      ? { audiencePick1:first, audiencePick2:second, audienceMethod:'mc', hostPick:'reserve-1' }
+      : { p1Ban:null, p2Ban:null, p1Pick:first, p2Pick:second, revealHostPick:true }) });
     const p1Idx = m.seeds[0] === def.p1Seed ? 0 : 1;
     const p2Idx = 1 - p1Idx;
     const winP1Side = def.winnerSeed === def.p1Seed;
@@ -482,6 +484,10 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
     const t1 = splitTrack(p1Total);
     const t2 = splitTrack(p2Total);
     for (let slot = 0; slot < 3; slot++) {
+      if (m.isGrandFinal && slot === 2) {
+        stA = applyAction(stA,{type:'take-cue',matchId:def.id,songSlot:2,scene:'grand-final-announcement'});
+        stA = applyAction(stA,{type:'ban-pick-action',matchId:def.id,revealHostPick:true});
+      }
       stA = applyAction(stA, {
         type: 'record-match-score', matchId: def.id, playerIndex: p1Idx, slot, score: t1[slot], judgementsRecorded: false,
       });

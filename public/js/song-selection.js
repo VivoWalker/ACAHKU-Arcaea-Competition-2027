@@ -5,12 +5,12 @@
   const drafts = new Map();
   const difficulty = (song) => `${song.difficulty} ${song.level}${song.plus ? '+' : ''}`;
 
-  function render(state, match) {
+  function render(state, match, role = 'host') {
     if (!match?.players.every(Boolean)) return '<p>Awaiting both competitors.</p>';
     const sel = match.songSelection;
     const charts = state.library.filter((song) => song.eligible !== false);
     const drawn = sel.drawnPool || [];
-    const candidates = drawn.map((id) => charts.find((song) => song.id === id)).filter(Boolean);
+    const candidates = sel.requiresRedraw ? [] : drawn.map((id) => charts.find((song) => song.id === id)).filter(Boolean);
     const bans = [sel.p1Ban, sel.p2Ban];
     const decided = sel.banDecided || bans.map((id, i) => Boolean(id || sel.p1Pick || sel.p2Pick));
     const available = candidates.filter(song => !bans.includes(song.id));
@@ -37,17 +37,30 @@
     const hostField = `<form data-host-song class="selection-row">
         ${field('Host track', 'hostPick', charts, lockedHost)}
         <button type="submit" class="btn${sel.hostPick ? '' : ' primary'}"${lockedHost ? ' disabled' : ''}>Save privately</button>
-        <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed || (final && !readyToReveal) ? ' disabled' : ''}>
+        <button type="button" class="btn warn" data-reveal-host${sel.requiresRedraw || locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed || (final && !readyToReveal) ? ' disabled' : ''}>
           ${playing ? 'Skip video' : sel.hostRevealed ? 'Revealed' : video && onAir ? 'Reveal with video' : 'Reveal on air'}</button>
       </form>`;
     const voteLock = final && ['Open','Verifying','Ready','Confirmed'].includes(state.vote?.phase);
     const canDraw = !voteLock && !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
+    const override = !final && Boolean(decided.some(Boolean) || bans.some(Boolean) || picks.some(Boolean));
+    const drawProfile = !final ? window.ArcaeaScoreRules?.getMatchDrawProfile?.(match.id) : null;
+    let tier = drawProfile?.label;
+    if (drawProfile && candidates.length === 8) {
+      const counts = {'10':0,'10+':0,'11':0};
+      try {
+        for (const song of candidates) counts[window.ArcaeaScoreRules.difficultyBucket(song)]++;
+        const keys = ['10','10+','11'];
+        if (keys.some(k=>counts[k] !== drawProfile.quotas[k]))
+          tier = 'Tier ' + drawProfile.tier + ' · Actual (fallback) · ' + keys.map(k=>k+' ×'+counts[k]).join(' · ');
+      } catch { tier = 'Check chart levels'; }
+    }
     return `<div class="selection-board" ${manual?'data-manual':''} data-reveal-start="${playing ? cue.startedAt : ''}" data-event="${esc(state.eventId)}">
       ${final ? '' : hostField}
-      <div class="selection-draw"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>
-        <button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw ? '' : ' disabled'}>${candidates.length ? 'Redraw' : 'Draw eight songs'}</button>
-        ${sel.drawStartedAt && sel.drawStartedAt + 3800 > state.serverNow ? `<button class="btn" type="button" data-skip-draw="${sel.drawStartedAt + 3800 - state.serverNow}">Skip animation</button>` : ''}
+      <div class="selection-draw"><div class="selection-draw-title"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>${drawProfile ? `<small class="selection-tier">${esc(tier)}</small>` : ''}</div>
+        <div class="actions"><button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw && (!override || role==='control') ? '' : ' disabled'}>${override ? (role==='control' ? 'Force redraw' : 'Draw locked') : drawn.length ? 'Redraw' : 'Draw eight songs'}</button>
+        ${sel.drawStartedAt && sel.drawStartedAt + 3800 > state.serverNow ? `<button class="btn" type="button" data-skip-draw="${sel.drawStartedAt + 3800 - state.serverNow}">Skip animation</button>` : ''}</div>
       </div>
+      ${sel.requiresRedraw ? '<p role="alert">Invalid draw. Ask Control to redraw before play.</p>' : ''}
       ${candidates.length ? `<div class="selection-pool">
         ${candidates.map((song) => {
           const index = picks.indexOf(song.id);
@@ -90,6 +103,11 @@
     const draft = drafts.get(key);
     if (draft?.baseline !== baseline) drafts.delete(key);
     board.querySelector('[data-draw-pool]').addEventListener('click', () => {
+      if (!match.isGrandFinal && (sel.banDecided?.some(Boolean) || sel.p1Ban || sel.p2Ban || sel.p1Pick || sel.p2Pick)) {
+        const reason = window.prompt('Clear all bans and picks and redraw? Enter the referee’s reason for the audit log.');
+        if (reason?.trim()) post('force-redraw-match-pool', {matchId:match.id, reason});
+        return;
+      }
       if (sel.drawnPool?.length && !window.confirm('Redraw eight songs and clear the existing bans and picks?')) return;
       post('draw-match-pool', { matchId: match.id });
     });

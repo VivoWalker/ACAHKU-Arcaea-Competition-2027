@@ -729,7 +729,7 @@
     "totalNotes": 1568,
     "pool": "de-pool",
     "art": "/assets/arcaea/covers/aegleseeker.jpg",
-    "eligible": true,
+    "eligible": false,
     "preview": "/assets/song-preview/event/preview/aegleseeker.ogg",
     "duration": 16.923
   },
