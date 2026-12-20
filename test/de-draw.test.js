@@ -33,6 +33,25 @@ test('reserved charts stay private and cannot be reassigned or claimed after ano
   assert.ok(!draw(s).includes('de-37'));
 });
 
+test('historical unused candidates do not block a scheduled host, but actual picks still do', () => {
+  for (const completed of [true,false]) {
+    const s=create();
+    const ids=draw(s);
+    const prior=match(s);
+    prior.songSelection.drawnPool[7]='de-37';
+    prior.songs=[ids[0],ids[1],prior.songSelection.hostPick];
+    if (completed) prior.status='completed';
+    else prior.scores[0][0]=0;
+    const before=structuredClone(prior);
+    const pool=drawMatchSongPool(s,'L-R3','legacy');
+    assert.equal(pool.length,8);
+    assert.ok(!pool.includes('de-37'));
+    assert.deepEqual(prior,before);
+    prior.songs[1]='de-37';
+    assert.throws(()=>drawMatchSongPool(s,'L-R3','legacy'),/player pick/);
+  }
+});
+
 test('tiebreak requires a real tie, a free chart and no pending tiebreak', () => {
   const s=create();
   const add=(st,songId)=>applyAction(st,{type:'add-match-tiebreak',matchId,songId});
