@@ -594,6 +594,8 @@
   function callMatch(id) {
     const m = state.tournament.matches.find(item => item.id === id);
     if (!m.players.every(Boolean)) return showToast('Choose a match with both players.', true);
+    if (m.isGrandFinal && m.scores.every(row => row[0] != null && row[1] != null))
+      return take({ scene:'grand-final-announcement', matchId:id, songSlot:2 });
     const manual = m.isGrandFinal && state.vote?.phase === 'Manual';
     return take({ scene:manual ? 'song-vote' : m.isGrandFinal ? 'grand-final-announcement' : 'song-selection', matchId:id, songSlot:0 });
   }

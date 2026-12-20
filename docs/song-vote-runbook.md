@@ -15,7 +15,7 @@
 2. **分发口令**。每轮开票生成两枚新码。仅通过不会进入直播音轨或镜头的现场渠道传达 In-Person，线上码由 OBS 显示。请观众按原样输入并选择一至两首。二维码只有答题链接。共享口令无法证明物理位置，账号限制及 responseId 去重也不能证明自然人身份。
 3. **监看**。核对两组有效人数、最后同步、STALE 与截止时间。实时票数可能滞后。每首计分为 75 × 现场支持人数 / 现场有效人数 + 25 × 线上支持人数 / 线上有效人数，同一答卷可支持两首。缺组贡献为零。
 4. **截止并对账**。服务端到时自动封票，也可 Close voting now。表单管理员随即在 Google Forms 手动停止接收。只读程序无法关表。以首次提交时间为准，含开票时刻，不含截止时刻，零时钟容差。核对 Google 提交数、两组有效人数、作废原因和各曲票数。Google 总数可能包含错码或窗口外答卷。两次全量一致仍可能漏掉延迟落库答卷，存疑时先 Retry full check，重做对账和裁决。
-5. **确认**。等待 Ready to Confirm。平票时在受影响名次内指定不同曲目及顺序，缺组时明确接受当前权重，点击 Record MC ruling。两组均空直接切 MC。复核 Track 1 / 2 后点击 Confirm Track 1 & 2。再回到原 Song selection 私下指定第三首，沿用原揭晓、计分及推进流程。确认后不要重复投票或重抽。
+5. **确认**。等待 Ready to Confirm。平票时在受影响名次内指定不同曲目及顺序，缺组时明确接受当前权重，点击 Record MC ruling。两组均空直接切 MC。复核 Track 1 / 2 后点击 Confirm Track 1 & 2。Song Vote 仅并排展示两首观众票选曲。后续按下方人工计票第 3–4 步操作。确认后不要重复投票或重抽。
 
 ## 故障处置
 
@@ -25,6 +25,6 @@
 ## 现场计票备用流程
 
 1. 两名决赛选手确定后，在 Control → Bracket 选 GF，点击 **Grand Final · Manual count →** 并确认。若已在选曲页，点 **Manual count → Program**。系统保留已抽出的八首，未抽时自动抽取，直接在 Program 显示 **Counting in-person votes**。不需要 Google 凭据或票数。若从线上投票切入，旧轮作废，管理员另行关闭 Google 表单。
-2. 在 Song selection 选择两首不同曲目，按出场顺序复核 **Announce Track 1 & 2**。确认后两首一起公开。若仅用 **Switch to MC decision** 切换模式，导播仍需将 Song Vote 切到 Program。
+2. 在 Song selection 选择两首不同曲目，按出场顺序复核 **Announce Track 1 & 2**。确认后仅并排展示两首观众票选曲。若仅用 **Switch to MC decision** 切换模式，导播仍需将 Song Vote 切到 Program。
 3. 用 **Save privately** 私下保存第三首。在 Live production 依次进行两首比赛，录入双方四个成绩并显示前两首总分。
-4. 点击 **返回 Spectator Room · 第三首準備**，屏幕仍显示 **Secret Track**。主持人确认两人已返回后，在 Host → Song selection 点击 **Reveal on air** 并确认。现场人员负责确认选手位置，系统只检查成绩和当前准备画面。随后继续第三首。
+4. 点击 **返回 Spectator Room · 第三首準備**，切换到三栏公布画面，第三栏显示 **Secret Track**。主持人确认两人已返回后，在 Host → Song selection 点击 **Reveal on air** 并确认。现场人员负责确认选手位置，系统检查双方四个成绩和第三首公布画面。揭晓动画结束后点击 **比賽準備** 进入第三首。
