@@ -21,23 +21,23 @@
     if (key!==root.dataset.key || !root.firstElementChild) {
       const saved = root.querySelector('form');
       root.dataset.key=key;
-      const ruling = v.tie?.length || v.missing?.length;
+      const ruling = Boolean(v.tie?.length);
       const select = (slot,i) => `<label class="field">Track ${i+1}<select name="track${i}" ${!ruling||v.picks?'disabled':''}>
         ${slot.length>1?'<option value="">Choose tied chart</option>':''}
         ${slot.map(id=>`<option value="${esc(id)}" ${v.picks?.[i]===id?'selected':''}>${title(id)}</option>`).join('')}</select></label>`;
       root.innerHTML=`<h2>Grand Final · ${manual?'Manual selection':'Song Vote'}${sim?' · SIMULATION ONLY':manual?'':' · Google Forms'}</h2>
         ${manual?'':`<strong>${phase==='Ready'?'Ready to Confirm':esc(phase)}</strong> · Round ${esc(v.roundId || '—')}`}
         ${role==='control'?'<div class="actions"><a class="btn" href="/overlay/live.html?scene=song-vote&amp;audio=0" target="_blank" rel="noopener">Preview Song Vote ↗</a><button class="btn" type="button" data-program>Take Song Vote to Program</button></div>':''}
-        <p data-sync></p><p data-codes></p>
+        <p data-sync></p>
         <div class="vote-list" ${manual?'hidden':''}>${(manual?[]:ids).map(id=>`<div><img alt="" width="46" height="46" src="${esc(song(id)?.art)}">
           <div>${title(id)} · ${esc(song(id)?.difficulty)} ${esc(song(id)?.level)}<br><small></small></div></div>`).join('')}</div>
         ${canConfigure&&manual?'<details><summary>Return to Google Forms setup</summary>':''}
         ${canConfigure?`<form data-pool="${esc(JSON.stringify(ids))}">
           <label class="field">Voting duration (seconds)<input required type="number" name="seconds" min="5" max="3600" value="${v.seconds||120}"></label>
-          ${sim?'':`<div class="vote-settings">${[['formId','Form ID'],['link','Responder URL'],['choiceId','Checkbox question ID'],['codeId','Code question ID']].map(([k,label])=>
+          ${sim?'':`<div class="vote-settings">${[['formId','Form ID'],['link','Responder URL'],['choiceId','Checkbox question ID']].map(([k,label])=>
             `<label class="field">${label}<input name="${k}" required value="${esc(v[k]||'')}"></label>`).join('')}
           ${ids.map((id,i)=>`<label class="field">${title(id)} · ${esc(id)}<input required name="option${i}" value="${esc(v.mapping?.find(m=>m.chartId===id)?.option||song(id).title)}"></label>`).join('')}</div>
-          <label><input type="checkbox" name="checked" required> One submission per account, editing off, no email, required code and 1–2 choices</label>`}
+          <label><input type="checkbox" name="checked" required> One response per account, editing and results summary off, no email, one required shuffled question with 1–2 choices</label>`}
           <button class="btn primary">Save voting setup</button></form>`:''}
         ${canConfigure&&manual?'</details>':''}
         <p data-reason></p>
@@ -45,9 +45,9 @@
           ${ruling&&!v.picks?button('rule','Record MC ruling'):''}
           ${button('confirm',sim?'Confirm rehearsal tracks':'Confirm Track 1 & 2',ruling&&!v.picks)}</div>`:''}
         <div class="actions">
-          ${phase==='Draft'&&v.seconds?button('open','Open voting'):''}
-          ${phase==='Open'?button('close','Close voting now'):''}
-          ${['Verifying','Ready'].includes(phase)?button('retry','Retry full check'):''}
+          ${phase==='Draft'&&v.seconds&&!v.legacy?button('open','Open voting'):''}
+          ${phase==='Open'&&!v.legacy?button('close','Close voting now'):''}
+          ${['Verifying','Ready'].includes(phase)&&!v.legacy?button('retry','Retry full check'):''}
           ${!draft&&phase!=='Confirmed'?button('cancel','Cancel round'):''}
           ${role==='control' && state.tournament.currentMatchId==='GF' && !gf.songs.some(Boolean) &&
             (!manual || state.scene!=='song-vote' || !ids.length) ? button('manual-count','Manual count → Program'):''}
@@ -84,7 +84,7 @@
       const prompts = {
         'manual-count': 'End any active system vote and show Counting in-person votes on Program. Close Google Forms separately. No ballot counts are needed.',
         close: 'End voting now and start verifying responses. Stop responses in Google Forms separately.',
-        cancel: 'Discard this round. Opening again will generate new voting codes.',
+        cancel: 'Discard this round and return to Draft.',
         manual: 'Leave voting and select both audience tracks manually.',
         confirm: 'Save both tracks in this order for the Grand Final.'
       };
@@ -117,25 +117,24 @@
         dialog.showModal();
       };
     }
-    root.querySelector('[data-sync]').textContent = manual ? '' : 'In-Person '+(v.people?.inPerson??'—')+' · Online '+(v.people?.online??'—')+
+    root.querySelector('[data-sync]').textContent = manual ? '' : 'In-Person '+(v.people?.inPerson??'—')+
       ' · Last sync '+(v.syncedAt?new Date(v.syncedAt).toLocaleTimeString():'—')+' · '+(v.status||'idle')+(v.stale?' · STALE':'')+
       (v.status==='rate_limited'?' · Retry after '+new Date(v.retryAt).toLocaleTimeString():'')+
       (v.closesAt?' · Deadline '+new Date(v.closesAt).toLocaleTimeString():'');
-    root.querySelector('[data-codes]').textContent = v.inPersonCode?
-      'Private · In-Person '+v.inPersonCode+'　|　Online '+v.onlineCode+'　'+v.link:'';
     root.querySelectorAll('.vote-list small').forEach((el,i)=>{
       const row=v.rows?.find(r=>r.chartId===ids[i]);
-      el.textContent=row?'#'+row.rank+' · '+row.inPerson+' + '+row.online+' votes · '+row.score.toFixed(1)+' pts':ids[i];
+      el.textContent=row?'#'+row.rank+' · '+row.inPerson+(row.inPerson===1?' vote':' votes')+' · '+row.score.toFixed(1)+'%':ids[i];
     });
-    root.querySelector('[data-reason]').textContent = ({
-      Draft:ids.length!==8?'Draw eight Grand Final songs first.':v.seconds?'Ready to open.':'Waiting for Control setup.',
+    root.querySelector('[data-reason]').textContent = v.legacy
+      ? 'Old weighted vote. Cancel any active round and save a new setup, or switch to MC decision.' : ({
+      Draft:ids.length!==8?'Draw eight Grand Final songs first.':v.seconds?(sim?'Ready to open.':'Enable Accepting responses in Google Forms immediately before opening. Share the link at the venue only after voting opens.'):'Waiting for Control setup.',
       Open:'Voting in progress. Close before confirming.',
       Verifying:'Awaiting two matching full checks. Retry or switch to MC if blocked.',
       Manual:gf.songs[0] && gf.songs[1] ? 'Audience tracks announced. Save Track 3 privately below.' :
         'Choose Track 1 and Track 2 below. Both appear together when confirmed.',
       Ready:phase!=='Ready'?'':!v.slots?.length?'No valid ballots. Switch to MC decision.':
-        (v.missing.length?'Missing group: '+v.missing.join(', ')+'. ':'')+(v.tie.length?'Tied ranks. ':'')+
-        ((v.tie.length||v.missing.length)&&!v.picks?'MC ruling required.':'Review both tracks before confirmation.'),
+        (v.tie?.length?'Tied ranks. ':'')+
+        (v.tie?.length&&!v.picks?'MC ruling required.':'Review both tracks before confirmation.'),
       Confirmed:'Tracks saved. Choose the host track privately in Song selection.'
     })[phase];
   };

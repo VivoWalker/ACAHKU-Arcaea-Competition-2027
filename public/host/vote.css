@@ -1,5 +1,5 @@
 #voteDesk { margin:16px 0; overflow-wrap:anywhere }
-#voteDesk [data-codes], #voteDesk [role=alert] { color:#92294f; font-weight:700 }
+#voteDesk [role=alert] { color:#92294f; font-weight:700 }
 .vote-list,.vote-settings { display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:10px;margin:14px 0 }
 .vote-list>div { display:flex;gap:12px;align-items:center;border-bottom:1px solid #ad99c866;padding-bottom:6px }
 #voteDesk form { margin:18px 0 }
