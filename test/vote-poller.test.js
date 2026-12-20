@@ -6,17 +6,20 @@ import { createPoller } from '../lib/vote-poller.js';
 import { googleForms, failure } from '../lib/google-forms.js';
 
 const env = {GOOGLE_CLIENT_ID:'id',GOOGLE_CLIENT_SECRET:'test',GOOGLE_REFRESH_TOKEN:'test'};
-const google = {mode:'google',formId:'test',choiceId:'songs',codeId:'code',checked:true,
+const google = {mode:'google',formId:'test',choiceId:'songs',checked:true,
   link:'https://docs.google.com/forms/d/e/example/viewform'};
-test('local form preset only fills Control after a matching draw and never starts a round',async t=>{
+test('local form preset only fills Control after a matching draw and ignores legacy codeId',async t=>{
   const {writeFileSync}=await import('node:fs');
   const {join}=await import('node:path');
   const f=fixture(t), store=createTournamentStore(f);
   const mapping=f.config.mapping.toReversed();
-  writeFileSync(join(f.dataDir,'.vote-form.json'),JSON.stringify({...google,mapping,seconds:5}),{mode:0o600});
+  writeFileSync(join(f.dataDir,'.vote-form.json'),JSON.stringify({...google,codeId:'legacy-code',mapping,seconds:5}),{mode:0o600});
   const worker=createPoller(store,()=>{});
   const s=store.getState(), draft=worker.snapshot(s,'control');
   assert.deepEqual(draft.mapping,mapping);
+  assert.equal(draft.formId,google.formId);
+  assert.equal(draft.choiceId,google.choiceId);
+  assert.equal(draft.codeId,undefined);
   assert.equal(draft.link,google.link);
   assert.equal(draft.seconds,undefined);
   assert.equal(s.vote,undefined);
@@ -49,7 +52,7 @@ test('private local account authenticates without leaking into state or snapshot
       return Response.json({access_token:'stub',expires_in:3600});
     }
     return Response.json({responderUri:google.link,settings:{emailCollectionType:'DO_NOT_COLLECT'},
-      items:[{questionId:'code',required:true,textQuestion:{}},{questionId:'songs',required:true,
+      items:[{questionId:'songs',required:true,
         choiceQuestion:{type:'CHECKBOX',options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))});
   }});
   await worker.action('control','vote-configure',{...f.config,...google,expectedRevision:store.getState().revision});
@@ -65,7 +68,7 @@ test('native fetch: OAuth cache, structure mismatch, pagination, multiselect and
   const f=fixture(t), config={...f.config,...google};
   let tokens=0, fail=false;
   const form={responderUri:google.link,settings:{emailCollectionType:'DO_NOT_COLLECT'},
-    items:[{questionId:'code',required:true,textQuestion:{}},{questionId:'songs',required:true,
+    items:[{questionId:'songs',required:true,
       choiceQuestion:{type:'CHECKBOX',options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))};
   const api=googleForms({env,fetchImpl:async (url,init)=>{
     if(String(url).includes('oauth2')) {tokens++;return Response.json({access_token:'stub',expires_in:3600});}
@@ -75,15 +78,16 @@ test('native fetch: OAuth cache, structure mismatch, pagination, multiselect and
     assert.equal(url.searchParams.get('filter'),'timestamp >= 1970-01-01T00:00:01.000Z');
     const second=url.searchParams.get('pageToken')==='more';
     return Response.json({responses:[{responseId:second?'a':'b',answers:{songs:{textAnswers:{
-      answers:[{value:'A'},{value:'B'}]}},code:{textAnswers:{answers:[{value:'C'}]}},unrelated:{}}}],
+      answers:[{value:'A'},{value:'B'}]}},unrelated:{}}}],
       nextPageToken:second?undefined:'more'});
   }});
   await api.checkForm(config);
-  form.items[1].questionItem.question.choiceQuestion.options.pop();
+  form.items[0].questionItem.question.choiceQuestion.options.pop();
   await assert.rejects(api.checkForm(config),/eight/);
   const rows=await api.list(config,1000);
   assert.deepEqual(rows.map(r=>r.responseId),['b','a']);
   assert.deepEqual(rows[0].choices,['A','B']);
+  assert.equal('code' in rows[0],false);
   assert.equal(tokens,2);
   fail=true;
   await assert.rejects(api.list(config,1000),e=>e.status==='rate_limited' && e.delay===12000);
@@ -107,7 +111,7 @@ async function rehearsal(t) {
   await act('configure',{...f.config,...google});
   await act('open');
   const row=(v,id='x',i=0)=>({responseId:id,createTime:new Date(v.opensAt+1000).toISOString(),
-    choices:[v.ids[i]],code:v.online});
+    choices:[v.ids[i]]});
   source.read=v=>[row(v)];
   return {calls,source,act,row,start,advance:ms=>time+=ms,tick:()=>worker.tick(),store:()=>store,
     view:(role='host')=>worker.snapshot(store.getState(),role)};
@@ -122,7 +126,7 @@ test('overlap, no concurrent reads, errors preserve snapshot, 429, restart and d
   await r.tick();
   assert.equal(r.calls.length,1);
   release();await pending;
-  assert.equal(r.view().people.online,1);
+  assert.equal(r.view().people.inPerson,1);
   r.source.read=()=>{throw failure('rate_limited',3000);};
   r.advance(2000);await r.tick();
   assert.equal(r.calls[1],100500);
@@ -133,14 +137,15 @@ test('overlap, no concurrent reads, errors preserve snapshot, 429, restart and d
   r.advance(2);await r.tick();
   assert.equal(r.view().status,'network_error');
   assert.equal(r.view().stale,true);
-  assert.equal(r.view().people.online,1);
-  const code=r.view().inPersonCode;
+  assert.equal(r.view().people.inPerson,1);
+  assert.equal(r.view().inPersonCode,undefined);
+  assert.equal(r.view('public').onlineCode,undefined);
+  assert.equal(r.view('public').link,undefined);
   r.start();
-  assert.equal(r.view().inPersonCode,code);
-  assert.equal(r.view().people.online,1);
+  assert.equal(r.view().people.inPerson,1);
   r.source.read=v=>[r.row(v),r.row(v)];
   await r.tick();
-  assert.equal(r.view().people.online,1);
+  assert.equal(r.view().people.inPerson,1);
   assert.equal(r.store().listBackups().length,n);
   r.advance(30000);r.start();await r.tick();
   assert.equal(r.view().phase,'Verifying');
@@ -152,7 +157,7 @@ test('late in-window response, changing identities, complete double reconciliati
   r.advance(2000);await r.act('close');await r.tick();
   r.source.read=v=>[r.row(v,'late',1),r.row(v)];
   r.advance(501);await r.tick();
-  assert.equal(r.view().people.online,2);
+  assert.equal(r.view().people.inPerson,2);
   assert.equal(r.view().phase,'Verifying');
   r.source.read=v=>[r.row(v),r.row(v,'new',1)];
   r.advance(501);await r.tick();
@@ -180,6 +185,8 @@ test('old asynchronous result discarded after cancel and reopen',async t=>{
   assert.equal(r.view().people,undefined);
   assert.equal(r.view('scorekeeper'),undefined);
   assert.equal(r.view('public').inPersonCode,undefined);
+  assert.equal(r.view('public').onlineCode,undefined);
+  assert.equal(r.view('public').link,undefined);
 });
 test('fixed simulation is reproducible and cannot open in production mode',async t=>{
   const f=fixture(t),store=createTournamentStore(f);
@@ -191,7 +198,7 @@ test('fixed simulation is reproducible and cannot open in production mode',async
   await sim.action('host','vote-open',{expectedRevision:1});
   time+=12000;
   await sim.tick();
-  assert.deepEqual(sim.snapshot(store.getState(),'public').people,{inPerson:7,online:4});
+  assert.deepEqual(sim.snapshot(store.getState(),'public').people,{inPerson:11});
 });
 test('continuously changing full scans time out, network failures reset the agreement streak',async t=>{
   const r=await rehearsal(t);
@@ -209,7 +216,7 @@ test('continuously changing full scans time out, network failures reset the agre
   r.advance(501);
   r.source.read=()=>{throw failure('network_error');};
   await r.tick();
-  assert.equal(r.view().people.online,1);
+  assert.equal(r.view().people.inPerson,1);
   r.advance(2001);
   r.source.read=v=>[r.row(v,'id11')];
   await r.tick();

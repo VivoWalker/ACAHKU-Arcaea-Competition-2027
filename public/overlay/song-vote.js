@@ -2,7 +2,7 @@ window.SongVote = (() => {
   let clock;
   function updateBar(row,target,snap) {
     const bar = row.querySelector('.sv-bar');
-    const fields = ['gold','blue','inPerson','online','score'];
+    const fields = ['score','inPerson'];
     const from = row.values || target;
     cancelAnimationFrame(row.frame);
     const start = performance.now();
@@ -10,21 +10,15 @@ window.SongVote = (() => {
       const t = snap ? 1 : Math.min(1,(time-start)/420);
       const s = row.values = {};
       for (const k of fields) s[k]=from[k]+(target[k]-from[k])*(1-(1-t)**3);
-      // Reserve a separate lane after the stack when both labels need to move out.
       const pixels=bar.clientWidth/100;
-      let nextLabel=(s.gold+s.blue)*pixels+18;
-      for (const [i,k] of ['gold','blue'].entries()) {
-        const part = bar.children[i], label = part.firstElementChild;
-        part.style.width=s[k]+'%';
-        const count=Math.round(i?s.online:s.inPerson);
-        label.textContent=count+(count===1?' vote':' votes');
-        const width=label.offsetWidth;
-        const center=(s[k]/2+(i?s.gold:0))*pixels;
-        const outside=width+24>s[k]*pixels;
-        label.classList.toggle('outside',outside);
-        label.style.left=(outside ? nextLabel+width/2 : center)+'px';
-        if (outside) nextLabel+=width+24;
-      }
+      const part = bar.firstElementChild, label = part.firstElementChild;
+      part.style.width=s.score+'%';
+      const count=Math.round(s.inPerson);
+      label.textContent=count+(count===1?' vote':' votes');
+      const width=label.offsetWidth;
+      const outside=width+24>s.score*pixels;
+      label.classList.toggle('outside',outside);
+      label.style.left=(outside ? s.score*pixels+18+width/2 : (s.score/2)*pixels)+'px';
       row.querySelector('.sv-score b').textContent=s.score.toFixed(1);
       if (t<1) row.frame=requestAnimationFrame(draw);
     }
@@ -53,22 +47,21 @@ window.SongVote = (() => {
       return;
     }
     let board=root.querySelector('.sv');
-    if (!board || board.dataset.pool!==JSON.stringify(ids) || (open && board.code!==v.onlineCode)) {
+    if (!board || board.dataset.pool!==JSON.stringify(ids)) {
       root.innerHTML=top(st,'Grand Final / Song Vote')+`
         <section class="sv">
           <div class="sv-head"><h1>Live Voting</h1><i></i>
-            <div class="sv-legend"><div>In-Person <b>75%</b></div><div>Online <b>25%</b></div></div>
+            <div class="sv-legend"><div>In-Person <b>100%</b></div></div>
           </div>
-          <div class="sv-columns"><div>Rank</div><div>Candidate</div><div>Weighted Score</div><div>Total</div></div>
+          <div class="sv-columns"><div>Rank</div><div>Candidate</div><div>In-Person Votes</div><div>Support</div></div>
           <div class="sv-list"></div><div class="sv-line qs-cut"><b>Top 2</b></div>
           <footer><strong>Pick Up to 2 Songs</strong><div class="sv-clock">TIME LEFT<b class="sv-time"></b></div>
-          <div class="sv-ballots">BALLOTS RECEIVED<div class="sv-total"><div><b></b> In-Person</div><div><strong></strong> Online</div></div></div>
+          <div class="sv-ballots">BALLOTS RECEIVED<div class="sv-total"><div><b></b> In-Person</div></div></div>
           <div class="sv-guide"></div></footer></section>`;
       board=root.querySelector('.sv');
       board.dataset.pool=JSON.stringify(ids);
       snap=true;
     }
-    board.code=v.onlineCode;
     snap ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
     const phase={Open:'Voting Open',Verifying:'Verifying Results',Ready:'Awaiting Confirmation',Confirmed:'Confirmed'}[v.phase];
     const status=root.querySelector('header span');
@@ -99,12 +92,12 @@ window.SongVote = (() => {
         row.className='sv-row';
         row.dataset.id=r.chartId;
         row.innerHTML=`<b class="sv-rank"></b>${art(song)}<strong class="sv-title">${esc(song?.title)}</strong><div class="sv-level">${matchLevel(song)}</div>
-          <div class="sv-bar"><div><b></b></div><div><b></b></div></div>
-          <div class="sv-score"><b>—</b> pts</div>`;
+          <div class="sv-bar"><div><b></b></div></div>
+          <div class="sv-score"><b>—</b>%</div>`;
       }
       if (list.children[i]!==row) list.insertBefore(row,list.children[i] || null);
       const tie=r.rank && rows.filter(o=>o.rank===r.rank).length>1;
-      const hasVotes=v.people?.online || v.people?.inPerson;
+      const hasVotes=Boolean(v.people?.inPerson);
       row.querySelector('.sv-rank').textContent=hasVotes?tie?'='+r.rank:String(r.rank).padStart(2,'0'):'—';
       row.classList.toggle('leader',!!hasVotes && r.rank<=2);
       row.classList.toggle('contested',!!hasVotes && tie && r.rank<=2);
@@ -143,7 +136,6 @@ window.SongVote = (() => {
     if (snap) board.reorder=null;
     board.querySelector('h1').textContent=open?'Live Voting':'Voting Results';
     board.querySelector('.sv-total b').textContent=v.people?.inPerson??'—';
-    board.querySelector('.sv-total strong').textContent=v.people?.online??'—';
     const guide=board.querySelector('.sv-guide');
     const time=board.querySelector('.sv-time');
     const footer=board.querySelector('footer');
@@ -153,20 +145,17 @@ window.SongVote = (() => {
       time.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
       const mode=seconds?'open':'closed';
       footer.dataset.mode=mode;
-      if (seconds && !v.onlineCode) {
-        guide.textContent='Voting unavailable';
-      } else if (!seconds) {
-        guide.removeAttribute('data-link');
+      if (!seconds) {
         if (open) status.textContent='Voting Closed';
         const key=JSON.stringify([mode,phase]);
         if (guide.resultKey===key) return;
         guide.resultKey=key;
         guide.innerHTML=`<strong>Voting Closed</strong><div>${open?'Verifying Results':phase}</div>`;
-      } else if (guide.dataset.link!==v.link || guide.dataset.code!==v.onlineCode) {
-        guide.resultKey=null;
-        guide.dataset.link=v.link; guide.dataset.code=v.onlineCode;
-        guide.innerHTML=`<div><strong>Scan to Vote</strong><div>Online: Code ${esc(v.onlineCode)}</div>In-Person: Follow the Host</div><canvas></canvas>`;
-        window.voteQR(guide.querySelector('canvas'),new URL(v.link,location.origin).href);
+      } else {
+        const key=JSON.stringify([mode]);
+        if (guide.resultKey===key) return;
+        guide.resultKey=key;
+        guide.innerHTML='<strong>In-Person Voting</strong><div>Follow the Host in Venue</div>';
       }
     };
     refresh();

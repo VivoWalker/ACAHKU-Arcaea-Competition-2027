@@ -66,16 +66,18 @@ test('manual takeover discards a late Forms read and removes the ballot link and
   const act=(type,p={})=>worker.action('control',type,{...p,expectedRevision:state().revision,roundId:state().vote?.roundId});
   await act('vote-manual-count');
   const ids=finalMatch(state()).songSelection.drawnPool;
-  await act('vote-configure',{mode:'google',seconds:60,checked:true,formId:'form',choiceId:'songs',codeId:'code',
+  await act('vote-configure',{mode:'google',seconds:60,checked:true,formId:'form',choiceId:'songs',
     link:'https://docs.google.com/forms/d/e/example/viewform',mapping:ids.map(chartId=>({chartId,option:chartId}))});
   await act('vote-open');
   const read=worker.tick();
   const open=worker.snapshot(state());
-  assert.ok(open.onlineCode && open.link);
+  assert.equal(open.onlineCode,undefined);
+  assert.equal(open.inPersonCode,undefined);
+  assert.equal(open.link,undefined);
   await act('vote-manual-count');
   store.mutate(s=>applyAction(s,{type:'ban-pick-action',matchId:'GF',audiencePick1:ids[4],audiencePick2:ids[3]}));
   const revision=state().revision;
-  resolve([{responseId:'late',createTime:new Date().toISOString(),code:open.onlineCode,choices:[ids[0]]}]);
+  resolve([{responseId:'late',createTime:new Date().toISOString(),choices:[ids[0]]}]);
   await read;
   await worker.tick();
   assert.equal(calls,1);
@@ -103,7 +105,7 @@ test('atomic GF, MC ruling, stale actions, secret host track, backups and replay
   vote.tick();
   assert.equal(state().vote.closesAt,31000);
   const picks = f.ids.slice(0,2).reverse();
-  const r = tally(f.ids,new Map([['id',{group:'online',ids:picks}]]));
+  const r = tally(f.ids,new Map([['id',{ids:picks}]]));
   vote.ready('obsolete',r,clock);
   assert.equal(state().vote.phase,'Verifying');
   vote.ready(state().vote.attempt,r,clock);
@@ -128,7 +130,7 @@ test('atomic GF, MC ruling, stale actions, secret host track, backups and replay
   assert.throws(()=>applyAction(hidden,{type:'ban-pick-action',matchId:'GF',revealHostPick:true}),/Finish both/);
   assert.throws(()=>applyAction(hidden,{type:'take-cue',matchId:'GF',scene:'grand-final-video',songSlot:2,reveal:true}),/manually/);
 });
-test('new round rotates codes, manual fallback and score locks',async t=>{
+test('new round rotates roundId, manual fallback and score locks',async t=>{
   const f=fixture(t), store=createTournamentStore(f);
   const v=createVoting(store,{simulation:true});
   const state=store.getState;
@@ -136,11 +138,13 @@ test('new round rotates codes, manual fallback and score locks',async t=>{
   await act('configure',f.config);
   await act('open');
   const first=v.round(state().vote);
+  assert.equal(first.keyCheck,undefined);
+  assert.equal(first.online,undefined);
+  assert.equal(first.inPerson,undefined);
   await act('cancel');
   await act('open');
   const next=v.round(state().vote);
-  for(const k of ['roundId','online','inPerson']) assert.notEqual(first[k],next[k]);
-  assert.notEqual(next.online,next.inPerson);
+  assert.notEqual(first.roundId,next.roundId);
   await act('manual');
   const s=applyAction(state(),{type:'ban-pick-action',audiencePick1:f.ids[0],audiencePick2:f.ids[1]});
   assert.equal(finalMatch(s).songSelection.audienceMethod,'mc');

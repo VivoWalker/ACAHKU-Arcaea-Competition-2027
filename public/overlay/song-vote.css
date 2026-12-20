@@ -2,7 +2,6 @@
 #canvas[data-scene="song-vote"] {
   --vote-rule:rgba(222,195,237,.32);
   --vote-gold:var(--gold);
-  --vote-blue:#a6deff;
 }
 .sv-standby.score-check { background:none }
 .sv-standby.score-check p { color:white }
@@ -40,7 +39,6 @@
 .sv-head i::before { position:absolute; top:-6px; left:0 }
 .sv-legend { gap:52px; padding-right:12px }
 .sv-legend div { gap:14px; --tone:var(--vote-gold) }
-.sv-legend div+div { --tone:var(--vote-blue) }
 .sv-legend div::before { width:14px; height:14px; background:var(--tone);box-shadow:0 0 0 3px #302342,0 0 0 4px var(--tone) }
 .sv-legend b { color:var(--tone); font:500 28px var(--arc-font-display) }
 
@@ -101,14 +99,11 @@
 .sv-bar::before { position:absolute; inset:0; background:#d6c1f01c; border-block:1px solid #f7efff2b }
 .sv-bar>div { color:#3a2617 }
 .sv-bar>div::before { background:linear-gradient(105deg,#e9bc76,var(--vote-gold)); box-shadow:inset 0 1px #ffffff80 }
-.sv-bar>div+div { color:#1e304c }
-.sv-bar>div+div::before { background:linear-gradient(105deg,#8dbce9,var(--vote-blue)) }
 .sv-bar b {
   position:absolute; top:0; white-space:nowrap; transform:translateX(-50%);
   font:600 20px/32px var(--arc-font-ui); font-variant-numeric:tabular-nums;
 }
 .sv-bar b.outside { color:var(--vote-gold) }
-.sv-bar>div+div b.outside { color:var(--vote-blue) }
 .sv-bar b.outside::before {
   content:""; position:absolute; width:10px; left:-14px; top:50%; height:1px; background:currentColor; opacity:.7;
 }
@@ -130,7 +125,7 @@
 
 .sv footer {
   position:absolute; inset:auto -70px 0; height:190px; padding:0 70px;
-  display:grid; grid-template-columns:360px 300px 1fr 596px; align-items:center;
+  display:grid; grid-template-columns:360px 300px 1fr 480px; align-items:center;
   color:var(--ink);
   background:linear-gradient(105deg,#f6f0ffcc,#fff9fcf0 35%,#f6f3ffef 82%,#eee5ffcf),
     url('/assets/arcaea/bg/bg_select_light.jpg') center 62%/cover;
@@ -144,14 +139,11 @@
 .sv-time { color:var(--ink); font:400 78px/1 var(--arc-font-score); letter-spacing:.025em; -webkit-text-stroke:1.6px }
 .sv-ballots { justify-self:center }
 .sv-total { display:flex; align-items:baseline; gap:30px; margin-top:12px; letter-spacing:0; font:400 27px var(--arc-font-ui); white-space:nowrap; color:var(--ink) }
-.sv-total b,.sv-total strong { font:400 42px/1 var(--arc-font-score); -webkit-text-stroke:.9px; margin-right:4px }
-.sv-total b { font-size:56px }
+.sv-total b { font:400 56px/1 var(--arc-font-score); -webkit-text-stroke:.9px; margin-right:4px }
 .sv.simulation footer::after { content:"SIMULATION ONLY"; position:absolute; left:72px; bottom:17px; font:500 16px var(--arc-font-display); letter-spacing:.12em; color:#715483 }
 .sv-guide { text-align:right; color:#58465e; font:400 23px/1.45 var(--arc-font-ui) }
-.sv-guide:has(canvas) { display:flex; justify-content:flex-end; align-items:center; gap:26px }
 .sv-guide strong { display:block; color:var(--ink); font:500 34px/1.35 var(--arc-font-ui) }
-.sv-guide>div>div { color:#432859; font-size:25px; font-weight:500 }
-.sv-guide canvas { width:162px; height:162px; outline:1px solid #bcaccf; image-rendering:pixelated; flex:none }
+.sv-guide>div { color:#432859; font-size:25px; font-weight:500 }
 .sv footer:not([data-mode=open])>:is(.sv-clock,strong) { display:none }
 .sv footer:not([data-mode=open]) .sv-ballots { grid-column:1 / 3; justify-self:start }
 .sv footer:not([data-mode=open]) .sv-guide { grid-column:3 / 5 }

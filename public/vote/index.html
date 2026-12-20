@@ -1,7 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rehearsal · Song Vote</title><link rel="stylesheet" href="/style.css">
 <main class="studio-wrap"><h1>Song Vote · Simulation only</h1><form class="studio-card" hidden>
-<label class="field">Voting code<input name="code" required autocomplete="off"></label>
 <h2>Pick Up to 2 Songs</h2><div></div><button class="btn primary">Submit rehearsal ballot</button></form>
 <p role="status">Voting unavailable</p></main>
 <script type="module">
@@ -23,8 +22,8 @@ if(response.ok){
       e.preventDefault();
       const data=new FormData(form);
       const res=await fetch('/api/rehearsal-ballot',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({roundId,code:data.get('code'),choices:data.getAll('choice')})});
-      status.textContent=res.ok?'Ballot received':'Check voting window, code and selections.';
+        body:JSON.stringify({roundId,choices:data.getAll('choice')})});
+      status.textContent=res.ok?'Ballot received':'Check voting window and selections.';
       if(res.ok)form.hidden=true;
     };
   }
