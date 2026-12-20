@@ -713,6 +713,48 @@
     return { winner: 'tie', winnerIndex: null, p1Total, p2Total, p1Wins, p2Wins, reason: 'tie' };
   }
 
+  function freezeDrawProfile(tier, label, quotas, fallbackOrder) {
+    return Object.freeze({
+      tier,
+      label,
+      quotas: Object.freeze({ ...quotas }),
+      fallbackOrder: Object.freeze([...fallbackOrder]),
+    });
+  }
+
+  const TIER_1_DRAW = freezeDrawProfile(1, 'Tier 1 · 10 ×5 · 10+ ×3', { '10': 5, '10+': 3, '11': 0 }, ['10+', '10', '11']);
+  const TIER_2_DRAW = freezeDrawProfile(2, 'Tier 2 · 10 ×4 · 10+ ×4', { '10': 4, '10+': 4, '11': 0 }, ['10+', '10', '11']);
+  const TIER_3_DRAW = freezeDrawProfile(3, 'Tier 3 · 10 ×2 · 10+ ×5 · 11 ×1', { '10': 2, '10+': 5, '11': 1 }, ['10+', '10', '11']);
+  const TIER_4_DRAW = freezeDrawProfile(4, 'Tier 4 · 10+ ×5 · 11 ×3', { '10': 0, '10+': 5, '11': 3 }, ['10+', '11', '10']);
+  const TIER_5_DRAW = freezeDrawProfile(5, 'Tier 5 · 10+ ×3 · 11 ×5', { '10': 0, '10+': 3, '11': 5 }, ['11', '10+', '10']);
+
+  const MATCH_DRAW_PROFILES = Object.freeze({
+    'W-R1-M1': TIER_1_DRAW,
+    'W-R1-M2': TIER_1_DRAW,
+    'W-R1-M3': TIER_1_DRAW,
+    'W-R1-M4': TIER_1_DRAW,
+    'L-R1-M1': TIER_2_DRAW,
+    'L-R1-M2': TIER_2_DRAW,
+    'W-R2-M1': TIER_3_DRAW,
+    'W-R2-M2': TIER_3_DRAW,
+    'L-R2-M1': TIER_3_DRAW,
+    'L-R2-M2': TIER_3_DRAW,
+    'L-R3': TIER_4_DRAW,
+    'W-F': TIER_5_DRAW,
+    'L-F': TIER_5_DRAW,
+  });
+
+  function getMatchDrawProfile(matchId) {
+    return MATCH_DRAW_PROFILES[matchId] || null;
+  }
+
+  function difficultyBucket(song) {
+    const level = Number(song?.level);
+    if (level >= 11) return '11';
+    if (level === 10 && Boolean(song?.plus)) return '10+';
+    return '10';
+  }
+
   return {
     MAX_BASE_SCORE,
     DEFAULT_SHINY_CAP,
@@ -720,6 +762,9 @@
     DIFFICULTY_META,
     GRADE_THRESHOLDS,
     CLEAR_TYPES,
+    MATCH_DRAW_PROFILES,
+    getMatchDrawProfile,
+    difficultyBucket,
     validScore,
     normaliseJudgements,
     sumJudgements,

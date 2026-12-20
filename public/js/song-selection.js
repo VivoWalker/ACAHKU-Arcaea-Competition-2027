@@ -42,11 +42,12 @@
       </form>`;
     const voteLock = final && ['Open','Verifying','Ready','Confirmed'].includes(state.vote?.phase);
     const canDraw = !voteLock && !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
+    const drawProfile = !final ? window.ArcaeaScoreRules?.getMatchDrawProfile?.(match.id) : null;
     return `<div class="selection-board" ${manual?'data-manual':''} data-reveal-start="${playing ? cue.startedAt : ''}" data-event="${esc(state.eventId)}">
       ${final ? '' : hostField}
-      <div class="selection-draw"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>
-        <button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw ? '' : ' disabled'}>${candidates.length ? 'Redraw' : 'Draw eight songs'}</button>
-        ${sel.drawStartedAt && sel.drawStartedAt + 3800 > state.serverNow ? `<button class="btn" type="button" data-skip-draw="${sel.drawStartedAt + 3800 - state.serverNow}">Skip animation</button>` : ''}
+      <div class="selection-draw"><div class="selection-draw-title"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>${drawProfile ? `<small class="selection-tier">${esc(drawProfile.label)}</small>` : ''}</div>
+        <div class="actions"><button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw ? '' : ' disabled'}>${candidates.length ? 'Redraw' : 'Draw eight songs'}</button>
+        ${sel.drawStartedAt && sel.drawStartedAt + 3800 > state.serverNow ? `<button class="btn" type="button" data-skip-draw="${sel.drawStartedAt + 3800 - state.serverNow}">Skip animation</button>` : ''}</div>
       </div>
       ${candidates.length ? `<div class="selection-pool">
         ${candidates.map((song) => {

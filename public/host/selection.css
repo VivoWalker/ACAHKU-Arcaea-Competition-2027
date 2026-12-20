@@ -4,6 +4,8 @@
 .selection-board .selection-row .field { flex: 1 1 200px; }
 .selection-board .field { min-width: 0; }
 .selection-draw { justify-content: space-between; align-items: center; }
+.selection-draw-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.selection-tier { color: var(--studio-muted); font: 500 13px/1.3 var(--studio-display); }
 .selection-board .btn,
 .selection-board .field select { min-height: 42px; }
 .selection-board .field select { min-width: 0; max-width: 100%; text-overflow: ellipsis; font-size: 16px; }
