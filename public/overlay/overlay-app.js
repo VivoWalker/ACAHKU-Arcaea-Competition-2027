@@ -84,7 +84,7 @@
     const section = qualifier ? 'Qualifiers · ' + rounds[round] : 'Tiebreak';
     const detail = qualifier ? 'Tiebreak' : m.title;
     const playersHtml = competitors.length
-      ? `<div class="tb-players${duel ? ' is-duel' : ''}">${competitors.map((p, i) => `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}<div class="tb-player side-${i % 2}"><b class="tb-badge"><span>${esc(checkIn(p))}</span></b>${title(p.name)}</div>`).join('')}</div>`
+      ? `<div class="tb-players${duel ? ' is-duel' : ''}">${competitors.map((p, i) => `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}<div class="tb-player${duel ? ' side-' + i : ''}"><b class="tb-badge"><span>${esc(checkIn(p))}</span></b>${title(p.name)}</div>`).join('')}</div>`
       : '';
     return `${top(st, section, detail)}
       <section class="feature tiebreak-feature">

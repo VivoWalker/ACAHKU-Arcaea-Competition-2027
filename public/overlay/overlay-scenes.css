@@ -417,8 +417,8 @@ img { display: block; object-fit: cover; }
 }
 .tb-badge {
   position: relative; flex: none; display: grid; place-items: center;
-  width: 46px; height: 46px; color: var(--shine);
-  font: 500 21px/1 var(--arc-font-display);
+  width: 54px; height: 54px; color: var(--shine);
+  font: 500 20px/1 var(--arc-font-display);
 }
 .tb-badge::before {
   content: ""; position: absolute; inset: 3px; transform: rotate(45deg);
@@ -426,7 +426,7 @@ img { display: block; object-fit: cover; }
   box-shadow: 0 0 10px color-mix(in srgb, currentColor 45%, transparent);
 }
 #sceneViewport .tb-badge span {
-  position: relative; z-index: 1; max-width: 44px; color: #fff;
+  position: relative; z-index: 1; max-width: 50px; color: #fff;
   font: inherit; line-height: 1; text-overflow: clip;
 }
 .tiebreak-feature .tb-player .title { margin: 0; font-size: 36px; line-height: 1.2; color: #fff; }
@@ -913,16 +913,16 @@ img { display: block; object-fit: cover; }
 .result {text-align:center}
 .identity {display:flex;align-items:center;justify-content:center;gap:24px;height:85px;padding:0 20px}
 .identity-badge {
-  position:relative;flex:none;display:grid;place-items:center;width:50px;height:50px;
-  color:#176078;font:500 22px/1 var(--arc-font-display);
+  position:relative;flex:none;display:grid;place-items:center;width:56px;height:56px;
+  color:#176078;font:500 21px/1 var(--arc-font-display);
 }
 .identity-badge::before {
-  content:"";position:absolute;inset:4px;transform:rotate(45deg);
+  content:"";position:absolute;inset:3px;transform:rotate(45deg);
   border:2px solid currentColor;background:rgba(255,255,255,.78);
   box-shadow:0 2px 8px rgba(45,28,62,.16);
 }
 #sceneViewport .identity-badge span {
-  position:relative;z-index:1;max-width:46px;color:inherit;font:inherit;line-height:1;text-overflow:clip;
+  position:relative;z-index:1;max-width:52px;color:inherit;font:inherit;line-height:1;text-overflow:clip;
 }
 .result:last-child .identity-badge {color:#74427e}
 .identity .title {font:400 44px/1.2 var(--arc-font-ui)}
