@@ -37,7 +37,7 @@
           ${sim?'':`<div class="vote-settings">${[['formId','Form ID'],['link','Responder URL'],['choiceId','Checkbox question ID']].map(([k,label])=>
             `<label class="field">${label}<input name="${k}" required value="${esc(v[k]||'')}"></label>`).join('')}
           ${ids.map((id,i)=>`<label class="field">${title(id)} · ${esc(id)}<input required name="option${i}" value="${esc(v.mapping?.find(m=>m.chartId===id)?.option||song(id).title)}"></label>`).join('')}</div>
-          <label><input type="checkbox" name="checked" required> One submission per account, editing off, no email, required 1–2 choices</label>`}
+          <label><input type="checkbox" name="checked" required> One response per account, editing and results summary off, no email, one required shuffled question with 1–2 choices</label>`}
           <button class="btn primary">Save voting setup</button></form>`:''}
         ${canConfigure&&manual?'</details>':''}
         <p data-reason></p>
@@ -45,9 +45,9 @@
           ${ruling&&!v.picks?button('rule','Record MC ruling'):''}
           ${button('confirm',sim?'Confirm rehearsal tracks':'Confirm Track 1 & 2',ruling&&!v.picks)}</div>`:''}
         <div class="actions">
-          ${phase==='Draft'&&v.seconds?button('open','Open voting'):''}
-          ${phase==='Open'?button('close','Close voting now'):''}
-          ${['Verifying','Ready'].includes(phase)?button('retry','Retry full check'):''}
+          ${phase==='Draft'&&v.seconds&&!v.legacy?button('open','Open voting'):''}
+          ${phase==='Open'&&!v.legacy?button('close','Close voting now'):''}
+          ${['Verifying','Ready'].includes(phase)&&!v.legacy?button('retry','Retry full check'):''}
           ${!draft&&phase!=='Confirmed'?button('cancel','Cancel round'):''}
           ${role==='control' && state.tournament.currentMatchId==='GF' && !gf.songs.some(Boolean) &&
             (!manual || state.scene!=='song-vote' || !ids.length) ? button('manual-count','Manual count → Program'):''}
@@ -125,8 +125,9 @@
       const row=v.rows?.find(r=>r.chartId===ids[i]);
       el.textContent=row?'#'+row.rank+' · '+row.inPerson+(row.inPerson===1?' vote':' votes')+' · '+row.score.toFixed(1)+'%':ids[i];
     });
-    root.querySelector('[data-reason]').textContent = ({
-      Draft:ids.length!==8?'Draw eight Grand Final songs first.':v.seconds?'Ready to open.':'Waiting for Control setup.',
+    root.querySelector('[data-reason]').textContent = v.legacy
+      ? 'Old weighted vote. Cancel any active round and save a new setup, or switch to MC decision.' : ({
+      Draft:ids.length!==8?'Draw eight Grand Final songs first.':v.seconds?(sim?'Ready to open.':'Enable Accepting responses in Google Forms immediately before opening. Share the link at the venue only after voting opens.'):'Waiting for Control setup.',
       Open:'Voting in progress. Close before confirming.',
       Verifying:'Awaiting two matching full checks. Retry or switch to MC if blocked.',
       Manual:gf.songs[0] && gf.songs[1] ? 'Audience tracks announced. Save Track 3 privately below.' :

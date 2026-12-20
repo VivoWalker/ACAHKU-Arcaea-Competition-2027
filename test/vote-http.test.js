@@ -11,12 +11,13 @@ test('Forms stub → public SSE, private roles, closed audit and atomic confirme
   const codes={control:'control',host:'host',scorekeeper:'score'};
   const env={GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'private-client',GOOGLE_REFRESH_TOKEN:'private-refresh'};
   const link='https://docs.google.com/forms/d/e/demo/viewform';
-  let time=100000,scans=0;
+  let time=100000,scans=0,accepting=false;
   const fetchImpl=async url=>{
     if (String(url).includes('oauth2')) return Response.json({access_token:'private-access',expires_in:3600});
-    if (typeof url==='string') return Response.json({responderUri:link,settings:{emailCollectionType:'DO_NOT_COLLECT'},
+    if (typeof url==='string') return Response.json({responderUri:link,publishSettings:{publishState:{isPublished:true,isAcceptingResponses:accepting}},settings:{emailCollectionType:'DO_NOT_COLLECT'},
       items:[{questionId:'songs',required:true,
-        choiceQuestion:{type:'CHECKBOX',options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))});
+        choiceQuestion:{type:'CHECKBOX',shuffle:true,options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))});
+    if (url.searchParams.get('fields')==='nextPageToken') return Response.json({});
     if (!url.searchParams.has('filter')) scans++;
     const answers=values=>({textAnswers:{answers:values.map(value=>({value}))}});
     return Response.json({responses:[
@@ -39,6 +40,12 @@ test('Forms stub → public SSE, private roles, closed audit and atomic confirme
     return (await res.json()).state;
   }
   await post('vote-configure',{...f.config,mode:'google',checked:true,link,formId:'test',choiceId:'songs'},'control');
+  const draftRevision=live().revision;
+  await post('vote-open',{},'host',400);
+  assert.equal(live().revision,draftRevision);
+  assert.equal(live().vote.phase,'Draft');
+  assert.equal(live().vote.opensAt,undefined);
+  accepting=true;
   const host=await post('vote-open');
   assert.equal(host.vote.inPersonCode,undefined);
   assert.equal(host.vote.onlineCode,undefined);

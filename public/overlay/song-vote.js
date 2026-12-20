@@ -47,7 +47,7 @@ window.SongVote = (() => {
       return;
     }
     let board=root.querySelector('.sv');
-    if (!board || board.dataset.pool!==JSON.stringify(ids)) {
+    if (!board || board.dataset.pool!==JSON.stringify(ids) || (board.hasTally && !v.rows)) {
       root.innerHTML=top(st,'Grand Final / Song Vote')+`
         <section class="sv">
           <div class="sv-head"><h1>Live Voting</h1><i></i>
@@ -62,6 +62,7 @@ window.SongVote = (() => {
       board.dataset.pool=JSON.stringify(ids);
       snap=true;
     }
+    board.hasTally=Boolean(v.rows);
     snap ||= matchMedia('(prefers-reduced-motion: reduce)').matches;
     const phase={Open:'Voting Open',Verifying:'Verifying Results',Ready:'Awaiting Confirmation',Confirmed:'Confirmed'}[v.phase];
     const status=root.querySelector('header span');
@@ -155,7 +156,7 @@ window.SongVote = (() => {
         const key=JSON.stringify([mode]);
         if (guide.resultKey===key) return;
         guide.resultKey=key;
-        guide.innerHTML='<strong>In-Person Voting</strong><div>Follow the Host in Venue</div>';
+        guide.innerHTML='<strong>In-Person Voting</strong><div>Follow the host’s instructions</div>';
       }
     };
     refresh();

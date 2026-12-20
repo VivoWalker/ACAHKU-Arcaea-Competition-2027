@@ -53,7 +53,7 @@ test('private local account authenticates without leaking into state or snapshot
     }
     return Response.json({responderUri:google.link,settings:{emailCollectionType:'DO_NOT_COLLECT'},
       items:[{questionId:'songs',required:true,
-        choiceQuestion:{type:'CHECKBOX',options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))});
+        choiceQuestion:{type:'CHECKBOX',shuffle:true,options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))});
   }});
   await worker.action('control','vote-configure',{...f.config,...google,expectedRevision:store.getState().revision});
   await worker.action('control','vote-open',{expectedRevision:store.getState().revision});
@@ -69,10 +69,14 @@ test('native fetch: OAuth cache, structure mismatch, pagination, multiselect and
   let tokens=0, fail=false;
   const form={responderUri:google.link,settings:{emailCollectionType:'DO_NOT_COLLECT'},
     items:[{questionId:'songs',required:true,
-      choiceQuestion:{type:'CHECKBOX',options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))};
+      choiceQuestion:{type:'CHECKBOX',shuffle:true,options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))};
   const api=googleForms({env,fetchImpl:async (url,init)=>{
     if(String(url).includes('oauth2')) {tokens++;return Response.json({access_token:'stub',expires_in:3600});}
     if(typeof url==='string') return Response.json(form);
+    if(url.searchParams.get('fields')==='nextPageToken') {
+      assert.equal(url.searchParams.get('pageSize'),'1');
+      return fail ? new Response(null,{status:403}) : Response.json({});
+    }
     if(fail) return new Response(null,{status:429,headers:{'Retry-After':'12'}});
     assert.equal(init.headers.Authorization,'Bearer stub');
     assert.equal(url.searchParams.get('filter'),'timestamp >= 1970-01-01T00:00:01.000Z');
@@ -82,6 +86,18 @@ test('native fetch: OAuth cache, structure mismatch, pagination, multiselect and
       nextPageToken:second?undefined:'more'});
   }});
   await api.checkForm(config);
+  form.items.push({questionItem:{question:{required:true,textQuestion:{}}}});
+  await assert.rejects(api.checkForm(config),/only the song/);
+  form.items.pop();
+  const choice=form.items[0].questionItem.question.choiceQuestion;
+  choice.shuffle=false;
+  await assert.rejects(api.checkForm(config),/shuffled/);
+  choice.shuffle=true;
+  form.publishSettings={publishState:{isPublished:true}};
+  await assert.rejects(api.checkForm(config),/Accepting responses/);
+  form.publishSettings.publishState.isAcceptingResponses=true;
+  await api.checkForm(config);
+  const last=choice.options.at(-1);
   form.items[0].questionItem.question.choiceQuestion.options.pop();
   await assert.rejects(api.checkForm(config),/eight/);
   const rows=await api.list(config,1000);
@@ -90,6 +106,8 @@ test('native fetch: OAuth cache, structure mismatch, pagination, multiselect and
   assert.equal('code' in rows[0],false);
   assert.equal(tokens,2);
   fail=true;
+  choice.options.push(last);
+  await assert.rejects(api.checkForm(config),/auth_invalid/);
   await assert.rejects(api.list(config,1000),e=>e.status==='rate_limited' && e.delay===12000);
 });
 
@@ -116,6 +134,25 @@ async function rehearsal(t) {
   return {calls,source,act,row,start,advance:ms=>time+=ms,tick:()=>worker.tick(),store:()=>store,
     view:(role='host')=>worker.snapshot(store.getState(),role)};
 }
+test('weighted archives cannot resume or confirm under the in-person rules',async t=>{
+  const r=await rehearsal(t);
+  r.store().mutate(s=>{s.vote.keyCheck='legacy';s.vote.codeId='old-question';});
+  r.start();
+  r.advance(31000);
+  await r.tick();
+  assert.equal(r.calls.length,0);
+  assert.equal(r.view().status,'legacy_vote');
+  assert.equal(r.view('public'),undefined);
+  await assert.rejects(r.act('close'),/weighted/);
+  r.store().mutate(s=>{Object.assign(s.vote,{phase:'Ready',version:'old',
+    result:{people:{inPerson:1,online:2},slots:s.vote.ids.slice(0,2).map(id=>[id]),tie:[]}});});
+  await assert.rejects(r.act('confirm',{version:'old'}),/weighted/);
+  await assert.rejects(r.act('retry'),/weighted/);
+  await r.act('cancel');
+  assert.equal(r.view().phase,'Draft');
+  assert.equal(r.store().getState().vote.keyCheck,undefined);
+  assert.equal(r.store().getState().vote.codeId,undefined);
+});
 test('overlap, no concurrent reads, errors preserve snapshot, 429, restart and deadline',async t=>{
   const r=await rehearsal(t);
   r.advance(1500);
