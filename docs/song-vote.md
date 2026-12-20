@@ -18,7 +18,11 @@ Program uses overlay-app.js and schema registry as well as scenes.js. Preserve c
 
 [一页现场操作单和赛前清单](song-vote-runbook.md)
 
-Node 24 原生 ESM，无新增 npm 依赖。正式模式使用一个比赛进程，Google 凭据仅通过服务端环境变量传入。下列是空配置模板，不要在仓库或比赛 JSON 中填写授权值。
+Node 24 原生 ESM，无新增 npm 依赖。正式模式使用一个比赛进程，优先读取服务端环境变量。下列是空配置模板，不要在仓库或比赛 JSON 中填写授权值。
+
+也可在 DATA_DIR 单独保存服务账号文件 `.google-service.json`（只需 client_email 和 private_key），以及表单预填文件 `.vote-form.json`（formId、link、codeId、choiceId 和八项 mapping，每项含 chartId 和 option）。文件权限为 0600，Windows 使用仅限运行账号的 NTFS 权限。改动后重启服务。不要将这些文件打包分享或提交到 Git。
+
+预填仅在正式模式、未保存投票配置、已抽取相同八个 chartId 时对 Control 生效。核对实际表单设置、投票时长和选项后，勾选检查项并点击 Save voting setup。预填不会自动保存、开票或覆盖已有轮次。发布 Google Form 后即使比赛尚未开票也可能收到提交，提前提交可能耗尽账号唯一一次机会，请在开票后才分发链接。
 
 ```dotenv
 GOOGLE_CLIENT_ID=
