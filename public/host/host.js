@@ -161,7 +161,7 @@
     // Keep open selectors intact during unrelated updates (volume, scores, etc.).
     const old = root.querySelector('#hostSelection');
     const signature = JSON.stringify([state.eventId, state.vote?.phase, match.id, match.players, selectionActive, match.songSelection,
-      match.scores, match.tiebreaks.length, state.library, state.scene, match.hasRevealVideo,
+      match.scores, match.tiebreaks.length, state.library, state.scene, tournament.currentSongSlot, match.hasRevealVideo,
       state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt]);
     const preserve = old && old.selectionSignature === signature;
     const markup = `<div class="host-cue"><strong>${esc(cue)}</strong><span>${esc(active)}</span></div>

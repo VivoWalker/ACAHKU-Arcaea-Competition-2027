@@ -7,6 +7,80 @@ import { createVoting, finalMatch } from '../lib/voting.js';
 import { tally } from '../lib/vote-rules.js';
 import { fixture } from './vote-fixture.js';
 import { mayAct } from '../lib/staff-access.js';
+import { createPoller } from '../lib/vote-poller.js';
+import { createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
+
+test('manual GF count runs without Google and keeps Track 3 locked through the first two results',async t=>{
+  const f=fixture(t);
+  f.initialState=createRehearsalDemoState();
+  const gf=finalMatch(f.initialState);
+  gf.players=f.initialState.qualifier.players.slice(0,2).map(p=>p.id);
+  const store=createTournamentStore(f), state=store.getState;
+  let calls=0;
+  const voting=createPoller(store,()=>{},{source:{list(){calls++},checkForm(){calls++}}});
+  const start=role=>voting.action(role,'vote-manual-count',{expectedRevision:0});
+  await assert.rejects(start('host'));
+  await start('control');
+  await assert.rejects(start('control'),/revision/);
+  await voting.tick();
+  assert.equal(calls,0);
+  assert.deepEqual(voting.snapshot(state()),{phase:'Manual'});
+  assert.equal(state().scene,'song-vote');
+  assert.equal(finalMatch(state()).called,true);
+  assert.deepEqual(finalMatch(state()).songs,[null,null,null]);
+  const ids=finalMatch(state()).songSelection.drawnPool;
+  assert.equal(ids.length,8);
+  const act=(type,p)=>store.mutate(s=>applyAction(s,{type,matchId:'GF',...p}));
+  const pick=p=>act('ban-pick-action',p);
+  assert.throws(()=>pick({audiencePick1:ids[0]}),/together/);
+  assert.throws(()=>pick({audiencePick1:ids[0],audiencePick2:ids[0]}),/different/);
+  assert.throws(()=>pick({audiencePick1:'de-1',audiencePick2:ids[0]}),/drawn/);
+  pick({audiencePick1:ids[3],audiencePick2:ids[1]});
+  assert.equal(finalMatch(state()).songSelection.audienceMethod,'mc');
+  pick({hostPick:'reserve-1'});
+  assert.throws(()=>act('take-cue',{scene:'grand-final-video'}),/Reveal Track 3/);
+  const reveal=()=>pick({revealHostPick:true});
+  for(const slot of [0,1]) for(const playerIndex of [0,1]){
+    assert.throws(reveal,/Finish both/);
+    act('record-match-score',{slot,playerIndex,score:9800000});
+  }
+  assert.throws(reveal,/lobby/);
+  act('take-cue',{scene:'double-elimination-waiting',songSlot:2});
+  assert.deepEqual(finalMatch(buildPublicState(state())).songs,[ids[3],ids[1],null]);
+  assert.deepEqual(finalMatch(createTournamentStore(f).getState()).songs,[ids[3],ids[1],'reserve-1']);
+  reveal();
+  assert.equal(finalMatch(buildPublicState(state())).songs[2],'reserve-1');
+});
+
+test('manual takeover discards a late Forms read and removes the ballot link and totals',async t=>{
+  const f=fixture(t);
+  f.initialState=createRehearsalDemoState();
+  finalMatch(f.initialState).players=f.initialState.qualifier.players.slice(0,2).map(p=>p.id);
+  const store=createTournamentStore(f), state=store.getState;
+  const {promise,resolve}=Promise.withResolvers();
+  let calls=0;
+  const worker=createPoller(store,()=>{},{source:{checkForm:async()=>{},list(){calls++;return promise}}});
+  const act=(type,p={})=>worker.action('control',type,{...p,expectedRevision:state().revision,roundId:state().vote?.roundId});
+  await act('vote-manual-count');
+  const ids=finalMatch(state()).songSelection.drawnPool;
+  await act('vote-configure',{mode:'google',seconds:60,checked:true,formId:'form',choiceId:'songs',codeId:'code',
+    link:'https://docs.google.com/forms/d/e/example/viewform',mapping:ids.map(chartId=>({chartId,option:chartId}))});
+  await act('vote-open');
+  const read=worker.tick();
+  const open=worker.snapshot(state());
+  assert.ok(open.onlineCode && open.link);
+  await act('vote-manual-count');
+  store.mutate(s=>applyAction(s,{type:'ban-pick-action',matchId:'GF',audiencePick1:ids[4],audiencePick2:ids[3]}));
+  const revision=state().revision;
+  resolve([{responseId:'late',createTime:new Date().toISOString(),code:open.onlineCode,choices:[ids[0]]}]);
+  await read;
+  await worker.tick();
+  assert.equal(calls,1);
+  assert.equal(state().revision,revision);
+  assert.deepEqual(worker.snapshot(state()),{phase:'Manual'});
+  assert.deepEqual(finalMatch(state()).songs,[ids[4],ids[3],null]);
+  await assert.rejects(act('vote-manual-count'),/already has tracks/);
+});
 
 test('atomic GF, MC ruling, stale actions, secret host track, backups and replay',async t=>{
   const f = fixture(t), store = createTournamentStore(f);

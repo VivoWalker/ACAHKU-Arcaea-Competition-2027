@@ -21,4 +21,10 @@
 
 - **限流、断网、授权或超时**。保留上一快照，先查最后同步时间。限流等待 Retry-After，修复授权或网络后重试核对。服务重启使用原 DATA_DIR、原模式、原 .vote-key，不能延长时间。存储异常先检查权限、空间和存档安全。不要用旧轮截图确认。
 - **取消或改判**。Cancel round 后旧答卷作废，重新开票须另用一份新表并重新映射，避免已交账号不能重投。页面过期先刷新，重新核对轮次和曲序。已确认结果如有争议，停止推进，按原赛事裁判与恢复流程处理。
-- **人工兜底**。在正式确认前点击 Switch to MC decision 并确认，切回原 Song selection，选择两首不同候选并保存 MC decision，检查歌单后再指定第三首。导播切回 Final draw。另行手动关表。
+
+## 现场计票备用流程
+
+1. 两名决赛选手确定后，在 Control → Bracket 选 GF，点击 **Grand Final · Manual count →** 并确认。若已在选曲页，点 **Manual count → Program**。系统保留已抽出的八首，未抽时自动抽取，直接在 Program 显示 **Counting in-person votes**。不需要 Google 凭据或票数。若从线上投票切入，旧轮作废，管理员另行关闭 Google 表单。
+2. 在 Song selection 选择两首不同曲目，按出场顺序复核 **Announce Track 1 & 2**。确认后两首一起公开。若仅用 **Switch to MC decision** 切换模式，导播仍需将 Song Vote 切到 Program。
+3. 用 **Save privately** 私下保存第三首。在 Live production 依次进行两首比赛，录入双方四个成绩并显示前两首总分。
+4. 点击 **返回 Spectator Room · 第三首準備**，屏幕仍显示 **Secret Track**。主持人确认两人已返回后，在 Host → Song selection 点击 **Reveal on air** 并确认。现场人员负责确认选手位置，系统只检查成绩和当前准备画面。随后继续第三首。
