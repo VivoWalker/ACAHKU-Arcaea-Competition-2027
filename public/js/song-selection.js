@@ -22,6 +22,9 @@
         ${list.map((s) => `<option value="${esc(s.id)}"${s.id === sel[name] ? ' selected' : ''}>${esc(s.title)} · ${esc(difficulty(s))}</option>`).join('')}
       </select></label>`;
     const final = match.isGrandFinal;
+    const manual = final && state.vote?.phase === 'Manual';
+    const finishedPair = match.scores.every(row => row[0] != null && row[1] != null);
+    const inLobby = state.scene === 'double-elimination-waiting' && state.tournament.currentSongSlot === 2;
     const numbers = match.players.map(id => state.qualifier.players.find(p => p.id === id)?.checkInNo ?? '—');
     const picks = final ? [sel.audiencePick1, sel.audiencePick2] : [sel.p1Pick, sel.p2Pick];
     const step = !decided[0] ? 0 : !decided[1] ? 1 : !picks[0] ? 2 : !picks[1] ? 3 : 4;
@@ -34,12 +37,12 @@
     const hostField = `<form data-host-song class="selection-row">
         ${field('Host track', 'hostPick', charts, lockedHost)}
         <button type="submit" class="btn${sel.hostPick ? '' : ' primary'}"${lockedHost ? ' disabled' : ''}>Save privately</button>
-        <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed ? ' disabled' : ''}>
+        <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed || (manual && (!finishedPair || !inLobby)) ? ' disabled' : ''}>
           ${playing ? 'Skip video' : sel.hostRevealed ? 'Revealed' : video && onAir ? 'Reveal with video' : 'Reveal on air'}</button>
       </form>`;
     const voteLock = final && ['Open','Verifying','Ready','Confirmed'].includes(state.vote?.phase);
     const canDraw = !voteLock && !locked && ![0, 1, 2].some(scored) && (final || sel.hostPick);
-    return `<div class="selection-board" data-reveal-start="${playing ? cue.startedAt : ''}" data-event="${esc(state.eventId)}">
+    return `<div class="selection-board" ${manual?'data-manual':''} data-reveal-start="${playing ? cue.startedAt : ''}" data-event="${esc(state.eventId)}">
       ${final ? '' : hostField}
       <div class="selection-draw"><strong>${final ? 'Grand Final' : 'Double elimination'} pool</strong>
         <button type="button" class="btn${candidates.length ? '' : ' primary'}" data-draw-pool${canDraw ? '' : ' disabled'}>${candidates.length ? 'Redraw' : 'Draw eight songs'}</button>
@@ -57,7 +60,9 @@
       </div>
       <form data-ban-pick${final && state.vote && state.vote.phase !== 'Manual' ? ' hidden' : ''}>
         <div class="selection-fields">
-          ${final ? `${field('Audience pick 1', 'audiencePick1', candidates, locked || scored(0))}
+          ${manual ? `${field('Track 1', 'audiencePick1', candidates, locked || scored(0))}
+            ${field('Track 2', 'audiencePick2', candidates, locked || scored(1))}` :
+          final ? `${field('Audience pick 1', 'audiencePick1', candidates, locked || scored(0))}
             ${field('Audience pick 2', 'audiencePick2', candidates, locked || scored(1))}
             <label class="field">Audience decision<select name="audienceMethod" required${locked ? ' disabled' : ''}>
               <option value="">Choose method</option><option value="vote" disabled${sel.audienceMethod === 'vote' ? ' selected' : ''}>Vote</option>
@@ -67,8 +72,10 @@
             ${field(`P1 Pick · #${esc(numbers[0])}`, 'p1Pick', available.filter(s => s.id !== picks[1]), locked || scored(0) || step < 2)}
             ${field(`P2 Pick · #${esc(numbers[1])}`, 'p2Pick', available.filter(s => s.id !== picks[0]), locked || scored(1) || step < 3)}`}
         </div>
-        <button type="submit" class="btn primary"${locked ? ' disabled' : ''}>${final ? 'Save audience picks' : ['Confirm P1 Ban', 'Confirm P2 Ban', 'Confirm P1 Pick', 'Confirm P2 Pick', 'Save changes'][step]}</button>
+        <button type="submit" class="btn primary"${locked || (manual && finishedPair) ? ' disabled' : ''}>${manual ? 'Announce Track 1 & 2' : final ? 'Save audience picks' : ['Confirm P1 Ban', 'Confirm P2 Ban', 'Confirm P1 Pick', 'Confirm P2 Pick', 'Save changes'][step]}</button>
       </form>` : ''}
+      ${manual && picks.every(Boolean) && !sel.hostRevealed ? `<p>${!finishedPair ? 'Track 3 stays hidden until both players finish Tracks 1 and 2.' :
+        !inLobby ? 'Control: show the Track 3 lobby after the two-track totals.' : 'Confirm both players are back in the Spectator Room before revealing Track 3.'}</p>` : ''}
       ${final ? hostField : ''}
     </div>`;
   }
@@ -77,6 +84,7 @@
     const board = root.querySelector('.selection-board');
     if (!board) return;
     const sel = match.songSelection;
+    const manual = board.hasAttribute('data-manual');
     const key = JSON.stringify([board.dataset.event, match.id, match.players]);
     const baseline = JSON.stringify(sel);
     const draft = drafts.get(key);
@@ -102,6 +110,21 @@
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const input = Object.fromEntries(Array.from(new FormData(form), ([name, value]) => [name, value || null]));
+        if (manual && section === 'choices') {
+          const tracks = ['audiencePick1','audiencePick2'].map(name => form.elements[name]);
+          if (!tracks.every(el => el.value) || tracks[0].value === tracks[1].value) {
+            const el = tracks.find(el => !el.disabled && !el.value) || tracks.find(el => !el.disabled);
+            if (el) {
+              el.setCustomValidity('Choose two different songs.');
+              el.reportValidity();
+              el.setCustomValidity('');
+            }
+            return;
+          }
+          const list = tracks.map((el,i) => `Track ${i+1} · ${el.selectedOptions[0].textContent}`).join('\n');
+          if (!window.confirm('Announce these two tracks together?\n\n'+list)) return;
+          input.audienceMethod = 'mc';
+        }
         if (section === 'choices' && !match.isGrandFinal) {
           for (const [key, value] of Object.entries(input)) {
             if (key.endsWith('Pick') && !value) {
@@ -130,7 +153,7 @@
         board.querySelector('#hostPickSelect').setCustomValidity('');
         return;
       }
-      if (window.confirm('Reveal the saved host track to viewers?')) {
+      if (window.confirm(manual ? 'Are both players back in the Spectator Room? Reveal Track 3 on air now?' : 'Reveal the saved host track to viewers?')) {
         post('ban-pick-action', { matchId: match.id, revealHostPick: true });
       }
     });

@@ -35,6 +35,28 @@ window.SongVote = (() => {
     const v=st.vote || {}, open=v.phase==='Open', confirmed=v.phase==='Confirmed';
     const ids=v.ids || [];
     clearInterval(clock);
+    if (v.phase==='Manual') {
+      const gf=st.tournament.matches.find(m=>m.id==='GF');
+      const pair=gf.songs.slice(0,2).map(id=>id && chart(st,id));
+      if (pair.every(Boolean)) {
+        const key=JSON.stringify(pair.map(s=>[s.id,s.title,s.artist,s.art,s.difficulty,s.level,s.plus]));
+        if (root.querySelector('.sv-pair')?.dataset.pair===key) return;
+        root.innerHTML=top(st,'Grand Final / Audience Picks','Tracks 1 & 2')+
+          `<section class="sv-pair">${pair.map((s,i)=>`
+            <article><h2>Track ${i+1}</h2>${art(s)}
+              <strong>${esc(s.title)}</strong><p>${esc(s.artist)}</p>${matchLevel(s)}
+            </article>`).join('')}</section>`;
+        root.querySelector('.sv-pair').dataset.pair=key;
+        return;
+      }
+      if (root.querySelector('.sv-counting')) return;
+      root.innerHTML=top(st,'Grand Final / Song Vote','In-Person')+`
+        <div class="sv-standby sv-counting score-check">
+          <p>Counting in-person votes</p>
+          <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>`;
+      return;
+    }
     if (!ids.length) {
       root.innerHTML=top(st,'Grand Final / Song Vote','Standby')+`
         <div class="sv-standby score-check">

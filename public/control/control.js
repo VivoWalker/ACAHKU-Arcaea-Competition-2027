@@ -375,6 +375,8 @@
     pane.innerHTML = `
       <div class="monitor-head"><h2 class="ornament">Bracket</h2>
         <div class="actions"><button class="btn" data-jump="songs">Song selection</button>
+        ${m.isGrandFinal && p1 && p2 && m.status !== 'completed' && !m.songs.some(Boolean)
+          ? '<button class="btn warn" data-manual-count>Grand Final · Manual count →</button>' : ''}
         <button class="btn primary" data-live-match>Call match &amp; show selection →</button></div></div>
       <div class="match-grid-14">
         ${matches.map((item) => {
@@ -434,6 +436,11 @@
     pane.querySelector('#mSlotSelect').addEventListener('change', (e) => postAction('select-match', { matchId: m.id, songSlot: Number(e.target.value) }));
     bindAttendance(pane);
     pane.querySelector('[data-live-match]').onclick = () => callMatch(m.id);
+    const manual = pane.querySelector('[data-manual-count]');
+    if (manual) manual.onclick = async () => {
+      if (!confirm('Switch to manual selection and show Counting in-person votes on Program? This ends any active system vote. Close Google Forms separately.')) return;
+      if (await postAction('vote-manual-count',{expectedRevision:state.revision,roundId:state.vote?.roundId})) switchTab('songs');
+    };
     pane.querySelector('[data-live-match]').disabled = !p1 || !p2 || m.status === 'completed';
     pane.querySelectorAll('[data-vacancy-draw]').forEach((button) => button.addEventListener('click', () =>
       postAction('draw-vacancy-byes', { fieldId: button.dataset.vacancyDraw })));
@@ -578,14 +585,17 @@
     $('spin').onclick = () => postAction('trigger-roulette');
     $('stopSpin').onclick = () => postAction('clear-roulette');
     window.voteDesk($('voteDesk'),state,'control');
-    StudioSongSelection.bind(pane, m, postAction);
+    const revision = state.revision;
+    StudioSongSelection.bind(pane, m, m.isGrandFinal && state.vote?.phase === 'Manual'
+      ? (type,payload) => postAction(type,{...payload,expectedRevision:revision}) : postAction);
     StudioMedia.bind(pane, postAction, showToast);
   }
 
   function callMatch(id) {
     const m = state.tournament.matches.find(item => item.id === id);
     if (!m.players.every(Boolean)) return showToast('Choose a match with both players.', true);
-    return take({ scene:m.isGrandFinal ? 'grand-final-announcement' : 'song-selection', matchId:id, songSlot:0 });
+    const manual = m.isGrandFinal && state.vote?.phase === 'Manual';
+    return take({ scene:manual ? 'song-vote' : m.isGrandFinal ? 'grand-final-announcement' : 'song-selection', matchId:id, songSlot:0 });
   }
 
   function switchTab(tab) {

@@ -48,6 +48,16 @@ function productionStep(state) {
   if (!match.players.every(Boolean)) return go('選擇場次', 'bracket');
   const slot = t.currentSongSlot;
   const ready = cue('比賽準備', 'double-elimination-waiting');
+  if (match.isGrandFinal && state.vote?.phase === 'Manual') {
+    if (scene === 'song-vote') return match.songs[0] && match.songs[1]
+      ? { ...ready, matchId:match.id, songSlot:0 } : go('輸入現場票選的兩首曲目', 'songs');
+    if (scene === 'grand-final-totals') {
+      if (!match.scores.every(row => row[0] != null && row[1] != null)) return go('核對前兩首成績', 'bracket');
+      return cue('返回 Spectator Room · 第三首準備', ready.scene, { matchId:match.id, songSlot:2 });
+    }
+    if (scene === ready.scene && slot === 2 && !match.songSelection.hostRevealed)
+      return go('等待主持人手動揭曉第三首', 'songs');
+  }
   if (scene === 'double-elimination-match') return cue('統計成績', 'double-elimination-processing');
   if (scene === 'double-elimination-processing') {
     return match.scores.every(row => row[slot] != null)
