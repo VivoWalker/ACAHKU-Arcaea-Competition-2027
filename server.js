@@ -319,6 +319,8 @@ export function createApp(options = {}) {
         if (!mayAct(store.getState(), role, body)) return sendJson(response, 403, { error: 'That action is unavailable for this role.' });
         if (body.type.trim() === 'import-state') return sendJson(response, 400, { error: 'Preview the backup in Event & library before restoring.' });
         const payload = body.payload && typeof body.payload === 'object' ? body.payload : body;
+        if (['draw-match-pool','force-redraw-match-pool'].includes(body.type.trim()) && payload.seed !== undefined)
+          return sendJson(response,400,{error:'The server chooses the draw seed.'});
         if (body.type.trim() === 'ban-pick-action' && payload.audienceMethod === 'vote' &&
             (payload.matchId || store.getState().tournament.currentMatchId) === 'GF')
           return sendJson(response,400,{error:'Use verified vote confirmation.'});

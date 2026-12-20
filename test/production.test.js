@@ -67,7 +67,9 @@ test('a stale cue cannot expose the third song and the intended cue changes slot
 });
 
 test('only control may confirm tiebreak scores and both results are required', () => {
-  let s = applyAction(createRehearsalDemoState(), { type:'add-match-tiebreak', songId:'de-2' });
+  const tied = createRehearsalDemoState();
+  tied.tournament.matches[0].scores = [[1,2,3],[3,2,1]];
+  let s = applyAction(tied, { type:'add-match-tiebreak', songId:'de-2' });
   const tb = s.tournament.matches[0].tiebreaks[0];
   const action = { type:'record-match-tiebreak-score', tiebreakId:tb.id, confirmed:true };
   assert.equal(mayAct(s,'scorekeeper',action),false);

@@ -749,10 +749,10 @@
   }
 
   function difficultyBucket(song) {
-    const level = Number(song?.level);
-    if (level >= 11) return '11';
-    if (level === 10 && Boolean(song?.plus)) return '10+';
-    return '10';
+    const level = String(song?.level ?? '').trim();
+    if (level === '10+' || (level === '10' && song.plus === true)) return '10+';
+    if ((level === '10' || level === '11') && !song.plus) return level;
+    throw new Error('DE level must be 10, 10+ or 11.');
   }
 
   return {
