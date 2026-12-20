@@ -10,8 +10,13 @@ test('event library preserves chart order, separate appearances and playable med
   validateImport(state);
   const { library, qualifier, broadcast } = state;
   const charts = new Map(library.map(s => [s.id, s]));
-  assert.equal(charts.size, 96);
-  assert.equal(new Set(library.map(s => s.art)).size, 84);
+  assert.equal(charts.size, 97);
+  assert.equal(library.length, charts.size);
+  assert.ok(library.every(s => s.pack?.trim()));
+  assert.equal(new Set(library.map(s => s.art)).size, 85);
+  assert.deepEqual(library.filter(s => s.pool === 'tiebreak').map(s =>
+    [s.id, s.title, s.pack, s.difficulty, s.constant, s.totalNotes, s.eligible]),
+    [['tb-sacrosanct', '⊥⊬', 'Divine Oblivion', 'FTR', 10.7, 1888, true]]);
   assert.equal(library.filter(s => s.difficulty === 'INS').length, 4);
   assert.equal(library.filter(s => s.full).length, 3);
   assert.equal(library.filter(s => s.pool === 'de-pool').length, 68);
@@ -20,7 +25,7 @@ test('event library preserves chart order, separate appearances and playable med
   assert.deepEqual([...qualifier.stage1Songs, ...qualifier.stage2Songs].map(id => charts.get(id).title),
     ['Vindication', 'Lost Desire', 'Sheriruth', 'Antagonism', 'Swan Song', 'PRAGMATISM']);
   const previews = new Map(broadcast.media.songs.map(c => [c.songId, c.path]));
-  assert.equal(new Set(previews.values()).size, 83);
+  assert.equal(new Set(previews.values()).size, 84);
   for (const song of library) {
     assert.ok(song.totalNotes > 0 && previews.has(song.id));
     for (const file of [song.art, previews.get(song.id), song.full].filter(Boolean)) {
@@ -33,11 +38,17 @@ test('applying the event preset updates existing idle events and preserves unrel
   const previous = createDefaultArcaeaState({ library: [], broadcast: { audioVolume: 0.4 } });
   const state = applyAction(previous, { type: 'apply-library-preset' });
   assert.equal(state.broadcast.audioVolume, 0.4);
-  assert.equal(state.broadcast.media.songs.length, 96);
+  assert.equal(state.broadcast.media.songs.length, 97);
   assert.equal(state.qualifier.stage2Songs.length, 3);
   const publicState = buildPublicState(state);
+  const hostRows = [1, 2, 3, 4, 7, 8, 5, 6, 12, 9, 10, 11, 13];
+  const legacy = createDefaultArcaeaState({ library: state.library.map(({hostMatchId, ...s}) => s) });
+  for (const m of legacy.tournament.matches) {
+    assert.equal(m.songSelection.hostPick, m.isGrandFinal ? null : 'host-' + m.order);
+  }
   for (const m of state.tournament.matches) {
-    const host = m.isGrandFinal ? null : 'host-' + m.order;
+    const host = m.isGrandFinal ? null : 'host-' + hostRows[m.order - 1];
+    if (host) assert.equal(state.library.find(s => s.id === host).hostMatchId, m.id);
     assert.equal(m.songSelection.hostPick, host);
     assert.equal(m.songs[2], host);
     assert.equal(publicState.tournament.matches.find(row => row.id === m.id).songs[2], null);

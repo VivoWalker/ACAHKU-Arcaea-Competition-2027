@@ -8,6 +8,59 @@ import { googleForms, failure } from '../lib/google-forms.js';
 const env = {GOOGLE_CLIENT_ID:'id',GOOGLE_CLIENT_SECRET:'test',GOOGLE_REFRESH_TOKEN:'test'};
 const google = {mode:'google',formId:'test',choiceId:'songs',codeId:'code',checked:true,
   link:'https://docs.google.com/forms/d/e/example/viewform'};
+test('local form preset only fills Control after a matching draw and never starts a round',async t=>{
+  const {writeFileSync}=await import('node:fs');
+  const {join}=await import('node:path');
+  const f=fixture(t), store=createTournamentStore(f);
+  const mapping=f.config.mapping.toReversed();
+  writeFileSync(join(f.dataDir,'.vote-form.json'),JSON.stringify({...google,mapping,seconds:5}),{mode:0o600});
+  const worker=createPoller(store,()=>{});
+  const s=store.getState(), draft=worker.snapshot(s,'control');
+  assert.deepEqual(draft.mapping,mapping);
+  assert.equal(draft.link,google.link);
+  assert.equal(draft.seconds,undefined);
+  assert.equal(s.vote,undefined);
+  assert.equal(worker.snapshot(s,'host').link,undefined);
+  assert.equal(worker.snapshot(s,'scorekeeper'),undefined);
+  assert.equal(worker.snapshot(s),undefined);
+  assert.equal(createPoller(store,()=>{},{simulation:true}).snapshot(s,'control').formId,undefined);
+  const other=structuredClone(s);
+  const pool=other.tournament.matches.find(m=>m.id==='GF').songSelection.drawnPool;
+  pool[0]='other';
+  assert.equal(worker.snapshot(other,'control').mapping,undefined);
+  pool.length=0;
+  assert.equal(worker.snapshot(other,'control').formId,undefined);
+  await worker.action('control','vote-configure',{...f.config,...google,formId:'saved',expectedRevision:s.revision});
+  assert.equal(worker.snapshot(store.getState(),'control').formId,'saved');
+});
+
+test('private local account authenticates without leaking into state or snapshots',async t=>{
+  const {writeFileSync}=await import('node:fs');
+  const {join}=await import('node:path');
+  const {generateKeyPairSync}=await import('node:crypto');
+  const f=fixture(t), store=createTournamentStore(f);
+  const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'pem',type:'pkcs8'});
+  const account={client_email:'local@example.invalid',private_key:key};
+  writeFileSync(join(f.dataDir,'.google-service.json'),JSON.stringify(account),{mode:0o600});
+  const issuers=[];
+  const worker=createPoller(store,()=>{},{env:{},fetchImpl:async(url,init)=>{
+    if (String(url).includes('oauth2')) {
+      issuers.push(JSON.parse(Buffer.from(init.body.get('assertion').split('.')[1],'base64url')).iss);
+      return Response.json({access_token:'stub',expires_in:3600});
+    }
+    return Response.json({responderUri:google.link,settings:{emailCollectionType:'DO_NOT_COLLECT'},
+      items:[{questionId:'code',required:true,textQuestion:{}},{questionId:'songs',required:true,
+        choiceQuestion:{type:'CHECKBOX',options:f.ids.map(value=>({value}))}}].map(question=>({questionItem:{question}}))});
+  }});
+  await worker.action('control','vote-configure',{...f.config,...google,expectedRevision:store.getState().revision});
+  await worker.action('control','vote-open',{expectedRevision:store.getState().revision});
+  assert.deepEqual(issuers,[account.client_email,account.client_email]);
+  const state=store.getState();
+  for (const item of [state,worker.snapshot(state,'control'),worker.snapshot(state)]) {
+    assert.doesNotMatch(JSON.stringify(item),/local@example|PRIVATE KEY/);
+  }
+});
+
 test('native fetch: OAuth cache, structure mismatch, pagination, multiselect and Retry-After',async t=>{
   const f=fixture(t), config={...f.config,...google};
   let tokens=0, fail=false;

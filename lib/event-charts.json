@@ -2,12 +2,13 @@
   {
     "id": "q-s1-1",
     "title": "Vindication",
+    "pack": "Adverse Prelude",
     "artist": "Laur",
     "bpm": "174",
     "difficulty": "FTR",
     "level": "9",
     "plus": false,
-    "constant": null,
+    "constant": 9.6,
     "totalNotes": 1075,
     "pool": "qualifier-s1",
     "art": "/assets/arcaea/covers/vindication.jpg",
@@ -18,12 +19,13 @@
   {
     "id": "q-s1-2",
     "title": "Lost Desire",
+    "pack": "Black Fate",
     "artist": "Powerless feat. Sennzai",
     "bpm": "170",
     "difficulty": "FTR",
     "level": "9",
     "plus": true,
-    "constant": null,
+    "constant": 9.8,
     "totalNotes": 1154,
     "pool": "qualifier-s1",
     "art": "/assets/arcaea/covers/lostdesire.jpg",
@@ -34,12 +36,13 @@
   {
     "id": "q-s1-3",
     "title": "Sheriruth",
+    "pack": "Eternal Core",
     "artist": "Team Grimoire",
     "bpm": "185",
     "difficulty": "FTR",
     "level": "10",
     "plus": false,
-    "constant": null,
+    "constant": 10.0,
     "totalNotes": 1151,
     "pool": "qualifier-s1",
     "art": "/assets/arcaea/covers/sheriruth.jpg",
@@ -50,12 +53,13 @@
   {
     "id": "q-s2-1",
     "title": "Antagonism",
+    "pack": "Black Fate",
     "artist": "Yooh vs. siromaru",
     "bpm": "160",
     "difficulty": "FTR",
     "level": "9",
     "plus": true,
-    "constant": null,
+    "constant": 9.9,
     "totalNotes": 1142,
     "pool": "qualifier-s2",
     "art": "/assets/arcaea/covers/antagonism.jpg",
@@ -66,12 +70,13 @@
   {
     "id": "q-s2-2",
     "title": "Swan Song",
+    "pack": "Lucent Historia",
     "artist": "void (Mournfinale)",
     "bpm": "148",
     "difficulty": "FTR",
     "level": "9",
     "plus": true,
-    "constant": null,
+    "constant": 9.9,
     "totalNotes": 1225,
     "pool": "qualifier-s2",
     "art": "/assets/arcaea/covers/swansong.jpg",
@@ -82,12 +87,13 @@
   {
     "id": "q-s2-3",
     "title": "PRAGMATISM",
+    "pack": "Eternal Core",
     "artist": "Laur",
     "bpm": "174",
     "difficulty": "FTR",
     "level": "10",
     "plus": false,
-    "constant": null,
+    "constant": 10.1,
     "totalNotes": 942,
     "pool": "qualifier-s2",
     "art": "/assets/arcaea/covers/pragmatism.jpg",
@@ -98,6 +104,7 @@
   {
     "id": "de-1",
     "title": "PRAGMATISM -RESURRECTION-",
+    "pack": "Eternal Core",
     "artist": "Laur",
     "bpm": "174",
     "difficulty": "BYD",
@@ -115,6 +122,7 @@
   {
     "id": "de-2",
     "title": "Axium Divergence",
+    "pack": "Vicious Labyrinth",
     "artist": "ak+q (lowiro)",
     "bpm": "170?",
     "difficulty": "BYD",
@@ -132,6 +140,7 @@
   {
     "id": "de-3",
     "title": "Axium Crisis",
+    "pack": "Vicious Labyrinth",
     "artist": "ak+q",
     "bpm": "170",
     "difficulty": "FTR",
@@ -148,6 +157,7 @@
   {
     "id": "de-4",
     "title": "Grievous Lady",
+    "pack": "Vicious Labyrinth",
     "artist": "Team Grimoire vs Laur",
     "bpm": "210",
     "difficulty": "FTR",
@@ -164,6 +174,7 @@
   {
     "id": "de-5",
     "title": "Ether Strike",
+    "pack": "Luminous Sky",
     "artist": "Akira Complex",
     "bpm": "156",
     "difficulty": "FTR",
@@ -180,6 +191,7 @@
   {
     "id": "de-6",
     "title": "Halcyon",
+    "pack": "Luminous Sky",
     "artist": "xi",
     "bpm": "191",
     "difficulty": "FTR",
@@ -196,6 +208,7 @@
   {
     "id": "de-7",
     "title": "Fracture Ray",
+    "pack": "Luminous Sky",
     "artist": "Sakuzyo",
     "bpm": "200",
     "difficulty": "FTR",
@@ -212,6 +225,7 @@
   {
     "id": "de-8",
     "title": "Heavensdoor",
+    "pack": "Adverse Prelude",
     "artist": "LeaF",
     "bpm": "240",
     "difficulty": "BYD",
@@ -228,6 +242,7 @@
   {
     "id": "de-9",
     "title": "Ringed Genesis",
+    "pack": "Adverse Prelude",
     "artist": "Edelritter",
     "bpm": "160",
     "difficulty": "FTR",
@@ -244,6 +259,7 @@
   {
     "id": "de-10",
     "title": "Dantalion",
+    "pack": "Black Fate",
     "artist": "Team Grimoire",
     "bpm": "186",
     "difficulty": "FTR",
@@ -260,6 +276,7 @@
   {
     "id": "de-11",
     "title": "Tempestissimo",
+    "pack": "Black Fate",
     "artist": "t+pazolite",
     "bpm": "231",
     "difficulty": "FTR",
@@ -276,6 +293,7 @@
   {
     "id": "de-12",
     "title": "#1f1e33",
+    "pack": "Black Fate",
     "artist": "かめりあ(EDP)",
     "bpm": "181",
     "difficulty": "FTR",
@@ -292,6 +310,7 @@
   {
     "id": "de-13",
     "title": "Pentiment",
+    "pack": "Final Verdict",
     "artist": "Nothing But Requiem with Museo",
     "bpm": "200-222",
     "difficulty": "FTR",
@@ -308,6 +327,7 @@
   {
     "id": "de-14",
     "title": "Arcana Eden",
+    "pack": "Final Verdict",
     "artist": "Team Grimoire vs Sakuzyo vs Laur",
     "bpm": "211",
     "difficulty": "FTR",
@@ -324,6 +344,7 @@
   {
     "id": "de-15",
     "title": "World Ender",
+    "pack": "Final Verdict",
     "artist": "sasakure.UK × TJ.hangneil",
     "bpm": "190-280",
     "difficulty": "BYD",
@@ -340,6 +361,7 @@
   {
     "id": "de-16",
     "title": "Testify",
+    "pack": "Final Verdict",
     "artist": "void (Mournfinale) feat. 星熊南巫",
     "bpm": "178",
     "difficulty": "FTR",
@@ -356,6 +378,7 @@
   {
     "id": "de-17",
     "title": "Rise of the World",
+    "pack": "Severed Eden",
     "artist": "cosMo＠暴走P",
     "bpm": "182-212",
     "difficulty": "FTR",
@@ -372,6 +395,7 @@
   {
     "id": "de-18",
     "title": "Ego Eimi",
+    "pack": "Severed Eden",
     "artist": "BlackY feat. Risa Yuzuki",
     "bpm": "178",
     "difficulty": "FTR",
@@ -388,6 +412,7 @@
   {
     "id": "de-19",
     "title": "Abstruse Dilemma",
+    "pack": "Severed Eden",
     "artist": "Ashrount vs. 打打だいず",
     "bpm": "216",
     "difficulty": "FTR",
@@ -404,6 +429,7 @@
   {
     "id": "de-20",
     "title": "Arghena",
+    "pack": "Severed Eden",
     "artist": "Feryquitous vs Laur",
     "bpm": "185",
     "difficulty": "FTR",
@@ -420,6 +446,7 @@
   {
     "id": "de-21",
     "title": "ALTER EGO",
+    "pack": "Absolute Nihil",
     "artist": "Yuta Imai vs Qlarabelle",
     "bpm": "195",
     "difficulty": "FTR",
@@ -436,6 +463,7 @@
   {
     "id": "de-22",
     "title": "ALTER EGO",
+    "pack": "Absolute Nihil",
     "artist": "Yuta Imai vs Qlarabelle",
     "bpm": "195",
     "difficulty": "ETR",
@@ -452,6 +480,7 @@
   {
     "id": "de-23",
     "title": "Lament Rain",
+    "pack": "Lucent Historia",
     "artist": "Ashrount vs. 打打だいず",
     "bpm": "200",
     "difficulty": "FTR",
@@ -468,6 +497,7 @@
   {
     "id": "de-24",
     "title": "Designant.",
+    "pack": "Lucent Historia",
     "artist": "Designant",
     "bpm": "200",
     "difficulty": "FTR",
@@ -484,6 +514,7 @@
   {
     "id": "de-25",
     "title": "Breach of Faith",
+    "pack": "Lucent Historia",
     "artist": "Supire feat.eili",
     "bpm": "172",
     "difficulty": "BYD",
@@ -500,6 +531,7 @@
   {
     "id": "de-26",
     "title": "Rays of Remnant",
+    "pack": "Lucent Historia",
     "artist": "May × Felysrator",
     "bpm": "200",
     "difficulty": "BYD",
@@ -516,6 +548,7 @@
   {
     "id": "de-27",
     "title": "ANDORXOR",
+    "pack": "Liminal Eclipse",
     "artist": "Sobrem",
     "bpm": "148",
     "difficulty": "ETR",
@@ -532,6 +565,7 @@
   {
     "id": "de-28",
     "title": "Undying Macula",
+    "pack": "Liminal Eclipse",
     "artist": "Ashrount",
     "bpm": "63",
     "difficulty": "ETR",
@@ -548,6 +582,7 @@
   {
     "id": "de-29",
     "title": "DREAD AREA",
+    "pack": "Divine Oblivion",
     "artist": "Ashrount vs. 打打だいず",
     "bpm": "205",
     "difficulty": "FTR",
@@ -564,6 +599,7 @@
   {
     "id": "de-30",
     "title": "Riven Pilgrimage",
+    "pack": "Divine Oblivion",
     "artist": "rejection & Supire feat. eili",
     "bpm": "180",
     "difficulty": "FTR",
@@ -580,6 +616,7 @@
   {
     "id": "de-31",
     "title": "Cataclysm Cry",
+    "pack": "Divine Oblivion",
     "artist": "Aid",
     "bpm": "180",
     "difficulty": "FTR",
@@ -596,6 +633,7 @@
   {
     "id": "de-32",
     "title": "DREAD AREA",
+    "pack": "Divine Oblivion",
     "artist": "Ashrount vs. 打打だいず",
     "bpm": "205",
     "difficulty": "INS",
@@ -612,6 +650,7 @@
   {
     "id": "de-33",
     "title": "Cyaegha",
+    "pack": "Absolute Reason",
     "artist": "USAO",
     "bpm": "200",
     "difficulty": "FTR",
@@ -628,6 +667,7 @@
   {
     "id": "de-34",
     "title": "Vicious [ANTi] Heroism",
+    "pack": "Absolute Reason",
     "artist": "Kobaryo",
     "bpm": "271",
     "difficulty": "BYD",
@@ -645,6 +685,7 @@
   {
     "id": "de-35",
     "title": "Löschen",
+    "pack": "Esoteric Order",
     "artist": "BlackY feat. Risa Yuzuki",
     "bpm": "181",
     "difficulty": "FTR",
@@ -661,6 +702,7 @@
   {
     "id": "de-36",
     "title": "Seclusion",
+    "pack": "Esoteric Order",
     "artist": "Laur feat. Sennzai",
     "bpm": "175",
     "difficulty": "FTR",
@@ -677,6 +719,7 @@
   {
     "id": "de-37",
     "title": "Aegleseeker",
+    "pack": "Esoteric Order",
     "artist": "Silentroom vs Frums",
     "bpm": "234",
     "difficulty": "FTR",
@@ -693,6 +736,7 @@
   {
     "id": "de-38",
     "title": "AlterGate",
+    "pack": "Extant Anima",
     "artist": "MisoilePunch♪ ~タケノコ添え~",
     "bpm": "199",
     "difficulty": "FTR",
@@ -709,6 +753,7 @@
   {
     "id": "de-39",
     "title": "Extradimensional Cosmic Phenomenon",
+    "pack": "Extant Anima",
     "artist": "TAKIO feat. つぐ",
     "bpm": "180-300",
     "difficulty": "ETR",
@@ -725,6 +770,7 @@
   {
     "id": "de-40",
     "title": "Extradimensional Cosmic Phenomenon",
+    "pack": "Extant Anima",
     "artist": "TAKIO feat. つぐ",
     "bpm": "180-300",
     "difficulty": "FTR",
@@ -741,6 +787,7 @@
   {
     "id": "de-41",
     "title": "Lilly",
+    "pack": "Extant Anima",
     "artist": "Juggernaut.",
     "bpm": "235",
     "difficulty": "ETR",
@@ -757,6 +804,7 @@
   {
     "id": "de-42",
     "title": "Welcome, Queen of Fiction.",
+    "pack": "Extant Anima",
     "artist": "打打だいず",
     "bpm": "110-305",
     "difficulty": "ETR",
@@ -773,6 +821,7 @@
   {
     "id": "de-43",
     "title": "Last Celebration",
+    "pack": "CHUNITHM",
     "artist": "Laur vs CK",
     "bpm": "238",
     "difficulty": "FTR",
@@ -789,6 +838,7 @@
   {
     "id": "de-44",
     "title": "Climax",
+    "pack": "CHUNITHM",
     "artist": "USAO",
     "bpm": "190",
     "difficulty": "FTR",
@@ -805,6 +855,7 @@
   {
     "id": "de-45",
     "title": "DA'AT -The First Seeker of Souls-",
+    "pack": "CHUNITHM",
     "artist": "水野健治 VS 大国奏音",
     "bpm": "222",
     "difficulty": "FTR",
@@ -821,6 +872,7 @@
   {
     "id": "de-46",
     "title": "Misdeed -la bonté de Dieu et l'origine du mal-",
+    "pack": "CHUNITHM",
     "artist": "光吉猛修 VS 穴山大輔",
     "bpm": "190",
     "difficulty": "FTR",
@@ -837,6 +889,7 @@
   {
     "id": "de-47",
     "title": "Spider's Thread",
+    "pack": "CHUNITHM",
     "artist": "きくお×cosMo＠暴走P feat.影縫英",
     "bpm": "180",
     "difficulty": "FTR",
@@ -853,6 +906,7 @@
   {
     "id": "de-48",
     "title": "World Vanquisher",
+    "pack": "CHUNITHM",
     "artist": "void (Mournfinale)",
     "bpm": "170",
     "difficulty": "FTR",
@@ -869,6 +923,7 @@
   {
     "id": "de-49",
     "title": "ω4",
+    "pack": "O.N.G.E.K.I.",
     "artist": "穴山大輔 VS 光吉猛修 VS Kai",
     "bpm": "71-192",
     "difficulty": "FTR",
@@ -885,6 +940,7 @@
   {
     "id": "de-50",
     "title": "SUPER AMBULANCE",
+    "pack": "O.N.G.E.K.I.",
     "artist": "AJURIKA",
     "bpm": "200",
     "difficulty": "FTR",
@@ -901,6 +957,7 @@
   {
     "id": "de-51",
     "title": "Viyella's Tears",
+    "pack": "O.N.G.E.K.I.",
     "artist": "Laur",
     "bpm": "218",
     "difficulty": "FTR",
@@ -917,6 +974,7 @@
   {
     "id": "de-52",
     "title": "Don't Fight The Music",
+    "pack": "O.N.G.E.K.I.",
     "artist": "黒魔",
     "bpm": "190-200",
     "difficulty": "ETR",
@@ -933,6 +991,7 @@
   {
     "id": "de-53",
     "title": "And Revive The Melody",
+    "pack": "O.N.G.E.K.I.",
     "artist": "黒魔",
     "bpm": "210-220",
     "difficulty": "FTR",
@@ -949,6 +1008,7 @@
   {
     "id": "de-54",
     "title": "LAMIA",
+    "pack": "O.N.G.E.K.I.",
     "artist": "BlackY",
     "bpm": "199",
     "difficulty": "FTR",
@@ -965,6 +1025,7 @@
   {
     "id": "de-55",
     "title": "[X]",
+    "pack": "maimai",
     "artist": "Blacklolita",
     "bpm": "162-180",
     "difficulty": "FTR",
@@ -981,6 +1042,7 @@
   {
     "id": "de-56",
     "title": "ViRTUS",
+    "pack": "maimai",
     "artist": "Hiro",
     "bpm": "225",
     "difficulty": "ETR",
@@ -997,6 +1059,7 @@
   {
     "id": "de-57",
     "title": "AMAZING MIGHTYYYY!!!!",
+    "pack": "maimai",
     "artist": "WAiKURO",
     "bpm": "185",
     "difficulty": "FTR",
@@ -1013,6 +1076,7 @@
   {
     "id": "de-58",
     "title": "TEmPTaTiON",
+    "pack": "maimai",
     "artist": "かねこちはる",
     "bpm": "160",
     "difficulty": "FTR",
@@ -1029,6 +1093,7 @@
   {
     "id": "de-59",
     "title": "Lucid Traveler",
+    "pack": "CYTUS II",
     "artist": "Akira Complex vs 3R2",
     "bpm": "170-200",
     "difficulty": "FTR",
@@ -1045,6 +1110,7 @@
   {
     "id": "de-60",
     "title": "͟͝͞Ⅱ́̕",
+    "pack": "CYTUS II",
     "artist": "Cytus",
     "bpm": "130-150",
     "difficulty": "FTR",
@@ -1061,6 +1127,7 @@
   {
     "id": "de-61",
     "title": "Inverted World",
+    "pack": "Rotaeno",
     "artist": "ARForest",
     "bpm": "180",
     "difficulty": "ETR",
@@ -1077,6 +1144,7 @@
   {
     "id": "de-62",
     "title": "Vulcānus",
+    "pack": "Rotaeno",
     "artist": "Team Grimoire vs Aoi",
     "bpm": "212",
     "difficulty": "FTR",
@@ -1093,6 +1161,7 @@
   {
     "id": "de-63",
     "title": "INCARNATOR₀₀",
+    "pack": "Arcaea Next Stage",
     "artist": "Silentroom × N²",
     "bpm": "234",
     "difficulty": "ETR",
@@ -1109,6 +1178,7 @@
   {
     "id": "de-64",
     "title": "Code: Oblivion",
+    "pack": "Arcaea Next Stage",
     "artist": "Kobaryo × Gram",
     "bpm": "200",
     "difficulty": "ETR",
@@ -1125,6 +1195,7 @@
   {
     "id": "de-65",
     "title": "MARENYX",
+    "pack": "Arcaea Next Stage",
     "artist": "BlackY × Aoi",
     "bpm": "195",
     "difficulty": "ETR",
@@ -1141,6 +1212,7 @@
   {
     "id": "de-66",
     "title": "SAIKYO STRONGER",
+    "pack": "Memory Archive",
     "artist": "REDALiCE vs USAO",
     "bpm": "205",
     "difficulty": "FTR",
@@ -1157,6 +1229,7 @@
   {
     "id": "de-67",
     "title": "Einherjar Joker",
+    "pack": "Memory Archive",
     "artist": "DJ Genki vs Gram",
     "bpm": "222",
     "difficulty": "BYD",
@@ -1173,6 +1246,7 @@
   {
     "id": "de-68",
     "title": "Heavenly caress",
+    "pack": "Memory Archive",
     "artist": "Noah",
     "bpm": "241",
     "difficulty": "BYD",
@@ -1189,6 +1263,8 @@
   {
     "id": "host-1",
     "title": "Dual Dependency",
+    "pack": "Extant Anima",
+    "hostMatchId": "W-R1-M1",
     "artist": "seatrus",
     "bpm": "155",
     "difficulty": "ETR",
@@ -1205,6 +1281,8 @@
   {
     "id": "host-2",
     "title": "PUPA",
+    "pack": "Memory Archive",
+    "hostMatchId": "W-R1-M2",
     "artist": "モリモリあつし",
     "bpm": "202",
     "difficulty": "FTR",
@@ -1221,6 +1299,8 @@
   {
     "id": "host-3",
     "title": "Judgement",
+    "pack": "Absolute Nihil",
+    "hostMatchId": "W-R1-M3",
     "artist": "Tatsunoshin",
     "bpm": "200",
     "difficulty": "FTR",
@@ -1237,6 +1317,8 @@
   {
     "id": "host-4",
     "title": "Straight into the lights",
+    "pack": "maimai",
+    "hostMatchId": "W-R1-M4",
     "artist": "Cosmograph",
     "bpm": "90",
     "difficulty": "ETR",
@@ -1253,6 +1335,8 @@
   {
     "id": "host-5",
     "title": "Astral Quantization",
+    "pack": "Lucent Historia",
+    "hostMatchId": "L-R1-M1",
     "artist": "Dj Grimoire",
     "bpm": "185",
     "difficulty": "FTR",
@@ -1269,6 +1353,8 @@
   {
     "id": "host-6",
     "title": "Xterfusion",
+    "pack": "Memory Archive/Arcaea Next Stage",
+    "hostMatchId": "L-R1-M2",
     "artist": "REDALiCE × t+pazolite",
     "bpm": "128-256",
     "difficulty": "FTR",
@@ -1285,6 +1371,8 @@
   {
     "id": "host-7",
     "title": "CHAOS",
+    "pack": "CYTUS II",
+    "hostMatchId": "W-R2-M1",
     "artist": "Æsir",
     "bpm": "150",
     "difficulty": "FTR",
@@ -1300,7 +1388,9 @@
   },
   {
     "id": "host-8",
-    "title": "Infinite Strife,",
+    "title": "Infinite Strife",
+    "pack": "Final Verdict",
+    "hostMatchId": "W-R2-M2",
     "artist": "BlackYooh vs. siromaru",
     "bpm": "198",
     "difficulty": "BYD",
@@ -1316,7 +1406,9 @@
   },
   {
     "id": "host-9",
-    "title": "MEGALOVANIA (Camellia Remix)",
+    "title": "MEGALOVANIA Camellia Remix",
+    "pack": "Memory Archive/Undertale",
+    "hostMatchId": "L-R2-M1",
     "artist": "Camellia",
     "bpm": "242",
     "difficulty": "ETR",
@@ -1333,6 +1425,8 @@
   {
     "id": "host-10",
     "title": "un",
+    "pack": "Divine Oblivion",
+    "hostMatchId": "L-R2-M2",
     "artist": "黒魔",
     "bpm": "188",
     "difficulty": "ETR",
@@ -1349,6 +1443,8 @@
   {
     "id": "host-11",
     "title": "Aegleseeker",
+    "pack": "Esoteric Order",
+    "hostMatchId": "L-R3",
     "artist": "Silentroom vs Frums",
     "bpm": "234",
     "difficulty": "FTR",
@@ -1365,6 +1461,8 @@
   {
     "id": "host-12",
     "title": "Aether Crest: Astral",
+    "pack": "CHUNITHM",
+    "hostMatchId": "W-F",
     "artist": "void (Mournfinale) × 水野健治",
     "bpm": "180",
     "difficulty": "ETR",
@@ -1381,6 +1479,8 @@
   {
     "id": "host-13",
     "title": "Pentiment",
+    "pack": "Final Verdict",
+    "hostMatchId": "L-F",
     "artist": "Nothing But Requiem with Museo",
     "bpm": "200-222",
     "difficulty": "BYD",
@@ -1397,6 +1497,7 @@
   {
     "id": "gf-1",
     "title": "Lament Rain",
+    "pack": "Lucent Historia",
     "artist": "Ashrount vs. 打打だいず",
     "bpm": "200",
     "difficulty": "BYD",
@@ -1413,6 +1514,7 @@
   {
     "id": "gf-2",
     "title": "Aether Crest: Astral",
+    "pack": "CHUNITHM",
     "artist": "void (Mournfinale) × 水野健治",
     "bpm": "180",
     "difficulty": "ETR",
@@ -1429,6 +1531,7 @@
   {
     "id": "gf-3",
     "title": "Pentiment",
+    "pack": "Final Verdict",
     "artist": "Nothing But Requiem with Museo",
     "bpm": "200-222",
     "difficulty": "BYD",
@@ -1445,6 +1548,7 @@
   {
     "id": "gf-4",
     "title": "Riven Pilgrimage",
+    "pack": "Divine Oblivion",
     "artist": "rejection & Supire feat. eili",
     "bpm": "180",
     "difficulty": "INS",
@@ -1461,6 +1565,7 @@
   {
     "id": "gf-5",
     "title": "Arcana Eden",
+    "pack": "Final Verdict",
     "artist": "Team Grimoire vs Sakuzyo vs Laur",
     "bpm": "211",
     "difficulty": "BYD",
@@ -1477,6 +1582,7 @@
   {
     "id": "gf-6",
     "title": "Tempestissimo",
+    "pack": "Final Verdict",
     "artist": "t+pazolite",
     "bpm": "231",
     "difficulty": "BYD",
@@ -1493,6 +1599,7 @@
   {
     "id": "gf-7",
     "title": "Cataclysm Cry",
+    "pack": "Divine Oblivion",
     "artist": "Aid",
     "bpm": "180",
     "difficulty": "INS",
@@ -1509,6 +1616,7 @@
   {
     "id": "gf-8",
     "title": "Designant.",
+    "pack": "Lucent Historia",
     "artist": "Designant",
     "bpm": "200",
     "difficulty": "BYD",
@@ -1525,6 +1633,7 @@
   {
     "id": "reserve-1",
     "title": "DEINOS PHAINEIN",
+    "pack": "Divine Oblivion",
     "artist": "Blacklolita vs Juggernaut.",
     "bpm": "190",
     "difficulty": "INS",
@@ -1537,5 +1646,22 @@
     "eligible": true,
     "preview": "/assets/song-preview/event/preview/deinosphainein.ogg",
     "duration": 20.211
+  },
+  {
+    "id": "tb-sacrosanct",
+    "title": "⊥⊬",
+    "pack": "Divine Oblivion",
+    "artist": "Silentroom Dismantled XOR かたぎり",
+    "bpm": "?",
+    "difficulty": "FTR",
+    "level": "10",
+    "plus": true,
+    "constant": 10.7,
+    "totalNotes": 1888,
+    "pool": "tiebreak",
+    "art": "/assets/arcaea/covers/sacrosanct.jpg",
+    "eligible": true,
+    "preview": "/assets/song-preview/event/preview/sacrosanct.ogg",
+    "duration": 21.611
   }
 ]
