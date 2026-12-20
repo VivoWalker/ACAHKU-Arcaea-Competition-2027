@@ -79,10 +79,24 @@
     const m = match(st);
     const tb = qualifier ? st.qualifier.tiebreaks.findLast((t) => t.round === round) : m.tiebreaks.at(-1);
     const song = chart(st, tb?.songId);
-    const names = (qualifier ? tb?.playerIds || [] : m.players).map((id) => player(st, id)?.name).filter(Boolean);
-    const section = qualifier ? 'Qualifiers  /  ' + rounds[round] : m.title;
-    return feature(st, section + '  /  Tiebreak', song?.title || 'Tiebreak draw',
-      [song?.artist, names.join('   /   ')].filter(Boolean).join('   ·   '), song);
+    const competitors = (qualifier ? tb?.playerIds || [] : m.players).map((id) => player(st, id)).filter(Boolean);
+    const duel = !qualifier && competitors.length === 2;
+    const section = qualifier ? 'Qualifiers · ' + rounds[round] : 'Tiebreak';
+    const detail = qualifier ? 'Tiebreak' : m.title;
+    const playersHtml = competitors.length
+      ? `<div class="tb-players${duel ? ' is-duel' : ''}">${competitors.map((p, i) => `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}<div class="tb-player side-${i % 2}"><b class="tb-badge"><span>${esc(checkIn(p))}</span></b>${title(p.name)}</div>`).join('')}</div>`
+      : '';
+    return `${top(st, section, detail)}
+      <section class="feature tiebreak-feature">
+        ${song ? art(song) : '<div class="orb"><i></i></div>'}
+        <div class="feature-copy">
+          ${song ? matchLevel(song) : ''}
+          ${title(song?.title || 'Tiebreak draw')}
+          ${song?.artist ? `<p class="tb-artist">${esc(song.artist)}</p>` : ''}
+          <div class="rule"></div>
+          ${playersHtml}
+        </div>
+      </section>`;
   }
 
   function qualifierInfo(st) {
@@ -591,8 +605,10 @@
     const labels = [...viewport.querySelectorAll(
       '.awards .title, .arc-topbar > *, ' +
       '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
-      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
+      '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
+      '.results :is(.identity-badge span,.identity .title), ' +
+      '.tiebreak-feature :is(.tb-badge span,.tb-player .title,.feature-copy > .title,.tb-artist), ' +
+      '.selection :is(.title,p,.draw-player span,.draw-status b span,.draw-lock span,.draw-spec > span), ' +
       '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
     // Measure names at their destination size, never halfway through the CSS transition.
@@ -619,10 +635,15 @@
         return 28;
       }
       const min = el.closest('.link-gap') ? 14
+        : el.matches('.draw-status b span, .identity-badge span, .tb-badge span') ? 14
+        : el.matches('.total-player b span') ? 18
         : el.closest('.qw-upnext-row') ? 28
         : el.matches('.qw-track-meta p') ? 17
         : el.closest('.qw-track-meta') ? 20
         : el.closest('.draw-player') ? 18
+        : el.matches('.results .identity .title') ? 24
+        : el.matches('.tiebreak-feature .feature-copy > .title') ? 42
+        : el.matches('.tiebreak-feature .tb-player .title') ? 22
         : el.matches('.de-player-name') ? 32
         : el.matches('.de-badge span') ? 20
         : el.matches('.de-row-source') ? 18
@@ -693,7 +714,7 @@
       const pick = s ? picks.indexOf(s.id) : -1;
       const side = ban >= 0 ? ban : pick;
       const status = ban >= 0 ? 'BAN' : pick >= 0 ? 'PICK' : '';
-      const badge = m.isGrandFinal ? 'A' + (side + 1) : player(st, m.players[side])?.checkInNo ?? '—';
+      const badge = m.isGrandFinal ? 'A' + (side + 1) : checkIn(player(st, m.players[side]));
       const focused = s && !spin && active === s;
       return `<button class="draw-card ${ban >= 0 ? 'banned' : ''} ${focused ? 'focused' : ''}"
         data-song-id="${esc(s?.id || '')}" ${spin || !s ? 'disabled' : ''}>
@@ -701,18 +722,18 @@
         <div class="draw-art">${s ? art(s) : '◇'}</div>
         <div>${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p></div>
         ${compactLevel(s)}
-        ${status ? `<div class="draw-status side-${side}"><b>${esc(badge)}</b>${status}</div>` : '<div class="draw-blank"></div>'}
+        ${status ? `<div class="draw-status side-${side}"><b><span>${esc(badge)}</span></b>${status}</div>` : '<div class="draw-blank"></div>'}
       </button>`;
     };
     const playerPanel = (id, i) => {
       const p = player(st, id);
       if (m.isGrandFinal) return `<div class="draw-player side-${i}">
-        <b><span>${esc(p?.checkInNo ?? '—')}</span></b><div>${title(p?.name || 'TBD')}</div>
+        <b><span>${esc(checkIn(p))}</span></b><div>${title(p?.name || 'TBD')}</div>
       </div>`;
       const picked = chart(st, picks[i]);
       const ban = chart(st, bans[i])?.title || (sel.banDecided?.[i] ? 'Pass' : '—');
       return `<div class="draw-player side-${i}">
-        <b><span>${esc(p?.checkInNo ?? '—')}</span></b>
+        <b><span>${esc(checkIn(p))}</span></b>
         <div>${title(p?.name || 'TBD')}
           <div><small>BAN</small><span>${esc(ban)}</span></div>
           <div><small>PICK</small><span>${esc(picked?.title || '—')}</span></div>
@@ -851,7 +872,7 @@
               : clear?.label || '';
             return `<article class="result${ready && diff > 0 ? ' leading' : ''}">
               <div class="identity">
-                ${p?.checkInNo != null ? `<span>#${esc(p.checkInNo)}</span>` : ''}
+                ${p?.checkInNo != null ? `<b class="identity-badge"><span>#${esc(p.checkInNo)}</span></b>` : ''}
                 ${title(p?.name || 'TBD')}
               </div>
               <div class="clear" data-clear="${clear?.code || ''}">${banner}</div>
@@ -892,7 +913,7 @@
             const label = won ? 'Winner' : m.forfeitWinner ? 'Forfeit' : ev.tiebreakRequired ? 'Tie' : ev.winner ? 'Defeat' : 'Pending';
             return `<article class="result${won ? ' leading' : ''}">
               <div class="total-player">
-                <b>${esc(p?.checkInNo ?? '—')}</b>
+                <b><span>${esc(checkIn(p))}</span></b>
                 <div>${title(p?.name || 'TBD')}<p>${ptt(p)}</p></div>
               </div>
               <div class="result-line">
@@ -935,7 +956,7 @@
     const standings = st.derived.finalStandings;
     const person = entry => {
       const p = entry && player(st, entry.playerId);
-      return `<div class="award-person">${p ? `<b>${esc(checkIn(p))}</b>` : ''}${title(p?.name || 'TBD')}</div>`;
+      return `<div class="award-person">${title(p?.name || 'TBD')}</div>`;
     };
     const group = (place, count) => {
       const rows = standings.filter(row => row.place === place);

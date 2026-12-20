@@ -392,6 +392,48 @@ img { display: block; object-fit: cover; }
 .feature-copy { width: 100%; }
 .feature-copy .title { font-size: 78px; margin: 10px 0 30px; }
 .feature-copy p { margin-top: 34px; font-size: 36px; }
+.tiebreak-feature { gap: 36px; }
+.tiebreak-feature .jacket { width: 320px; }
+.tiebreak-feature .orb { width: 230px; height: 230px; }
+.tiebreak-feature .feature-copy { padding: 28px 60px 32px; }
+.tiebreak-feature .feature-copy > .title { font-size: 68px; margin: 8px 0; }
+.tiebreak-feature .tb-artist { margin: 0 0 22px; font-size: 30px; color: #ddd2ea; }
+.tb-players {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 18px 34px; margin-top: 32px;
+}
+.tb-player {
+  --shine: #b8f2fa;
+  display: inline-flex; align-items: center; gap: 20px; max-width: 680px;
+  min-height: 76px; padding: 10px 34px 10px 26px;
+  background: linear-gradient(100deg, #322449e8, #442f61dc 72%, #291d3be8);
+  border-block: 1px solid #ffffff85;
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+.tb-players.is-duel .tb-player.side-0 { --shine: #86efff; }
+.tb-players.is-duel .tb-player.side-1 {
+  --shine: #f2acff;
+  flex-direction: row-reverse; padding: 10px 26px 10px 34px;
+}
+.tb-badge {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 46px; height: 46px; color: var(--shine);
+  font: 500 21px/1 var(--arc-font-display);
+}
+.tb-badge::before {
+  content: ""; position: absolute; inset: 3px; transform: rotate(45deg);
+  border: 2px solid currentColor; background: #1e152db8;
+  box-shadow: 0 0 10px color-mix(in srgb, currentColor 45%, transparent);
+}
+#sceneViewport .tb-badge span {
+  position: relative; z-index: 1; max-width: 44px; color: #fff;
+  font: inherit; line-height: 1; text-overflow: clip;
+}
+.tiebreak-feature .tb-player .title { margin: 0; font-size: 36px; line-height: 1.2; color: #fff; }
+#sceneViewport .tb-vs {
+  flex: none; padding: 0 8px; color: var(--gold);
+  font: italic 600 42px/1 ArcaeaGeosans; text-shadow: 0 2px 8px #180f27;
+}
 
 /* Qualifier lineup and ranking. */
 .qwait { display: grid; grid-template-columns: 1.08fr 1fr; gap: 64px; align-content: center; }
@@ -756,8 +798,9 @@ img { display: block; object-fit: cover; }
 .side-1 {--shine:#f2acff}
 .draw-status {display:flex;align-items:center;justify-content:center;gap:24px;color:var(--shine);font:500 26px var(--arc-font-display);letter-spacing:3px}
 .banned .draw-status {color:#ff93af}
-.draw-status b {position:relative;display:grid;place-items:center;width:48px;height:48px;font:500 25px var(--arc-font-display);letter-spacing:0}
+.draw-status b {position:relative;display:grid;place-items:center;width:48px;height:48px;font:500 21px/1 var(--arc-font-display);letter-spacing:0}
 .draw-status b::before,.draw-lock b::before {content:"";position:absolute;inset:0;transform:rotate(45deg);border:2px solid}
+#sceneViewport .draw-status b span {position:relative;z-index:1;max-width:44px;color:inherit;font:inherit;line-height:1;text-overflow:clip}
 .draw-blank {width:72px;height:1px;background:#c0a6d4;justify-self:center}
 .draw-reel {position:absolute;inset:0;pointer-events:none}
 .draw-reel>div {display:flex;align-items:center;gap:24px;height:100%;padding-left:68px;background:#342347;border-bottom:1px solid #dacde2}
@@ -868,9 +911,20 @@ img { display: block; object-fit: cover; }
 .result-art .secret {display:grid;place-items:center;background:#3c314d;color:white;font:400 132px var(--arc-font-score)}
 .result-grid {position:absolute;top:274px;inset-inline:48px;display:grid;grid-template-columns:repeat(2,630px);justify-content:space-between}
 .result {text-align:center}
-.identity {display:flex;align-items:center;justify-content:center;gap:18px;height:85px;padding:0 20px}
-.identity span {flex:none;color:#176078;font:500 36px/1.2 var(--arc-font-display)}
-.result:last-child .identity span {color:#74427e}
+.identity {display:flex;align-items:center;justify-content:center;gap:24px;height:85px;padding:0 20px}
+.identity-badge {
+  position:relative;flex:none;display:grid;place-items:center;width:50px;height:50px;
+  color:#176078;font:500 22px/1 var(--arc-font-display);
+}
+.identity-badge::before {
+  content:"";position:absolute;inset:4px;transform:rotate(45deg);
+  border:2px solid currentColor;background:rgba(255,255,255,.78);
+  box-shadow:0 2px 8px rgba(45,28,62,.16);
+}
+#sceneViewport .identity-badge span {
+  position:relative;z-index:1;max-width:46px;color:inherit;font:inherit;line-height:1;text-overflow:clip;
+}
+.result:last-child .identity-badge {color:#74427e}
 .identity .title {font:400 44px/1.2 var(--arc-font-ui)}
 .clear {height:78px;display:grid;place-items:center}
 .clear img {width:100%;height:76px;object-fit:contain}
@@ -926,6 +980,7 @@ img { display: block; object-fit: cover; }
   background:url('/assets/arcaea/player/rating_0.png') center/contain no-repeat;
   font:500 36px var(--arc-font-display);
 }
+#sceneViewport .total-player b span {max-width:72px;color:white;font:inherit;line-height:1;text-overflow:clip}
 .result:last-child .total-player {flex-direction:row-reverse;text-align:right}
 .result:last-child .total-player b,.draw-player.side-1 b {background-image:url('/assets/arcaea/player/rating_2.png')}
 .total-player .title {font:400 52px/1.2 var(--arc-font-ui)}
@@ -990,7 +1045,6 @@ img { display: block; object-fit: cover; }
 }
 .award-label::after {transform:scaleX(-1)}
 .award-person {display:flex;align-items:center;gap:20px}
-.award-person b {flex:none;color:#72547d;font:400 30px var(--arc-font-display)}
 .award-person .title {font:400 45px/1.25 var(--arc-font-ui)}
 .award-champion .award-person {
   justify-content:center;flex-direction:column-reverse;gap:6px;height:168px;margin:12px 0 30px;
@@ -1002,8 +1056,7 @@ img { display: block; object-fit: cover; }
   border-bottom:1px solid #76568655;
 }
 .award-place-label {text-align:center;font:400 46px var(--arc-font-score);color:#694c78}
-.award-places .award-person {height:120px;justify-content:space-between;padding-right:34px}
-.award-places .award-person b {order:1}
+.award-places .award-person {height:120px;padding-right:34px}
 .award-places .award-person+.award-person {border-top:1px solid #76568633}
 .award-places article:nth-child(-n+2) {background:linear-gradient(90deg,transparent,#e6dcf488 32%,transparent)}
 .award-places article:nth-child(-n+2) .award-person {height:144px}

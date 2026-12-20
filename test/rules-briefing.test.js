@@ -562,7 +562,8 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
       assert.equal(markup.match(/class="award-person"/g)?.length, 8);
       assert.equal(markup.match(/class="award-place-label"/g)?.length, 5);
       assert.doesNotMatch(markup, /class="podium"|class="finalists"|>TBD</);
-      assert.match(markup, /class="award-champion"[\s\S]*?#8[\s\S]*?Hekiru/);
+      assert.match(markup, /class="award-champion"[\s\S]*?Hekiru/);
+      assert.doesNotMatch(markup, /#\d+/);
       return markup;
     },
     R: ScoreRules,
@@ -608,7 +609,7 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
         for (const id of ['F2', 'F1', 'F1']) {
           stStep.broadcast.briefing.stepId = id;
           RulesBriefing.sync(viewport, stStep, fakeCtx);
-          assert.deepEqual(finalists(), id === 'F1' ? hidden : [['11', 'Ember'], ['8', 'Hekiru']]);
+          assert.deepEqual(finalists(), id === 'F1' ? hidden : [['#11', 'Ember'], ['#8', 'Hekiru']]);
         }
       }
       if (stepId === 'F9') {

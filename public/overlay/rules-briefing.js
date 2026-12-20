@@ -2,6 +2,7 @@ window.RulesBriefing = (function () {
   'use strict';
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const formatCi = (v) => (v == null || v === '' ? '' : '#' + v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const smoothstep = (t) => {
     const x = clamp(t, 0, 1);
@@ -329,7 +330,7 @@ window.RulesBriefing = (function () {
 
     const plateHtml = BM.playerPlate || ((playerObj, extraCls = '', outputVal = '', attrs = '') => `
       <div class="bm-plate ${extraCls}" ${attrs}>
-        <b>${ctx.esc(playerObj?.checkInNo ?? '')}</b>
+        <b>${ctx.esc(formatCi(playerObj?.checkInNo))}</b>
         <span>${ctx.esc(playerObj?.name || '—')}</span>
         <output>${ctx.esc(outputVal)}</output>
       </div>`);
@@ -513,7 +514,7 @@ window.RulesBriefing = (function () {
       const bEl = el.querySelector('b');
       const spanEl = el.querySelector('span');
       const outEl = el.querySelector('output');
-      const ci = el.dataset.ci || '';
+      const ci = formatCi(el.dataset.ci);
       const name = el.dataset.name || '—';
       if (bEl && bEl.textContent !== (populated ? ci : '')) bEl.textContent = populated ? ci : '';
       if (spanEl && spanEl.textContent !== (populated ? name : '—')) {
@@ -1120,7 +1121,7 @@ window.RulesBriefing = (function () {
       const finalist = local >= .30 ? (i ? gf.p2 : gf.p1) : null;
       const badge = plate.querySelector('b');
       const name = plate.querySelector('span');
-      const number = String(finalist?.checkInNo ?? '');
+      const number = formatCi(finalist?.checkInNo);
       const label = finalist?.name || 'TBD';
       if (badge.textContent !== number) badge.textContent = number;
       if (name.textContent !== label) name.textContent = label;
