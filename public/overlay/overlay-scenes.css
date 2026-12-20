@@ -818,7 +818,7 @@ img { display: block; object-fit: cover; }
   display: block; margin-top: 6px; font-size: 36px; color: #685375;
 }
 .check-pulse {
-  position: absolute; top: calc(50% + 108px); left: 35%; width: 30%;
+  position: absolute; top: calc(50% + 76px); left: 35%; width: 30%;
   display: flex; align-items: center; gap: 25px;
 }
 .check-pulse::before, .check-pulse::after {

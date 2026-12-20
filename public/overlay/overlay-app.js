@@ -54,15 +54,22 @@
       </section>`;
   }
 
+  const DEFAULT_PROCESSING_MESSAGES = new Set([
+    '',
+    'Verifying LinkPlay Results & Calculating Scores...',
+    '统计中',
+    '統計中',
+    'Calculating Scores',
+  ]);
+
   function scoreCheck(st, qualifier) {
-    const section = qualifier ? 'Qualifier Round' : 'Double Elimination';
+    const section = qualifier ? 'Qualifiers' : 'Double Elimination';
     const detail = qualifier ? st.derived.linkPlayGroups[st.qualifier.currentGroupIndex]?.label : match(st).title;
-    const message = st.broadcast.processingMessage?.trim();
-    const legacyDefault = 'Verifying LinkPlay Results & Calculating Scores...';
-    const custom = message && message !== legacyDefault && message !== '统计中';
+    const message = st.broadcast.processingMessage?.trim() || '';
+    const custom = !DEFAULT_PROCESSING_MESSAGES.has(message);
     return `<div class="score-check">
       ${top(st, section, detail)}
-      <p>${custom ? esc(message) : '统计中<small lang="en">Calculating Scores</small>'}</p>
+      <p>${custom ? esc(message) : 'Calculating Scores'}</p>
       <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>`;
   }
