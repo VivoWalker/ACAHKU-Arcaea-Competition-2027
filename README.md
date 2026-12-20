@@ -30,7 +30,7 @@ Environment variables:
 | :--- | :--- | :--- |
 | **Broadcast Hub** | `http://127.0.0.1:3000/` | Overview, OBS setup URL copy, and quick links to all operator views and scenes |
 | **OBS Master Live Router** | `http://127.0.0.1:3000/overlay/live.html?obs=1` | Single persistent **1920 × 1080** Browser Source with transparent canvas & SVG `#capture-mask` alpha cutouts (append `&scene=<id>` or `&theme=light\|conflict\|beyond` to pin) |
-| **Broadcast Standby Screen** | `http://127.0.0.1:3000/overlay/` | Arcaea 1080p Standby screen connected to live SSE state |
+| **Broadcast Standby Screen** | `http://127.0.0.1:3000/overlay/` | Modern 1080p Opening Standby screen (same view as `/overlay/start`; append `?obs=1` for OBS, or use `/overlay/intermission` for breaks). Use `/overlay/live.html?obs=1` as the primary all-in-one OBS source. |
 | **Director Control Desk** | `http://127.0.0.1:3000/control/` | Next cue, scoring, program preview, 20 manual scenes, theme/transition switcher, 3-2-1 countdown, roulette spin, Qualifier Plan A/B, 14-match Double Elimination & library editor |
 | **Arbiter Scorekeeper (UG103)** | `http://127.0.0.1:3000/scorekeeper/` | Touch-ready judgement entry (`PURE`, `Shiny PURE`, `FAR`, `LOST`, gauge mode) with live formula preview |
 | **MC / Host Desk (UG104)** | `http://127.0.0.1:3000/host/` | Cue sheet and song selection for the called match, including the private third track and the Grand Final audience choices |

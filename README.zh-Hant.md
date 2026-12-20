@@ -39,7 +39,7 @@ npm start
 | :--- | :--- | :--- |
 | **轉播首頁（Hub）** | `http://127.0.0.1:3000/` | 系統總覽、OBS 網址複製與各控台／場景快速連結 |
 | **OBS 主直播疊加層** | `http://127.0.0.1:3000/overlay/live.html?obs=1` | 單一持久化 **1920 × 1080** 瀏覽器來源，支援透明底與 SVG `#capture-mask` 采圖鏤空（可加 `&scene=<id>` 或 `&theme=light\|conflict\|beyond` 鎖定預覽） |
-| **轉播待機畫面** | `http://127.0.0.1:3000/overlay/` | 連線即時 SSE 狀態之 Arcaea 1080p Standby 畫面 |
+| **轉播待機畫面** | `http://127.0.0.1:3000/overlay/` | 新版 1080p 開場待機畫面（與 `/overlay/start` 相同；OBS 可加 `?obs=1`，中場休息用 `/overlay/intermission`）。主直播請使用 `/overlay/live.html?obs=1`。 |
 | **導播主控台** | `http://127.0.0.1:3000/control/` | 即時畫面監看、場景切換矩陣、主題與轉場控制、3-2-1 倒數與抽歌輪盤、初賽 Plan A/B、14 場雙敗淘汰賽程與曲庫管理 |
 | **裁判計分台（UG103）** | `http://127.0.0.1:3000/scorekeeper/` | 支援觸控之 `PURE`、`Shiny PURE`、`FAR`、`LOST` 與血條模式輸入，即時預覽公式得分與音符總數核對 |
 | **主持 / MC 資訊台（UG104）** | `http://127.0.0.1:3000/host/` | 即時對戰資訊、目前對戰的抽選曲操作、秘密第 3 曲及決賽觀眾選曲 |

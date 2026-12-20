@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { once } from 'node:events';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { buildPublicState } from '../lib/tournament-engine.js';
 import { ScoreRules, Components } from '../lib/load-umd.js';
+import { createApp } from '../server.js';
 
 const overlaySource = fs.readFileSync(new URL('../public/overlay/overlay-app.js', import.meta.url), 'utf8');
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
@@ -185,4 +187,19 @@ test('P0-2 & P1-4: check-in badges use # everywhere except final-standings and G
   assert.match(deTbHtml, /<span class="tb-vs">VS<\/span>/);
   assert.match(deTbHtml, /#2/);
   assert.match(deTbHtml, /#105/);
+});
+
+test('P0-3: /overlay/ serves the modern StandbyScene while keeping the baseline Standby heading', async (t) => {
+  const server = createApp({ dataDir: null });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const res = await fetch('http://127.0.0.1:' + server.address().port + '/overlay/');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<h1>Standby<\/h1>/);
+  assert.match(html, /data-pinned-scene="start"/);
+  assert.match(html, /src="\/overlay\/standby\.js"/);
+  assert.match(html, /src="\/overlay\/overlay-app\.js"/);
 });
