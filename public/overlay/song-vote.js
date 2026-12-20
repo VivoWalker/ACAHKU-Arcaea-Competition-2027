@@ -32,23 +32,10 @@ window.SongVote = (() => {
   }
 
   function paint(root,st,{top,art,chart,matchLevel,esc,now,snap}) {
-    const v=st.vote || {}, open=v.phase==='Open', confirmed=v.phase==='Confirmed';
+    const v=st.vote || {}, open=v.phase==='Open';
     const ids=v.ids || [];
     clearInterval(clock);
     if (v.phase==='Manual') {
-      const gf=st.tournament.matches.find(m=>m.id==='GF');
-      const pair=gf.songs.slice(0,2).map(id=>id && chart(st,id));
-      if (pair.every(Boolean)) {
-        const key=JSON.stringify(pair.map(s=>[s.id,s.title,s.artist,s.art,s.difficulty,s.level,s.plus]));
-        if (root.querySelector('.sv-pair')?.dataset.pair===key) return;
-        root.innerHTML=top(st,'Grand Final / Audience Picks','Tracks 1 & 2')+
-          `<section class="sv-pair">${pair.map((s,i)=>`
-            <article><h2>Track ${i+1}</h2>${art(s)}
-              <strong>${esc(s.title)}</strong><p>${esc(s.artist)}</p>${matchLevel(s)}
-            </article>`).join('')}</section>`;
-        root.querySelector('.sv-pair').dataset.pair=key;
-        return;
-      }
       if (root.querySelector('.sv-counting')) return;
       root.innerHTML=top(st,'Grand Final / Song Vote','In-Person')+`
         <div class="sv-standby sv-counting score-check">
@@ -119,8 +106,8 @@ window.SongVote = (() => {
       const tie=r.rank && rows.filter(o=>o.rank===r.rank).length>1;
       const hasVotes=v.people?.online || v.people?.inPerson;
       row.querySelector('.sv-rank').textContent=hasVotes?tie?'='+r.rank:String(r.rank).padStart(2,'0'):'—';
-      row.classList.toggle('leader',confirmed?v.winners.includes(r.chartId):!!hasVotes && r.rank<=2);
-      row.classList.toggle('contested',!confirmed && !!hasVotes && tie && r.rank<=2);
+      row.classList.toggle('leader',!!hasVotes && r.rank<=2);
+      row.classList.toggle('contested',!!hasVotes && tie && r.rank<=2);
       const title=row.querySelector('.sv-title');
       title.style.fontSize='26px';
       if (title.scrollWidth>title.clientWidth) title.style.fontSize=Math.max(16,25*title.clientWidth/title.scrollWidth)+'px';
@@ -154,7 +141,7 @@ window.SongVote = (() => {
     }
     board.clear=clear;
     if (snap) board.reorder=null;
-    board.querySelector('h1').textContent=confirmed?'Audience Picks':open?'Live Voting':'Voting Results';
+    board.querySelector('h1').textContent=open?'Live Voting':'Voting Results';
     board.querySelector('.sv-total b').textContent=v.people?.inPerson??'—';
     board.querySelector('.sv-total strong').textContent=v.people?.online??'—';
     const guide=board.querySelector('.sv-guide');
@@ -164,21 +151,17 @@ window.SongVote = (() => {
       if (!board.isConnected) return clearInterval(clock);
       const seconds=open?Math.max(0,Math.ceil((v.closesAt-now())/1000)):0;
       time.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-      const mode=seconds?'open':confirmed?'confirmed':'closed';
+      const mode=seconds?'open':'closed';
       footer.dataset.mode=mode;
       if (seconds && !v.onlineCode) {
         guide.textContent='Voting unavailable';
       } else if (!seconds) {
         guide.removeAttribute('data-link');
         if (open) status.textContent='Voting Closed';
-        const key=JSON.stringify([mode,phase,v.winners]);
+        const key=JSON.stringify([mode,phase]);
         if (guide.resultKey===key) return;
         guide.resultKey=key;
-        guide.innerHTML=confirmed?v.winners.map((id,i)=>{
-          const song=chart(st,id);
-          return `<div class="sv-pick">${art(song)}<div><small>Track ${i+1}</small>
-            <strong>${esc(song?.title)}</strong></div>${matchLevel(song)}</div>`;
-        }).join(''):`<strong>Voting Closed</strong><div>${open?'Verifying Results':phase}</div>`;
+        guide.innerHTML=`<strong>Voting Closed</strong><div>${open?'Verifying Results':phase}</div>`;
       } else if (guide.dataset.link!==v.link || guide.dataset.code!==v.onlineCode) {
         guide.resultKey=null;
         guide.dataset.link=v.link; guide.dataset.code=v.onlineCode;

@@ -699,32 +699,40 @@
     };
     const playerPanel = (id, i) => {
       const p = player(st, id);
+      if (m.isGrandFinal) return `<div class="draw-player side-${i}">
+        <b><span>${esc(p?.checkInNo ?? '—')}</span></b><div>${title(p?.name || 'TBD')}</div>
+      </div>`;
       const picked = chart(st, picks[i]);
       const ban = chart(st, bans[i])?.title || (sel.banDecided?.[i] ? 'Pass' : '—');
       return `<div class="draw-player side-${i}">
         <b><span>${esc(p?.checkInNo ?? '—')}</span></b>
         <div>${title(p?.name || 'TBD')}
-          ${m.isGrandFinal ? '' : `<div><small>BAN</small><span>${esc(ban)}</span></div>`}
-          <div><small>${m.isGrandFinal ? 'VOTE' : 'PICK'}</small><span>${esc(picked?.title || '—')}</span></div>
+          <div><small>BAN</small><span>${esc(ban)}</span></div>
+          <div><small>PICK</small><span>${esc(picked?.title || '—')}</span></div>
         </div>${picked ? art(picked) : '<div class="empty-pick">◇</div>'}
       </div>`;
     };
     const heading = spin ? spin.label : m.isGrandFinal ? 'Audience Selection' : 'Song Selection';
-    const lineup = secret && picks.every(Boolean) && !spin;
+    const lineup = (m.isGrandFinal || secret) && picks.every(Boolean) && !spin;
+    const audienceOnly = m.isGrandFinal && lineup && !secret &&
+      !(st.tournament.currentSongSlot === 2 && m.scores.every(row => row[0] != null && row[1] != null));
+    const tracks = audienceOnly ? picks : m.songs;
     return `${top(st, heading, m.title)}
       <section class="selection" data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
-        <div class="draw-main">
+        <div class="draw-main">${m.isGrandFinal && lineup ? '' : `
           <aside class="focus-chart">${active ? focusChart(active) : '<div class="draw-wait">Awaiting draw</div>'}</aside>
           <div id="poolGrid">${Array.from({ length: 8 }, (_, i) => card(songs[i], i)).join('')}</div>
-        </div>
-        <footer class="draw-footer">
+        `}</div>
+        ${audienceOnly ? '' : `<footer class="draw-footer">
           ${playerPanel(m.players[0], 0)}
           <div class="draw-lock">${secret ? art(secret) : '<b></b>'}<span>${esc(secret?.title || 'Secret Track')}</span></div>
           ${playerPanel(m.players[1], 1)}
-        </footer>
-        ${lineup ? `<div class="draw-lineup">${m.songs.map((id, i) => {
-          const s = chart(st, id);
-          return `<div><small>Track 0${i + 1}　·　${esc(source(st, m, i))}</small>${art(s)}
+        </footer>`}
+        ${lineup ? `<div class="draw-lineup${audienceOnly ? ' audience-pair' : m.isGrandFinal ? ' final-lineup' : ''}">${tracks.map((_, i) => {
+          const s = songAt(st, m, i);
+          if (i === 2 && !s) return `<div class="draw-secret"><small>Track 03　·　Host</small>
+            <div class="jacket draw-lock"><b></b></div>${title('Secret Track')}</div>`;
+          return `<div><small>Track 0${i + 1}　·　${m.isGrandFinal && i < 2 ? 'Audience Pick' : esc(source(st, m, i))}</small>${art(s)}
             ${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p>${matchLevel(s)}</div>`;
         }).join('')}</div>` : ''}
       </section>`;
@@ -734,7 +742,7 @@
   function animateSelection() {
     const root = viewport.querySelector('.selection');
     if (!root || cfg.reducedMotion) return;
-    const m = match(currentState, renderedScene === 'grand-final-announcement' ? 'GF' : undefined);
+    const m = match(currentState, renderedScene === 'song-selection' ? undefined : 'GF');
     const sel = m.songSelection;
     const elapsed = now() - sel.drawStartedAt;
     const animate = (el, frames, duration, delay) => el.animate(frames,
@@ -961,6 +969,7 @@
       case 'song-result': return trackResult(st);
       case 'result': return totals(st);
       case 'bracket': return window.BracketMap.render(st, top(st, 'Double Elimination', 'Top 8'));
+      case 'song-vote':
       case 'grand-final-announcement': return selection(st, true);
       case 'grand-final-totals': return totals(st, true);
       case 'grand-final-video': {
@@ -1119,7 +1128,10 @@
 
   let snapVote = true;
   function paint() {
-    if (renderedScene === 'song-vote') {
+    if (renderedScene === 'song-vote' && !(
+      ['Manual', 'Confirmed'].includes(currentState.vote?.phase) &&
+      match(currentState, 'GF').songs.slice(0, 2).every(Boolean)
+    )) {
       renderedHtml = 'song-vote';
       window.SongVote.paint(viewport,currentState,{top,art,matchLevel,esc,chart,now,snap:snapVote||cfg.reducedMotion});
       snapVote = false;

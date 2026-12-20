@@ -24,7 +24,6 @@
     const final = match.isGrandFinal;
     const manual = final && state.vote?.phase === 'Manual';
     const finishedPair = match.scores.every(row => row[0] != null && row[1] != null);
-    const inLobby = state.scene === 'double-elimination-waiting' && state.tournament.currentSongSlot === 2;
     const numbers = match.players.map(id => state.qualifier.players.find(p => p.id === id)?.checkInNo ?? '—');
     const picks = final ? [sel.audiencePick1, sel.audiencePick2] : [sel.p1Pick, sel.p2Pick];
     const step = !decided[0] ? 0 : !decided[1] ? 1 : !picks[0] ? 2 : !picks[1] ? 3 : 4;
@@ -34,10 +33,11 @@
     const playing = cue?.matchId === match.id;
     const video = match.hasRevealVideo ?? state.broadcast.media?.reveals?.some(c => c.songId === sel.hostPick);
     const onAir = state.scene === (final ? 'grand-final-announcement' : 'song-selection') && state.tournament.currentMatchId === match.id;
+    const readyToReveal = onAir && finishedPair && state.tournament.currentSongSlot === 2;
     const hostField = `<form data-host-song class="selection-row">
         ${field('Host track', 'hostPick', charts, lockedHost)}
         <button type="submit" class="btn${sel.hostPick ? '' : ' primary'}"${lockedHost ? ' disabled' : ''}>Save privately</button>
-        <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed || (manual && (!finishedPair || !inLobby)) ? ' disabled' : ''}>
+        <button type="button" class="btn warn" data-reveal-host${locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed || (final && !readyToReveal) ? ' disabled' : ''}>
           ${playing ? 'Skip video' : sel.hostRevealed ? 'Revealed' : video && onAir ? 'Reveal with video' : 'Reveal on air'}</button>
       </form>`;
     const voteLock = final && ['Open','Verifying','Ready','Confirmed'].includes(state.vote?.phase);
@@ -74,8 +74,8 @@
         </div>
         <button type="submit" class="btn primary"${locked || (manual && finishedPair) ? ' disabled' : ''}>${manual ? 'Announce Track 1 & 2' : final ? 'Save audience picks' : ['Confirm P1 Ban', 'Confirm P2 Ban', 'Confirm P1 Pick', 'Confirm P2 Pick', 'Save changes'][step]}</button>
       </form>` : ''}
-      ${manual && picks.every(Boolean) && !sel.hostRevealed ? `<p>${!finishedPair ? 'Track 3 stays hidden until both players finish Tracks 1 and 2.' :
-        !inLobby ? 'Control: show the Track 3 lobby after the two-track totals.' : 'Confirm both players are back in the Spectator Room before revealing Track 3.'}</p>` : ''}
+      ${final && picks.every(Boolean) && !sel.hostRevealed ? `<p>${!finishedPair ? 'Track 3 stays hidden until both players finish Tracks 1 and 2.' :
+        !readyToReveal ? 'Control: show the Track 3 announcement after the two-track totals.' : 'Confirm both players are back in the Spectator Room before revealing Track 3.'}</p>` : ''}
       ${final ? hostField : ''}
     </div>`;
   }
@@ -153,7 +153,7 @@
         board.querySelector('#hostPickSelect').setCustomValidity('');
         return;
       }
-      if (window.confirm(manual ? 'Are both players back in the Spectator Room? Reveal Track 3 on air now?' : 'Reveal the saved host track to viewers?')) {
+      if (window.confirm(match.isGrandFinal ? 'Are both players back in the Spectator Room? Reveal Track 3 on air now?' : 'Reveal the saved host track to viewers?')) {
         post('ban-pick-action', { matchId: match.id, revealHostPick: true });
       }
     });

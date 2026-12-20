@@ -694,7 +694,7 @@ img { display: block; object-fit: cover; }
 
 #canvas:is([data-scene="double-elimination-waiting"],[data-scene="double-elimination-processing"],
   [data-scene="double-elimination-tiebreak-announcement"],[data-scene="song-selection"],
-  [data-scene="grand-final-announcement"],[data-scene="grand-final-video"],[data-scene="final-standings"]) {
+  [data-scene="song-vote"],[data-scene="grand-final-announcement"],[data-scene="grand-final-video"],[data-scene="final-standings"]) {
   --scenery:url('/assets/arcaea/bg/bg_select_dark.jpg');
   --haze:linear-gradient(110deg,#17112e66,#33244166,#1b112c99);
   --muted:#ded2ed;
@@ -790,6 +790,16 @@ img { display: block; object-fit: cover; }
   align-items:center;text-align:center;background:linear-gradient(#20133077,#261837ed),var(--scenery) center/cover;
 }
 .draw-lineup .jacket {width:470px;margin:28px auto;border:3px solid white;box-shadow:0 4px 14px #42285766}
+.draw-lineup.audience-pair {
+  bottom:0;grid-template-columns:repeat(2,680px);gap:120px;align-items:start;padding-top:54px;
+}
+.audience-pair .jacket {width:570px}
+.draw-lineup.final-lineup {align-items:start;padding-top:18px}
+.draw-secret .draw-lock {
+  height:470px;display:grid;place-items:center;background:linear-gradient(#38284788,#1f142ecc);
+  border-color:#dec3edaa;
+}
+.draw-secret .draw-lock b {margin:0;width:118px;height:118px}
 .draw-lineup .title {font-size:40px}
 .draw-lineup p {color:var(--muted);font-size:26px;margin:6px auto 18px}
 

@@ -6,28 +6,6 @@
 }
 .sv-standby.score-check { background:none }
 .sv-standby.score-check p { color:white }
-#sceneViewport .sv-pair {
-  inset:140px 164px 84px;
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:56px;
-  font-family:var(--arc-font-ui); text-align:center;
-}
-.sv-pair article {
-  display:flex; flex-direction:column; align-items:center;
-  background:linear-gradient(180deg,#fcf9fffa,#f2ecf8e8);
-  border-block:2px solid #c3abd9; box-shadow:0 12px 48px #170d2140;
-  padding:32px 36px; color:#30243c;
-}
-#sceneViewport .sv-pair h2 {
-  background:none; clip-path:none; padding:0; height:auto;
-  display:flex; align-items:center; gap:24px; width:100%; margin:0 0 28px;
-  font:600 32px/1.3 var(--arc-font-ui); letter-spacing:.12em; text-transform:uppercase;
-  color:#654179;
-}
-.sv-pair h2::before,.sv-pair h2::after { content:""; height:1px; flex:1; transform:none; background:#957ca7 }
-.sv-pair .jacket { width:430px; height:430px; box-shadow:0 8px 22px #281e4238; object-fit:cover }
-.sv-pair strong { margin-top:32px; font:600 46px/1.15 var(--arc-font-ui); overflow-wrap:anywhere }
-#sceneViewport .sv-pair p { margin:12px 0 18px; font:400 29px/1.2 var(--arc-font-ui); color:#655570 }
-.sv-pair .match-level[data-difficulty] { margin-top:auto; width:auto }
 .sv-standby .check-pulse i { background:#e6baff }
 .sv-standby .check-pulse::before,.sv-standby .check-pulse::after {
   background:linear-gradient(90deg,transparent,#e6baff);
@@ -185,13 +163,4 @@
   content:""; width:14px; height:14px; transform:rotate(45deg); background:#816494;
 }
 .sv footer[data-mode=closed] .sv-guide div { padding-left:26px; border-left:1px solid #816494 }
-.sv footer[data-mode=confirmed] { grid-template-columns:500px 1fr }
-.sv footer[data-mode=confirmed] .sv-ballots { grid-column:1 }
-.sv footer[data-mode=confirmed] .sv-guide { grid-column:2; display:grid; grid-template-columns:1fr 1fr }
-.sv-pick { display:flex; align-items:center; gap:18px; text-align:left; border-left:1px solid #937fae88; padding:0 24px }
-.sv-pick .jacket { width:108px; height:108px }
-.sv-pick>div { flex:1 }
-.sv-pick small { font:500 22px var(--arc-font-display); color:#694279; text-transform:uppercase; letter-spacing:.1em }
-.sv-pick strong { font-size:29px; line-height:1.15; overflow-wrap:anywhere }
-.sv-pick .match-level[data-difficulty] { width:auto; zoom:.8 }
 [data-scene="song-vote"].is-offline .offline-notice { top:68px; bottom:auto; right:0 }

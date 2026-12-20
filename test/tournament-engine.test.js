@@ -41,7 +41,7 @@ function prepareMatch(state, matchId) {
   const choose = (s, picks) => applyAction(s, { type: 'ban-pick-action', matchId, ...picks });
   const next = applyAction(state, { type: 'draw-match-pool', matchId, seed: 'test-pool' });
   const [first, second] = next.tournament.matches.find((m) => m.id === matchId).songSelection.drawnPool;
-  return choose(next, matchId === 'GF' ? { audiencePick1: first, audiencePick2: second, audienceMethod: 'vote', hostPick: 'reserve-1', revealHostPick: true } :
+  return choose(next, matchId === 'GF' ? { audiencePick1: first, audiencePick2: second, audienceMethod: 'vote', hostPick: 'reserve-1' } :
     { p1Ban: null, p2Ban: null, p1Pick: first, p2Pick: second, revealHostPick: true });
 }
 
@@ -264,6 +264,10 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
   // Test exact tie in GF -> must reject complete-match until tiebreak confirmed
   state = prepareMatch(state, 'GF');
   for (let slot = 0; slot < 3; slot++) {
+    if (slot === 2) {
+      state = applyAction(state, { type: 'take-cue', matchId: 'GF', scene: 'grand-final-announcement', songSlot: 2 });
+      state = applyAction(state, { type: 'ban-pick-action', matchId: 'GF', revealHostPick: true });
+    }
     state = applyAction(state, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 0, manualScore: true, score: 9975000 });
     state = applyAction(state, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 1, manualScore: true, score: 9975000 });
   }

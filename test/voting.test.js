@@ -44,8 +44,11 @@ test('manual GF count runs without Google and keeps Track 3 locked through the f
     assert.throws(reveal,/Finish both/);
     act('record-match-score',{slot,playerIndex,score:9800000});
   }
-  assert.throws(reveal,/lobby/);
+  assert.throws(reveal,/announcement/);
   act('take-cue',{scene:'double-elimination-waiting',songSlot:2});
+  assert.throws(reveal,/announcement/);
+  act('take-cue',{scene:'grand-final-announcement',songSlot:2});
+  assert.throws(()=>act('take-cue',{scene:'grand-final-video',songSlot:2,reveal:true}),/manually/);
   assert.deepEqual(finalMatch(buildPublicState(state())).songs,[ids[3],ids[1],null]);
   assert.deepEqual(finalMatch(createTournamentStore(f).getState()).songs,[ids[3],ids[1],'reserve-1']);
   reveal();
@@ -122,6 +125,8 @@ test('atomic GF, MC ruling, stale actions, secret host track, backups and replay
   assert.equal(finalMatch(hidden).songs[2],'reserve-1');
   assert.equal(finalMatch(buildPublicState(hidden)).songs[2],null);
   assert.equal(buildPublicState(hidden).vote,undefined);
+  assert.throws(()=>applyAction(hidden,{type:'ban-pick-action',matchId:'GF',revealHostPick:true}),/Finish both/);
+  assert.throws(()=>applyAction(hidden,{type:'take-cue',matchId:'GF',scene:'grand-final-video',songSlot:2,reveal:true}),/manually/);
 });
 test('new round rotates codes, manual fallback and score locks',async t=>{
   const f=fixture(t), store=createTournamentStore(f);
