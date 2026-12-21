@@ -89,6 +89,8 @@
       </form>` : ''}
       ${!final && sel.hostPick && !sel.hostRevealed ? (playing
         ? '<p>Reveal video playing on air. Use Skip video to reveal immediately.</p>'
+        : !onAir && step >= 2
+          ? '<p>P2 Pick saves privately. Put this match on Song Selection, then click Reveal.</p>'
         : !picks.every(Boolean) && step >= 2
           ? '<p>Confirming P2 Pick automatically reveals the host track on air (and plays its reveal video when bound).</p>'
           : picks.every(Boolean)

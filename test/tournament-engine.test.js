@@ -340,6 +340,7 @@ test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redactio
     assert.throws(() => applyAction(hidden, { type: 'record-match-score', matchId: 'W-R1-M1', slot, playerIndex: 0, manualScore: true, score: 9900000 }), /Reveal the host track/);
   }
 
+  state = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
   // Confirming P2 Pick automatically reveals host track when no reveal video is bound
   state = applyAction(state, {
     type: 'ban-pick-action',
@@ -447,6 +448,7 @@ test('match draft restricts bans to the draw and cues each confirmed chart once 
   state = choose({ p1Pick: c }, 1400);
   assert.equal(buildPublicState(state).tournament.matches[0].songs[2], null);
   assert.throws(() => choose({ revealHostPick: true }), /all three/);
+  state = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
   state = choose({ p2Pick: d }, 1500);
   assert.equal(selection().revealedAt, 1500);
   assert.deepEqual(selection().preview, { ids: [d], startedAt: 1500 });

@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createMediaServer } from '../lib/media.js';
 import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
 import { loadStaffAccess, mayAct } from '../lib/staff-access.js';
@@ -68,7 +69,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
   // Non-GF DE (W-R1-M2): P2 Pick triggers reveal video if bound and holds workflow until revealed.
   let de = createRehearsalDemoState();
   const m2 = de.tournament.matches[1];
-  de = applyAction(de, { type: 'select-match', matchId: m2.id, songSlot: 0 });
+  de = applyAction(de, { type: 'take-cue', scene: 'bracket', matchId: m2.id, songSlot: 0 });
   de = applyAction(de, { type: 'draw-match-pool', matchId: m2.id });
   const [p1, p2] = de.tournament.matches[1].songSelection.drawnPool;
   de = applyAction(de, { type: 'set-scene', scene: 'song-selection' });
@@ -177,7 +178,7 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
     assert.equal(snapshot.broadcast.media.reveals, undefined);
     receive({ ...snapshot, revision });
   }
-  send({ type: 'select-match', matchId, songSlot: 0 });
+  send({ type: 'take-cue', scene: 'bracket', matchId, songSlot: 0 });
   send({ type: 'draw-match-pool', matchId });
   const [p1, p2] = state.tournament.matches[1].songSelection.drawnPool;
   send({ type: 'set-scene', scene: 'song-selection' });
@@ -302,4 +303,65 @@ test('pre-selecting the next qualifier batch mid-reveal preserves the on-air rev
   assert.equal(skipped.broadcast.standings.reveal, undefined);
   const paged = applyAction(skipped, { type: 'standings-page', command: 'next' }, { now: 14100 });
   assert.equal(paged.broadcast.standings.startedAt, null);
+});
+
+function prepareDE() {
+  const matchId = 'W-R1-M2';
+  let state = applyAction(createRehearsalDemoState(), { type: 'take-cue', matchId, scene: 'bracket' });
+  state = applyAction(state, { type: 'draw-match-pool', matchId });
+  const { drawnPool: [p1Pick, p2Pick], hostPick } = state.tournament.matches[1].songSelection;
+  state = applyAction(state, { type: 'set-media', key: 'reveals', songId: hostPick, path: '/assets/finale/de.webm', duration: 4 });
+  state = applyAction(state, { type: 'ban-pick-action', matchId, p1Ban: null, p2Ban: null, p1Pick });
+  return { state, matchId, pick: { type: 'ban-pick-action', matchId, p2Pick } };
+}
+
+test('backstage P2 picks stay private until the operator reveals on the correct selection scene', () => {
+  const { state, matchId, pick } = prepareDE();
+  for (const backstage of [state, applyAction(state, { type: 'take-cue', matchId: 'W-R1-M1', scene: 'song-selection' })]) {
+    const saved = applyAction(backstage, pick);
+    assert.equal(buildPublicState(saved).tournament.matches[1].songs[2], null);
+    assert.equal(saved.broadcast.mediaCue, undefined);
+    const live = applyAction(saved, { type: 'take-cue', matchId, scene: 'song-selection' });
+    assert.equal(buildPublicState(live).tournament.matches[1].songs[2], null);
+    const playing = applyAction(live, { type: 'ban-pick-action', matchId, revealHostPick: true });
+    assert.equal(playing.broadcast.mediaCue.matchId, matchId);
+  }
+});
+
+test('DE play guard checks empty and partial lineups on direct switches and atomic cues', () => {
+  const { state, matchId } = prepareDE();
+  for (const scene of ['double-elimination-waiting', 'double-elimination-match']) {
+    const live = applyAction(state, { type: 'take-cue', matchId: 'W-R1-M1', scene });
+    for (const id of [matchId, 'W-R1-M3']) {
+      assert.throws(() => applyAction(live, { type: 'select-match', matchId: id }), /Reveal the host track/);
+      assert.throws(() => applyAction(state, { type: 'take-cue', matchId: id, scene }), /Reveal the host track/);
+      const setup = applyAction(live, { type: 'take-cue', matchId: id, scene: 'song-selection' });
+      assert.equal(setup.tournament.currentMatchId, id);
+      assert.throws(() => applyAction(setup, { type: 'set-scene', scene }), /Reveal the host track/);
+    }
+  }
+});
+
+test('P2 preview starts once on video completion or skip, never after cancellation', async () => {
+  const { state, matchId, pick } = prepareDE();
+  const live = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
+  const playing = applyAction(live, pick, { now: 1000 });
+  const preview = s => buildPublicState(s).tournament.matches[1].songSelection.preview;
+  assert.equal(preview(playing), null);
+  const cancelled = applyAction(playing, { type: 'set-scene', scene: 'bracket' });
+  assert.equal(preview(cancelled), null);
+  const skip = { type: 'skip-reveal-video', matchId, startedAt: 1000 };
+  const skipped = applyAction(playing, skip, { now: 2000 });
+  assert.deepEqual(preview(skipped), { ids: [pick.p2Pick], startedAt: 2000 });
+  assert.throws(() => applyAction(skipped, skip), /changed/);
+  const finished = structuredClone(playing);
+  const done = Promise.withResolvers();
+  const store = {
+    getState: () => finished, subscribe: () => () => {},
+    mutate(fn) { fn(finished); done.resolve(); },
+  };
+  const media = createMediaServer({ store, now: () => 5000 });
+  const timer = setTimeout(() => done.reject(Error('Media cue did not finish')), 1000);
+  try { await done.promise; } finally { clearTimeout(timer); media.close(); }
+  assert.deepEqual(preview(finished), { ids: [pick.p2Pick], startedAt: 5000 });
 });
