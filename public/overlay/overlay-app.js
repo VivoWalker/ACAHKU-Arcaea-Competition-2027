@@ -247,14 +247,17 @@
         <strong class="title de-stage-title">${locked ? 'Secret Track' : 'Pending'}</strong>`;
     }
     const artist = song.artist ? `<p class="de-stage-artist">${esc(song.artist)}</p>` : '';
+    const levelHtml = matchLevel(song);
+    const level = levelHtml ? `<div class="de-stage-level">${levelHtml}</div>` : '';
     const bpmText = song.bpm != null ? String(song.bpm).trim() : '';
     const hasBpm = bpmText !== '' && bpmText !== '—';
     const hasNotes = song.totalNotes != null && Number.isFinite(Number(song.totalNotes)) && Number(song.totalNotes) > 0;
     const spec = hasBpm || hasNotes
       ? `<div class="de-stage-spec">${hasBpm ? `<span>BPM ${esc(bpmText)}</span>` : ''}${hasNotes ? `<span>${esc(song.totalNotes)} NOTES</span>` : ''}</div>`
       : '';
+    const bar = level || spec ? `<div class="de-stage-bar">${level}${spec}</div>` : '';
     return `<div class="de-jacket-frame"><img class="de-jacket-img" alt="" src="${esc(song.art || '/assets/placeholders/jacket-conflict.svg')}"></div>
-      <strong class="title de-stage-title">${esc(song.title)}</strong>${artist}${spec}`;
+      <strong class="title de-stage-title">${esc(song.title)}</strong>${artist}${bar}`;
   }
 
   function lobbyRowInnerHtml(st, m, song, i) {

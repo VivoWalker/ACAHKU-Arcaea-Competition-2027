@@ -667,15 +667,20 @@ img { display: block; object-fit: cover; }
   white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
 }
 #sceneViewport .de-lobby .de-stage-artist {margin:10px auto 0;max-width:640px;font:400 30px/1.25 var(--arc-font-ui);color:#d8cce8}
-.de-stage-spec {
-  position:relative;width:584px;margin:24px auto 0;padding-top:18px;
-  display:flex;justify-content:center;align-items:center;gap:32px;
+.de-stage-bar {
+  position:relative;width:620px;margin:20px auto 0;padding-top:14px;
+  display:flex;justify-content:center;align-items:center;gap:24px;
   border-top:1px solid rgba(222,195,237,.42);
-  font:500 24px/1.25 var(--arc-font-display);color:#f4eeff;letter-spacing:.03em;
 }
-.de-stage-spec::before {
+.de-stage-bar::before {
   content:"";position:absolute;left:50%;top:-5px;width:10px;height:10px;margin-left:-5px;
   transform:rotate(45deg);background:#fff;
+}
+.de-stage-level {display:grid;place-content:center;flex:none;width:146px;height:42px}
+.de-stage-level .match-level {transform:scale(.73)}
+.de-stage-spec {
+  display:flex;justify-content:center;align-items:center;gap:26px;
+  font:500 24px/1.25 var(--arc-font-display);color:#f4eeff;letter-spacing:.03em;
 }
 #sceneViewport .de-lobby .de-stage-spec > span {display:inline-block;overflow:visible;color:inherit}
 

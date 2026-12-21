@@ -17,6 +17,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
 
 function loadP1Renderers() {
   const snippet = [
+    ['  function lobbyStageHtml(', '\n  function lobbyRowInnerHtml('],
     ['  function matchTrack(', '\n  // Measure at the native canvas size'],
     ['  function trackResult(', '\n  function totals('],
     ['  function totals(', '\n  let bracketCue ='],
@@ -33,7 +34,7 @@ function loadP1Renderers() {
   const match = (st, id = st.tournament.currentMatchId) =>
     st.tournament.matches.find((m) => m.id === id) || st.tournament.matches[0];
   const songAt = (st, m, i) => (i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]));
-  return runInNewContext(`${snippet}\n({ matchTrack, trackResult, totals })`, {
+  return runInNewContext(`${snippet}\n({ lobbyStageHtml, matchTrack, trackResult, totals })`, {
     R: ScoreRules,
     esc,
     score: ScoreRules.formatScore,
@@ -104,4 +105,22 @@ test('P1-5: totals uses Track 3 lock icon, Secret Track casing, and provisional 
   assert.match(lockedTrackHtml, /Secret Track/);
   assert.doesNotMatch(lockedTrackHtml, /Secret track/);
   assert.match(lockedTrackHtml, /<div class="secret is-locked"[^>]*><img src="\/assets\/arcaea\/song-select\/song_cell_lock\.png"/);
+});
+
+test('P1-6: lobbyStageHtml renders difficulty badge beside .de-stage-spec and leaks nothing when Track 3 is locked', () => {
+  const { lobbyStageHtml } = loadP1Renderers();
+  const base = buildPublicState(createRehearsalDemoState());
+  const song = { ...base.library[0], bpm: '210', totalNotes: 1450 };
+
+  const fullHtml = lobbyStageHtml(song, 0);
+  assert.match(fullHtml, /<div class="de-stage-bar"><div class="de-stage-level"><span class="match-level">[^<]+<\/span><\/div><div class="de-stage-spec"><span>BPM 210<\/span><span>1450 NOTES<\/span><\/div><\/div>/);
+
+  const noSpecHtml = lobbyStageHtml({ ...song, bpm: '', totalNotes: 0 }, 0);
+  assert.match(noSpecHtml, /de-stage-bar/);
+  assert.match(noSpecHtml, /de-stage-level/);
+  assert.doesNotMatch(noSpecHtml, /de-stage-spec/);
+
+  const lockedHtml = lobbyStageHtml(null, 2);
+  assert.match(lockedHtml, /Secret Track/);
+  assert.doesNotMatch(lockedHtml, /de-stage-bar|de-stage-level|de-stage-spec/);
 });
