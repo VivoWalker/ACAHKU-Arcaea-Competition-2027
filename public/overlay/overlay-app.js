@@ -587,7 +587,7 @@
   }
 
   function matchTrack(s, slot) {
-    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret track' : 'Pending track'}</footer>`;
+    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret Track' : 'Pending track'}</footer>`;
     return `<footer class="match-track">
       <div>${title(s.title)}<p>${esc(s.artist)}</p></div>
       ${art(s)}
@@ -842,13 +842,15 @@
         ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : '';
       return `<b>${esc(j[key])}</b>${shiny}`;
     };
-    const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
+    const track = s?.title || (slot === 2 ? 'Secret Track' : 'Pending');
     return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
       <section class="results">
         <div class="result-song">${title(track)}<p>${esc(s?.artist || '')}</p></div>
         <div class="result-art">
           <p>${matchLevel(s)}</p>
-          ${s ? art(s) : '<div class="secret">?</div>'}
+          ${s ? art(s) : slot === 2
+            ? '<div class="secret is-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div>'
+            : '<div class="secret">?</div>'}
           <div class="judgements">
             ${['pure', 'far', 'lost'].map(key => `
               <div data-judgement="${key}"><div>${count(0, key)}</div><span>${key.toUpperCase()}</span><div>${count(1, key)}</div></div>
@@ -909,9 +911,17 @@
           ${m.players.map((id, i) => {
             const p = player(st, id);
             const won = ev.winner === 'p' + (i + 1);
-            const diff = paired && played && !m.forfeitWinner ? R.formatScoreDiff(values[i] - values[1 - i]) : '—';
-            const label = won ? 'Winner' : m.forfeitWinner ? 'Forfeit' : ev.tiebreakRequired ? 'Tie' : ev.winner ? 'Defeat' : 'Pending';
-            return `<article class="result${won ? ' leading' : ''}">
+            const hasProvisionalDiff = !ev.winner && !m.forfeitWinner && !ev.tiebreakRequired && paired && played > 0;
+            const delta = values[i] - values[1 - i];
+            const provisionalLead = hasProvisionalDiff && delta > 0;
+            const diff = paired && played && !m.forfeitWinner ? R.formatScoreDiff(delta) : '—';
+            const label = won ? 'Winner'
+              : m.forfeitWinner ? 'Forfeit'
+              : ev.tiebreakRequired ? 'Tie'
+              : ev.winner ? 'Defeat'
+              : hasProvisionalDiff ? (delta === 0 ? 'Tie' : delta > 0 ? 'Leading' : 'Behind')
+              : 'Pending';
+            return `<article class="result${won ? ' leading' : provisionalLead ? ' provisional-leading' : ''}">
               <div class="total-player">
                 <b><span>${esc(checkIn(p))}</span></b>
                 <div>${title(p?.name || 'TBD')}<p>${ptt(p)}</p></div>
@@ -931,9 +941,11 @@
             return `<div>
               ${trackScore(m.scores[0][i])}
               <div class="track-info">
-                ${s ? art(s) : '<div class="secret">?</div>'}
+                ${s ? art(s) : i === 2
+                  ? '<div class="secret is-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div>'
+                  : '<div class="secret">?</div>'}
                 <div><div class="track-meta">Track ${i + 1}</div>
-                  ${title(s?.title || (i === 2 ? 'Secret track' : 'Pending'))}
+                  ${title(s?.title || (i === 2 ? 'Secret Track' : 'Pending'))}
                   <p>${esc(s?.artist || '')}</p>
                 </div>
                 ${matchLevel(s)}
