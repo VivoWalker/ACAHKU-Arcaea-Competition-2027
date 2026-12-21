@@ -850,7 +850,7 @@ img { display: block; object-fit: cover; }
 .side-1 {--shine:#f2acff}
 .draw-status {display:flex;align-items:center;justify-content:center;gap:24px;color:var(--shine);font:500 26px var(--arc-font-display);letter-spacing:3px}
 .banned .draw-status {color:#ff93af}
-.draw-status b {position:relative;display:grid;place-items:center;width:48px;height:48px;font:500 21px/1 var(--arc-font-display);letter-spacing:0}
+.draw-status b {position:relative;isolation:isolate;display:grid;place-items:center;width:48px;height:48px;font:500 21px/1 var(--arc-font-display);letter-spacing:0}
 .draw-status b::before,.draw-lock b::before {content:"";position:absolute;inset:0;transform:rotate(45deg);border:2px solid}
 #sceneViewport .draw-status b span {position:relative;z-index:1;max-width:44px;color:inherit;font:inherit;line-height:1;text-overflow:clip}
 .draw-blank {width:72px;height:1px;background:#c0a6d4;justify-self:center}
@@ -877,11 +877,11 @@ img { display: block; object-fit: cover; }
 .empty-pick {display:grid;place-items:center;color:#ffffff88}
 .draw-lock {--shine:#eca6ff;text-align:center}
 .draw-lock b {display:block;position:relative;width:68px;height:68px;margin:12px auto 26px;background:url('/assets/arcaea/song-select/song_cell_lock.png') center/contain no-repeat}
-.reveal-emblem {position:absolute;left:calc(50% - 34px);bottom:38px;color:white;pointer-events:none}
+.reveal-emblem {position:absolute;z-index:3;left:calc(50% - 34px);bottom:38px;color:white;pointer-events:none}
 .draw-lock img {width:98px;margin:0 auto 10px}
 #sceneViewport .draw-lock span {display:block;color:white;font-size:26px;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
 .draw-lineup {
-  position:absolute;inset:0 0 182px;display:grid;grid-template-columns:repeat(3,550px);gap:48px;justify-content:center;
+  position:absolute;z-index:2;inset:0 0 182px;display:grid;grid-template-columns:repeat(3,550px);gap:48px;justify-content:center;
   align-items:center;text-align:center;background:linear-gradient(#20133077,#261837ed),var(--scenery) center/cover;
 }
 .draw-lineup .jacket {width:470px;margin:28px auto;border:3px solid white;box-shadow:0 4px 14px #42285766}

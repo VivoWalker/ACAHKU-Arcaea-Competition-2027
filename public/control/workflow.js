@@ -71,14 +71,20 @@ function productionStep(state) {
   if (scene === 'song-result') {
     const next = slot + 1;
     if (!match.songs[next]) return go('設定下一首', 'songs');
-    const reveal = next === 2 && !match.songSelection.hostRevealed;
-    return cue(reveal ? '公開主持人選曲' : '準備下一首',
-      ready.scene,
-      { matchId: match.id, songSlot: next, reveal });
+    return cue('準備下一首', ready.scene, { matchId: match.id, songSlot: next });
   }
   if (scene === 'grand-final-video') return ready;
-  if (scene === 'song-selection' || scene === 'grand-final-announcement') {
+  if (scene === 'song-selection') {
+    if (!match.songs[0] || !match.songs[1]) return go('設定抽選與禁曲', 'songs');
+    if (state.broadcast?.mediaCue?.matchId === match.id) return go('主持人選曲揭曉中', 'songs');
+    if (!match.songSelection.hostRevealed) return go('公開主持人選曲', 'songs');
+    return { ...ready, matchId: match.id, songSlot: 0 };
+  }
+  if (scene === 'grand-final-announcement') {
     return match.songs[0] && match.songs[1] ? { ...ready, matchId: match.id, songSlot: 0 } : go('設定抽選與禁曲', 'songs');
+  }
+  if (scene === ready.scene && !match.isGrandFinal && !match.songSelection.hostRevealed) {
+    return go('公開主持人選曲', 'songs');
   }
   if (scene === ready.scene && match.songs[slot] && (slot !== 2 || match.songSelection.hostRevealed)) {
     return cue('開始比賽', 'double-elimination-match');

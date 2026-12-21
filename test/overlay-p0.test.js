@@ -91,6 +91,7 @@ function loadOverlayRenderers() {
     compactLevel: (s) => (s ? `<span class="match-level">${esc(s.difficulty)} ${esc(s.level)}</span>` : ''),
     focusChart: (s) => `<div class="focus">${esc(s?.title || '')}</div>`,
     checkIn,
+    source: (st, m, i) => (i === 2 ? 'Host' : m.isGrandFinal ? 'Audience ' + (i + 1) : checkIn(player(st, m.players[i]))),
     player,
     chart,
     match,
@@ -134,6 +135,7 @@ test('P0-2 & P1-4: check-in badges use # everywhere except final-standings and G
   deMatch.songSelection.drawnPool = st.library.slice(0, 8).map((s) => s.id);
   deMatch.songSelection.p1Ban = deMatch.songSelection.drawnPool[0];
   deMatch.songSelection.p2Pick = deMatch.songSelection.drawnPool[1];
+  deMatch.songSelection.hostRevealed = false;
   deMatch.songs[1] = deMatch.songSelection.drawnPool[1];
   const deSelHtml = selection(st, false);
   assert.match(deSelHtml, /class="draw-status side-0"><b><span>#2<\/span><\/b>BAN/);
