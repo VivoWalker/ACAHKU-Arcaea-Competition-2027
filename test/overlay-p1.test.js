@@ -21,6 +21,7 @@ function loadP1Renderers() {
     ['  function matchTrack(', '\n  // Measure at the native canvas size'],
     ['  function trackResult(', '\n  function totals('],
     ['  function totals(', '\n  let bracketCue ='],
+    ['  function grandFinalReveal(', '\n  function sceneHtml('],
   ].map(([startMark, endMark]) => {
     const start = overlaySource.indexOf(startMark);
     const end = overlaySource.indexOf(endMark);
@@ -34,7 +35,7 @@ function loadP1Renderers() {
   const match = (st, id = st.tournament.currentMatchId) =>
     st.tournament.matches.find((m) => m.id === id) || st.tournament.matches[0];
   const songAt = (st, m, i) => (i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]));
-  return runInNewContext(`${snippet}\n({ lobbyStageHtml, matchTrack, trackResult, totals })`, {
+  return runInNewContext(`${snippet}\n({ lobbyStageHtml, matchTrack, trackResult, totals, grandFinalReveal })`, {
     R: ScoreRules,
     esc,
     score: ScoreRules.formatScore,
@@ -123,4 +124,30 @@ test('P1-6: lobbyStageHtml renders difficulty badge beside .de-stage-spec and le
   const lockedHtml = lobbyStageHtml(null, 2);
   assert.match(lockedHtml, /Secret Track/);
   assert.doesNotMatch(lockedHtml, /de-stage-bar|de-stage-level|de-stage-spec/);
+});
+
+test('P1-7: grandFinalReveal shows ceremonial Beyond metadata when revealed and hides secrets when locked', () => {
+  const { grandFinalReveal } = loadP1Renderers();
+  const base = buildPublicState(createRehearsalDemoState());
+  const gf = base.tournament.matches.find((m) => m.id === 'GF');
+  const secretChart = { ...base.library[5], title: 'HIDDEN_GF_CHART', artist: 'HIDDEN_GF_ARTIST', bpm: '241', totalNotes: 1717 };
+  base.library[5] = secretChart;
+  gf.songs = [base.library[0].id, base.library[1].id, secretChart.id];
+
+  gf.songSelection.hostRevealed = false;
+  const lockedHtml = grandFinalReveal(base);
+  assert.match(lockedHtml, /Track <b>3 \/ 3<\/b>/);
+  assert.match(lockedHtml, /FINAL TRACK · HOST SELECTION/);
+  assert.match(lockedHtml, /song_cell_lock\.png/);
+  assert.match(lockedHtml, /Secret Track/);
+  assert.doesNotMatch(lockedHtml, /HIDDEN_GF_CHART|HIDDEN_GF_ARTIST|241|1717|gf-spec|match-level/);
+
+  gf.songSelection.hostRevealed = true;
+  const revealedHtml = grandFinalReveal(base);
+  assert.match(revealedHtml, /Track <b>3 \/ 3<\/b>/);
+  assert.match(revealedHtml, /FINAL TRACK · HOST SELECTION/);
+  assert.match(revealedHtml, /HIDDEN_GF_CHART/);
+  assert.match(revealedHtml, /HIDDEN_GF_ARTIST/);
+  assert.match(revealedHtml, /match-level/);
+  assert.match(revealedHtml, /<div class="gf-spec"><span>BPM 241<\/span><span>1717 NOTES<\/span><\/div>/);
 });

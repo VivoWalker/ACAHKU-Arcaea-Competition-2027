@@ -434,6 +434,47 @@ img { display: block; object-fit: cover; }
   flex: none; padding: 0 8px; color: var(--gold);
   font: italic 600 42px/1 ArcaeaGeosans; text-shadow: 0 2px 8px #180f27;
 }
+.gf-reveal { gap: 22px; }
+.gf-kicker {
+  padding: 6px 28px;
+  font: 500 22px/1.2 var(--arc-font-display); letter-spacing: .24em; padding-left: calc(28px + .24em);
+  color: #ffd3df;
+  border-block: 1px solid rgba(255, 181, 203, .45);
+  background: linear-gradient(90deg, transparent, rgba(123, 16, 46, .52) 22% 78%, transparent);
+}
+.gf-jacket-stage { position: relative; display: grid; place-items: center; }
+.gf-jacket-stage::before {
+  content: ""; position: absolute; width: 320px; height: 320px; transform: rotate(45deg);
+  border: 1px solid rgba(255, 198, 214, .42);
+  box-shadow: 0 0 36px rgba(191, 25, 45, .36), inset 0 0 28px rgba(255, 181, 203, .16);
+  pointer-events: none;
+}
+.gf-jacket-frame {
+  position: relative; z-index: 1; width: 396px; height: 396px; padding: 18px;
+  background: url('/assets/arcaea/song-select/song_jacket_back_dark.png') center/contain no-repeat;
+}
+.gf-jacket-frame .jacket, .gf-locked {
+  width: 100%; height: 100%; transform: rotate(-4deg);
+  border: 3px solid #fff; box-shadow: 0 8px 28px rgba(24, 8, 22, .72);
+}
+.gf-locked {
+  display: grid; place-items: center;
+  background: #231424; border-color: rgba(255, 204, 219, .72);
+}
+.gf-locked img { width: 104px; height: auto; object-fit: contain; }
+.gf-reveal .gf-copy {
+  padding: 22px 60px 26px;
+  background: linear-gradient(90deg, transparent, rgba(39, 16, 30, .86) 18% 82%, transparent);
+}
+.gf-reveal .gf-copy > .title { font-size: 66px; margin: 6px 0 6px; text-shadow: 0 2px 14px rgba(191, 25, 45, .45); }
+.gf-reveal .gf-artist { margin: 0 0 20px; font-size: 30px; color: #f0d7e1; }
+.gf-reveal .rule { background: linear-gradient(90deg, transparent, #ffb5cb, transparent); }
+.gf-reveal .rule::after { background: #ffe3ec; box-shadow: 0 0 12px #ff789e; }
+.gf-spec {
+  display: flex; justify-content: center; align-items: center; gap: 38px; margin-top: 20px;
+  font: 500 25px/1.2 var(--arc-font-display); color: #ffeaf0; letter-spacing: .04em;
+}
+#sceneViewport .gf-spec > span { display: inline-block; overflow: visible; color: inherit; }
 
 /* Qualifier lineup and ranking. */
 .qwait { display: grid; grid-template-columns: 1.08fr 1fr; gap: 64px; align-content: center; }
@@ -750,6 +791,12 @@ img { display: block; object-fit: cover; }
 :is([data-scene="song-selection"],[data-scene="grand-final-announcement"]) #sceneBg {
   background:linear-gradient(105deg,#24173844,#24173699 34%,#20162ee0 52%,#2e2041e6),
     var(--scenery) center/cover;
+}
+[data-scene="grand-final-video"] #sceneBg {
+  background:
+    radial-gradient(ellipse 980px 560px at 50% 44%, rgba(168, 28, 72, .42), rgba(74, 24, 62, .22) 55%, transparent 78%),
+    linear-gradient(112deg, #130b1df0, #3f142cb8 52%, #170d22ee),
+    url('/assets/arcaea/bg/bg_select_dark.jpg') center/cover;
 }
 #sceneViewport .selection {
   inset:62px 0 0;font:400 30px/1.2 var(--arc-font-ui);color:#faf7ff;

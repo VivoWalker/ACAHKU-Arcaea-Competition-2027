@@ -611,6 +611,7 @@
       '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
       '.results :is(.identity-badge span,.identity .title), ' +
       '.tiebreak-feature :is(.tb-badge span,.tb-player .title,.feature-copy > .title,.tb-artist), ' +
+      '.gf-reveal :is(.gf-copy > .title,.gf-artist), ' +
       '.selection :is(.title,p,.draw-player span,.draw-status b span,.draw-lock span,.draw-spec > span), ' +
       '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
@@ -645,8 +646,8 @@
         : el.closest('.qw-track-meta') ? 20
         : el.closest('.draw-player') ? 18
         : el.matches('.results .identity .title') ? 24
-        : el.matches('.tiebreak-feature .feature-copy > .title') ? 42
-        : el.matches('.tiebreak-feature .tb-player .title') ? 22
+        : el.matches('.tiebreak-feature .feature-copy > .title, .gf-reveal .gf-copy > .title') ? 42
+        : el.matches('.tiebreak-feature .tb-player .title, .gf-reveal .gf-artist') ? 22
         : el.matches('.de-player-name') ? 32
         : el.matches('.de-badge span') ? 20
         : el.matches('.de-row-source') ? 18
@@ -994,6 +995,31 @@
       </section>`;
   }
 
+  function grandFinalReveal(st) {
+    const song = songAt(st, match(st, 'GF'), 2);
+    const bpmText = song?.bpm != null ? String(song.bpm).trim() : '';
+    const hasBpm = bpmText !== '' && bpmText !== '—';
+    const hasNotes = song?.totalNotes != null && Number.isFinite(Number(song.totalNotes)) && Number(song.totalNotes) > 0;
+    const spec = song && (hasBpm || hasNotes)
+      ? `<div class="gf-spec">${hasBpm ? `<span>BPM ${esc(bpmText)}</span>` : ''}${hasNotes ? `<span>${esc(song.totalNotes)} NOTES</span>` : ''}</div>`
+      : '';
+    const media = song
+      ? `<div class="gf-jacket-frame">${art(song)}</div>`
+      : '<div class="gf-jacket-frame"><div class="gf-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div></div>';
+    return `${top(st, 'Grand Final', '', 2)}
+      <section class="feature gf-reveal">
+        <div class="gf-kicker">FINAL TRACK · HOST SELECTION</div>
+        <div class="gf-jacket-stage">${media}</div>
+        <div class="feature-copy gf-copy">
+          ${song ? matchLevel(song) : ''}
+          ${title(song?.title || 'Secret Track')}
+          <p class="gf-artist">${esc(song?.artist || 'Host Selection')}</p>
+          <div class="rule"></div>
+          ${spec}
+        </div>
+      </section>`;
+  }
+
   function sceneHtml(st, scene) {
     switch (scene) {
       case 'rules-briefing': return rulesBriefing(st);
@@ -1015,10 +1041,7 @@
       case 'song-vote':
       case 'grand-final-announcement': return selection(st, true);
       case 'grand-final-totals': return totals(st, true);
-      case 'grand-final-video': {
-        const song = songAt(st, match(st, 'GF'), 2);
-        return feature(st, 'Grand Final', song?.title || 'Secret track', song?.artist || 'Host selection', song);
-      }
+      case 'grand-final-video': return grandFinalReveal(st);
       case 'final-standings': return podium(st);
       default: return standby(st);
     }
