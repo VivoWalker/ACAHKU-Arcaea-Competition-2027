@@ -41,19 +41,6 @@
     return window.StandbyScene.render(pause);
   }
 
-  function feature(st, section, headline, note, song, detail = '') {
-    return `${top(st, section, detail)}
-      <section class="feature">
-        ${song ? art(song) : '<div class="orb"><i></i></div>'}
-        <div class="feature-copy">
-          ${song ? matchLevel(song) : ''}
-          ${title(headline)}
-          <div class="rule"></div>
-          <p>${esc(note)}</p>
-        </div>
-      </section>`;
-  }
-
   const DEFAULT_PROCESSING_MESSAGES = new Set([
     '',
     'Verifying LinkPlay Results & Calculating Scores...',
@@ -1024,7 +1011,6 @@
     switch (scene) {
       case 'rules-briefing': return rulesBriefing(st);
       case 'intermission': return standby(st, true);
-      case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle, null, 'Trailer');
       case 'qualifier-standings': return standings(st);
       case 'qualifier-waiting': return qualifierWaiting(st);
       case 'qualifier-match': return qualifierMatch(st);

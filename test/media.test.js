@@ -8,8 +8,9 @@ import { createApp } from '../server.js';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildPublicState } from '../lib/tournament-engine.js';
 import { validateMedia } from '../lib/media.js';
+import { validateImport } from '../lib/recovery.js';
 
-const video = { key: 'trailer', path: '/assets/intermission/trailer.webm', duration: 12 };
+const video = { key: 'intermission', path: '/assets/intermission/loop.webm', duration: 12 };
 
 test('media paths stay local, settings persist independently of on-air playback and zero means mute', () => {
   const initial = createDefaultArcaeaState();
@@ -20,10 +21,12 @@ test('media paths stay local, settings persist independently of on-air playback 
   }
   assert.throws(() => save({ ...video, duration: Infinity }), /duration/);
   assert.throws(() => save({ ...video, key: '__proto__' }), /Unknown/);
+  assert.throws(() => save({ ...video, key: 'trailer' }), /Unknown/);
+  assert.throws(() => applyAction(initial, { type: 'set-scene', scene: 'arcaea-trailer' }), /Invalid scene/);
   assert.throws(() => save({ key: 'songs', songId: 'missing', path: '/assets/song-preview/x.mp3', duration: 2 }), /Unknown/);
   const withFinal = save({ ...video, key: 'final' });
   assert.equal(buildPublicState(withFinal).broadcast.media.final, undefined);
-  const first = applyAction(save(video), { type: 'set-scene', scene: 'arcaea-trailer' }, { now: 10 });
+  const first = applyAction(save(video), { type: 'set-scene', scene: 'intermission' }, { now: 10 });
   const second = applyAction(first, { type: 'set-media', payload: { ...video, path: '/assets/intermission/other.mp4' } });
   assert.equal(second.broadcast.mediaCue.path, video.path);
   assert.equal(second.broadcast.mediaCue.startedAt, 680);
@@ -86,22 +89,43 @@ test('only main control can upload; HTTP media supports seeking, suffixes and pa
   assert.equal((await fetch(base + '/media/tournament-state.json')).status, 404);
 });
 
-test('trailer returns to the intermission loop without a client and an interrupted cue cannot change the scene', async (t) => {
+test('grand-final video cue clears without a client and an interrupted cue cannot clear a later cue', async (t) => {
   const server = createApp({ dataDir: null });
   t.after(() => server.close());
   const command = (type, payload) => server.store.mutate((state) => applyAction(state, { type, payload }));
   command('set-broadcast-options', { transition: 'cut' });
-  command('set-media', { ...video, key: 'intermission' });
-  command('set-media', { ...video, duration: 0.04 });
-  command('set-scene', { scene: 'arcaea-trailer' });
+  server.store.mutate((state) => {
+    state.tournament.matches.find((m) => m.id === 'GF').songSelection.hostRevealed = true;
+  });
+  command('set-media', { ...video, key: 'final', duration: 0.04 });
+  command('set-scene', { scene: 'grand-final-video' });
+  assert.equal(server.store.getState().broadcast.mediaCue.scene, 'grand-final-video');
   await new Promise((resolve) => setTimeout(resolve, 80));
-  assert.equal(server.store.getState().scene, 'intermission');
-  assert.equal(server.store.getState().broadcast.mediaCue.scene, 'intermission');
-  command('set-scene', { scene: 'arcaea-trailer' });
+  assert.equal(server.store.getState().scene, 'grand-final-video');
+  assert.equal(server.store.getState().broadcast.mediaCue, undefined);
+  command('set-scene', { scene: 'grand-final-video' });
   command('set-scene', { scene: 'bracket' });
   await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(server.store.getState().scene, 'bracket');
   assert.equal(server.store.getState().broadcast.mediaCue, undefined);
+});
+
+test('validateImport migrates legacy arcaea-trailer snapshots cleanly', () => {
+  const legacy = createDefaultArcaeaState({ scene: 'arcaea-trailer' });
+  legacy.broadcast.media = {
+    ...legacy.broadcast.media,
+    trailer: { path: '/assets/intermission/trailer.webm', duration: 12 },
+  };
+  legacy.broadcast.mediaCue = {
+    scene: 'arcaea-trailer',
+    startedAt: 1000,
+    path: '/assets/intermission/trailer.webm',
+    duration: 12,
+  };
+  const migrated = validateImport(legacy);
+  assert.equal(migrated.scene, 'intermission');
+  assert.equal(migrated.broadcast.media.trailer, undefined);
+  assert.equal(migrated.broadcast.mediaCue, undefined);
 });
 
 test('program audio assets are served with browser-decodable media types', async (t) => {

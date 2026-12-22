@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const readRepo = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
-test('P2-9: overlay topbars use Title Case, halfwidth separators, singular Grand Final, and Trailer detail', () => {
+test('P2-9: overlay topbars use Title Case, halfwidth separators, and singular Grand Final', () => {
   const gfDef = Schema.MATCH_DEFINITIONS.find((m) => m.id === 'GF');
   assert.equal(gfDef.roundLabel, 'Grand Final');
   assert.equal(gfDef.title, 'Grand Final');
@@ -33,9 +33,6 @@ test('P2-9: overlay topbars use Title Case, halfwidth separators, singular Grand
     assert.doesNotMatch(source, /\u3000/, `${name} should not contain fullwidth spaces`);
   }
 
-  assert.match(overlayApp, /function feature\(st, section, headline, note, song, detail = ''\)/);
-  assert.match(overlayApp, /return `\$\{top\(st, section, detail\)\}/);
-  assert.match(overlayApp, /case 'arcaea-trailer': return feature\(st, 'Preview', st\.event\.title, st\.event\.subtitle, null, 'Trailer'\);/);
   assert.match(overlayApp, /top\(st, 'Track ' \+ \(slot \+ 1\) \+ ' Result', m\.title\)/);
   for (const label of ['ACA Decision', 'Walkover', 'Tiebreak Result', 'Grand Final Totals', 'Match Result']) {
     assert.ok(overlayApp.includes(`'${label}'`), `missing Title Case label ${label}`);
@@ -60,12 +57,17 @@ test('P2-10-A & P2-10-B: upper-bracket title pills avoid .bm-detail and Plan A g
   assert.match(briefingCss, /\.rb-qual \.rb-seed-slot \{/);
 });
 
-test('P2-12: SCENES metadata matches the 22 broadcast scenes and current layouts', () => {
+test('P2-12: SCENES metadata matches the 21 broadcast scenes and omits retired arcaea-trailer', () => {
   const contentScenes = Schema.SCENES.filter((s) => s.id !== 'live');
   const liveScene = Schema.SCENES.find((s) => s.id === 'live');
   const finalStandings = Schema.SCENES.find((s) => s.id === 'final-standings');
-  assert.equal(contentScenes.length, 22);
-  assert.match(liveScene.arcaeaLayout, /all 22 broadcast scenes/);
+  assert.equal(contentScenes.length, 21);
+  assert.equal(Schema.SCENES.some((s) => s.id === 'arcaea-trailer'), false);
+  assert.match(liveScene.arcaeaLayout, /all 21 broadcast scenes/);
   assert.doesNotMatch(finalStandings.arcaeaLayout, /Official Prizes/);
   assert.match(finalStandings.arcaeaLayout, /Champion Spotlight \+ 2nd–8th Placement Board/);
+
+  assert.doesNotMatch(readRepo('public/js/scenes.js'), /arcaea-trailer/);
+  assert.doesNotMatch(readRepo('public/control/index.html'), /data-tab="trailer"/);
+  assert.doesNotMatch(readRepo('public/js/broadcast-media.js'), /trailer:/);
 });

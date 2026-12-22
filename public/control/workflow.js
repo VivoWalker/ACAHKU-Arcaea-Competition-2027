@@ -5,7 +5,7 @@ function productionStep(state) {
   const go = (label, tab) => ({ label, tab });
   const cue = (label, target, extra = {}) => ({ label, scene: target, ...extra });
   const bracket = cue('顯示對陣表', 'bracket', { stage: 'double-elimination' });
-  if (['intermission', 'arcaea-trailer', 'final-standings'].includes(scene)) return bracket;
+  if (['intermission', 'final-standings'].includes(scene)) return bracket;
   if (scene === 'rules-briefing') {
     const b = state.broadcast?.briefing;
     const plan = d?.briefingLockedPlan || b?.plan || null;
