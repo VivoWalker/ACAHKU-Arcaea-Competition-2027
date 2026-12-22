@@ -31,6 +31,12 @@
 .bm-running .bm-map path[data-to] {stroke-dasharray:1}
 .bm-node {position:absolute;transform:translateY(-50%);width:310px}
 .bm em {position:absolute;bottom:100%;left:24px;font:400 20px/26px var(--arc-font-ui);color:#33253f;white-space:nowrap;text-shadow:0 0 4px white,0 0 8px white}
+.bm-node:not(.bm-purple):not(.bm-final) > em {
+  color:#2e203b;background:rgba(252,249,255,.86);padding:0 20px;
+  text-shadow:0 1px 2px rgba(255,255,255,.75);
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);
+}
+.bm-node.bm-active:not(.bm-purple):not(.bm-final) > em {background:rgba(255,255,255,.94)}
 .bm-node.bm-purple em,.bm-final em {color:white;text-shadow:0 2px 5px #20122f;background:#352746da;padding:0 20px;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 .bm-plate {
   display:flex;align-items:center;position:relative;height:48px;isolation:isolate;
