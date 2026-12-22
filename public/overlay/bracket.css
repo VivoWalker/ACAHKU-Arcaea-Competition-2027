@@ -28,6 +28,24 @@
   background:var(--ray);transform:rotate(45deg);box-shadow:0 0 10px var(--ray);
 }
 .bm-lower {top:668px;--jewel:url('/assets/arcaea/player/rating_2.png');--ray:#f1baed}
+/* Keep routing cues distinct on both halves of the broadcast map. */
+[data-scene="bracket"] .bm-map {
+  background:linear-gradient(165deg,#faf8ff33,#f3f0ff88);
+}
+[data-scene="bracket"] .bm-map::before {
+  background:linear-gradient(#23162e44,#20122c80),var(--dusk);
+}
+[data-scene="bracket"] .bm-map path.bm-guide {
+  stroke:#554869;stroke-width:3;opacity:1;filter:none;
+}
+[data-scene="bracket"] .bm-map path.bm-guide.bm-purple {stroke:#f4ddff}
+[data-scene="bracket"] .bm-map path[data-to]:not(.bm-purple) {stroke:#24648b}
+[data-scene="bracket"] .bm-node:not(.bm-final) > em {
+  font-size:23px;font-weight:600;line-height:26px;padding-inline:16px;
+}
+[data-scene="bracket"] .bm-node.bm-purple > em {background:#241731;color:#fff}
+[data-scene="bracket"] .bm-plate span {font-weight:500}
+[data-scene="bracket"] .bm-empty {opacity:.7}
 .bm-running .bm-map path[data-to] {stroke-dasharray:1}
 .bm-node {position:absolute;transform:translateY(-50%);width:310px}
 .bm em {position:absolute;bottom:100%;left:24px;font:400 20px/26px var(--arc-font-ui);color:#33253f;white-space:nowrap;text-shadow:0 0 4px white,0 0 8px white}

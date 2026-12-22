@@ -87,7 +87,7 @@
     for (const [field, x, end, y] of [['W-R2',369,537,397],['W-F',863,1046,397],['GF',1373,1542,397],
       ['L-R2',369,433,886],['L-R3',758,822,886],['L-F',1147,1211,886]]) {
       if (links.some(link => link.field.id === field)) continue;
-      paths.push(`<path class="bm-guide" d="M${x} ${y} H${end} m-10 -7 l10 7 -10 7"/>`);
+      paths.push(`<path class="bm-guide${field.startsWith('L') ? ' bm-purple' : ''}" d="M${x} ${y} H${end} m-10 -7 l10 7 -10 7"/>`);
     }
     const nodes = st.tournament.matches.map(m => {
       if (!Object.hasOwn(positions, m.id)) return '';

@@ -175,9 +175,13 @@ test('P0-2 & P1-4: check-in badges use # everywhere except final-standings and G
   assert.match(podiumHtml, new RegExp(`<div class="award-person"><strong class="title">${esc(p0.name)}</strong></div>`));
 
   st.qualifier.tiebreaks = [{ round: st.derived.activeRound, songId: st.library[0].id, playerIds: [p0.id, p1.id, p2.id] }];
+  p0.ptt = 12.3;
+  p1.ptt = null;
   const qTbHtml = tiebreak(st, true);
   assert.match(qTbHtml, /<p class="tb-artist">/);
   assert.doesNotMatch(qTbHtml, /tb-vs/);
+  assert.match(qTbHtml, /PTT 12\.30/);
+  assert.doesNotMatch(qTbHtml, /PTT (0\.00|NaN|null)/);
   assert.match(qTbHtml, /#2/);
   assert.match(qTbHtml, /#17/);
   assert.match(qTbHtml, /#105/);
@@ -187,6 +191,8 @@ test('P0-2 & P1-4: check-in badges use # everywhere except final-standings and G
   assert.match(deTbHtml, /<p class="tb-artist">/);
   assert.match(deTbHtml, /tb-players is-duel/);
   assert.match(deTbHtml, /<span class="tb-vs">VS<\/span>/);
+  assert.match(deTbHtml, /de-badge side-1/);
+  assert.match(deTbHtml, /PTT 12\.30/);
   assert.match(deTbHtml, /#2/);
   assert.match(deTbHtml, /#105/);
 });

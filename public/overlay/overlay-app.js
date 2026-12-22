@@ -70,9 +70,15 @@
     const duel = !qualifier && competitors.length === 2;
     const section = qualifier ? 'Qualifiers · ' + rounds[round] : 'Tiebreak';
     const detail = qualifier ? 'Tiebreak' : m.title;
-    const playersHtml = competitors.length
-      ? `<div class="tb-players${duel ? ' is-duel' : ''}">${competitors.map((p, i) => `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}<div class="tb-player${duel ? ' side-' + i : ''}"><b class="tb-badge"><span>${esc(checkIn(p))}</span></b>${title(p.name)}</div>`).join('')}</div>`
-      : '';
+    const playersHtml = competitors.map((p, i) => {
+      const side = duel ? ' side-' + i : '';
+      const potential = ptt(p);
+      return `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}
+        <div class="tb-player${side}">
+          <div class="de-badge${side}"><span>${esc(checkIn(p))}</span></div>
+          <div class="tb-info">${title(p.name)}${potential ? '<p>' + esc(potential) + '</p>' : ''}</div>
+        </div>`;
+    }).join('');
     return `${top(st, section, detail)}
       <section class="feature tiebreak-feature">
         ${song ? art(song) : '<div class="orb"><i></i></div>'}
@@ -81,8 +87,8 @@
           ${title(song?.title || 'Tiebreak draw')}
           ${song?.artist ? `<p class="tb-artist">${esc(song.artist)}</p>` : ''}
           <div class="rule"></div>
-          ${playersHtml}
         </div>
+        ${playersHtml ? `<div class="tb-players${duel ? ' is-duel' : ''}">${playersHtml}</div>` : ''}
       </section>`;
   }
 
@@ -597,7 +603,7 @@
       '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
       '.results :is(.identity-badge span,.identity .title), ' +
-      '.tiebreak-feature :is(.tb-badge span,.tb-player .title,.feature-copy > .title,.tb-artist), ' +
+      '.tiebreak-feature :is(.de-badge span,.tb-player .title,.feature-copy > .title,.tb-artist), ' +
       '.gf-reveal :is(.gf-copy > .title,.gf-artist), ' +
       '.selection :is(.title,p,.draw-player span,.draw-status b span,.draw-lock span,.draw-spec > span), ' +
       '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
@@ -626,7 +632,7 @@
         return 28;
       }
       const min = el.closest('.link-gap') ? 14
-        : el.matches('.draw-status b span, .identity-badge span, .tb-badge span') ? 14
+        : el.matches('.draw-status b span, .identity-badge span, .tiebreak-feature .de-badge span') ? 14
         : el.matches('.total-player b span') ? 18
         : el.closest('.qw-upnext-row') ? 28
         : el.matches('.qw-track-meta p') ? 17
