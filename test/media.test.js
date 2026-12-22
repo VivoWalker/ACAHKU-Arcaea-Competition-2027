@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import { writeFile, readFile, mkdir, mkdtemp, rm, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import path from 'node:path';
+import { createTournamentStore } from '../lib/store.js';
 import { createApp } from '../server.js';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildPublicState } from '../lib/tournament-engine.js';
@@ -110,22 +111,34 @@ test('grand-final video cue clears without a client and an interrupted cue canno
   assert.equal(server.store.getState().broadcast.mediaCue, undefined);
 });
 
-test('validateImport migrates legacy arcaea-trailer snapshots cleanly', () => {
-  const legacy = createDefaultArcaeaState({ scene: 'arcaea-trailer' });
-  legacy.broadcast.media = {
-    ...legacy.broadcast.media,
-    trailer: { path: '/assets/intermission/trailer.webm', duration: 12 },
-  };
-  legacy.broadcast.mediaCue = {
-    scene: 'arcaea-trailer',
-    startedAt: 1000,
-    path: '/assets/intermission/trailer.webm',
-    duration: 12,
-  };
-  const migrated = validateImport(legacy);
-  assert.equal(migrated.scene, 'intermission');
-  assert.equal(migrated.broadcast.media.trailer, undefined);
-  assert.equal(migrated.broadcast.mediaCue, undefined);
+test('retired trailer snapshots cannot replace the primary state or trigger a rollback', async t => {
+  const old = 'arcaea-trailer';
+  const legacy = createDefaultArcaeaState({ scene: old });
+  const clip = { path: '/assets/intermission/trailer.webm', duration: 12 };
+  const current = createDefaultArcaeaState();
+  for (const snapshot of [legacy,
+    { ...current, broadcast: { ...current.broadcast, media: { trailer: clip } } },
+    { ...current, broadcast: { ...current.broadcast, mediaCue: { ...clip, scene: old, startedAt: 1000 } } },
+  ]) assert.throws(() => validateImport(snapshot), /retired trailer/);
+
+  const dataDir = await mkdtemp(path.join(tmpdir(), 'retired-scene-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const primary = path.join(dataDir, 'tournament-state.json');
+  await writeFile(primary, JSON.stringify(legacy));
+  await mkdir(path.join(dataDir, 'backups'));
+  await writeFile(path.join(dataDir, 'backups', 'state-1-1.json'), JSON.stringify(current));
+  assert.throws(() => createTournamentStore({ dataDir }), /retired trailer/);
+  assert.equal(await readFile(primary, 'utf8'), JSON.stringify(legacy));
+  assert.deepEqual((await readdir(dataDir)).sort(), ['backups', 'tournament-state.json']);
+});
+
+test('restored Grand Final uses current labels without modifying saved results', () => {
+  const state = createDefaultArcaeaState();
+  const gf = state.tournament.matches.find(m => m.id === 'GF');
+  const expected = structuredClone(gf);
+  gf.title = gf.roundLabel = 'Grand Finals';
+  assert.deepEqual(validateImport(state).tournament.matches.find(m => m.id === 'GF'), expected);
+  assert.equal(gf.title, 'Grand Finals');
 });
 
 test('program audio assets are served with browser-decodable media types', async (t) => {

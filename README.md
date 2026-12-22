@@ -21,6 +21,7 @@ Environment variables:
 - `HOST` (default `127.0.0.1`): Set to your LAN IP when connecting OBS Studio or tablets (e.g., `/scorekeeper/`, `/host/`) from another device.
 - `PORT` (default `3000`): HTTP server port.
 - `DATA_DIR` (default `./data`): Directory for atomic state persistence (`tournament-state.json`) and rolling backups (`data/backups/`).
+  Snapshots containing the retired trailer scene, cue or media slot are unsupported. If the primary file contains one, startup stops without rolling back. Keep the original directory intact and use a fresh `DATA_DIR` for a new event.
 
 ---
 

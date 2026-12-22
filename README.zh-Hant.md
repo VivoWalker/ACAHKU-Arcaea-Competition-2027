@@ -30,6 +30,7 @@ npm start
 - `HOST`（預設 `127.0.0.1`）：當 OBS Studio 或平板端（`/scorekeeper/`、`/host/`）從同區網另一部裝置連線時，設為本機區網 IP。
 - `PORT`（預設 `3000`）：HTTP 伺服器連接埠。
 - `DATA_DIR`（預設 `./data`）：原子寫盤狀態檔（`tournament-state.json`）與滾動備份目錄（`data/backups/`）。
+  不再支援含舊預告場景、播放指令或媒體欄位的存檔。若主存檔含有上述內容，系統會停止啟動，避免自動回滾。請保留原目錄，使用新的 `DATA_DIR` 開始新賽事。
 
 ---
 
