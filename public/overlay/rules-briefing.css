@@ -115,7 +115,15 @@
 .rb-qual .qs-player .title {font-size:30px}
 .rb-qual .qs-cut {position:absolute;top:535px;width:1380px}
 .rb-qual .rb-seeds {position:absolute;left:1500px;top:231px;width:350px}
-.rb-qual .rb-seed {height:93px}
+.rb-qual .rb-seed-slots {position:absolute;inset:0;pointer-events:none}
+.rb-qual .rb-seed-slot {
+  display:flex;align-items:center;justify-content:space-between;padding:0 26px;
+  height:93px;box-sizing:border-box;background:rgba(255,255,255,.36);
+  border:1px dashed rgba(132,98,162,.34);border-bottom:2px solid rgba(200,179,214,.48);
+  font-size:30px;color:rgba(16,97,131,.46);
+}
+.rb-qual .rb-seed-slot span {color:rgba(54,40,67,.32);font-weight:400}
+.rb-qual .rb-seed {position:relative;z-index:1;height:93px}
 .rb-tracks {position:absolute;top:75px;left:70px;display:flex;gap:28px;width:1780px}
 .rb-tracks>div {display:flex;width:574px;align-items:center;gap:16px}
 .rb-tracks .jacket {width:76px;height:76px}

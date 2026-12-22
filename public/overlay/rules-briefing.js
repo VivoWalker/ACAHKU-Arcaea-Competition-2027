@@ -176,7 +176,7 @@ window.RulesBriefing = (function () {
       <div class="rb-labels"><h2 class="bm-heading"></h2><h2 class="bm-heading"></h2></div>
       ${ctx.board.cutoffLine()}${split ? ctx.board.cutoffLine() : ''}
       ${rows.map((r,i) => boardRow(ctx,r,i+1)).join('')}
-      <div class="rb-seeds">${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed">S${r.seed}<b>${ctx.esc(r.name)}</b></div>`).join('')}</div>
+      <div class="rb-seeds">${split ? '' : `<div class="rb-seed-slots" aria-hidden="true">${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed-slot">S${r.seed}<span>—</span></div>`).join('')}</div>`}${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed">S${r.seed}<b>${ctx.esc(r.name)}</b></div>`).join('')}</div>
     </div>`;
   }
 
@@ -191,7 +191,7 @@ window.RulesBriefing = (function () {
     labels[0].textContent = split ? (group < .5 ? 'Call Order' : 'Odd · Group A') : (fresh < .5 ? 'Stage 1' : 'Revival');
     labels[1].textContent = split ? 'Even · Group B' : 'Top 8';
     show(labels[0],enter*Math.abs(1-2*(split ? group : fresh)));
-    show(labels[1],split ? group : seeds);
+    show(labels[1],split ? group : enter*lerp(.48,1,seeds));
     root.querySelectorAll('.rb-tracks').forEach((el,i) => show(el,split ? phase(clock,3) : i ? fresh : enter*(1-fresh),i ? 24*(1-fresh) : 0));
     root.querySelectorAll('.qs-cut').forEach((el,i) => {
       const p = split ? phase(clock,4)*(1-seeds) : group*(1-phase(clock,4,0,.4))+phase(clock,6,.59,.68);
@@ -251,10 +251,12 @@ window.RulesBriefing = (function () {
       el.style.setProperty('--qualified',advance ? highlight : 0);
       el.style.setProperty('--tied',out ? highlight : 0);
     });
+    const seedSlots = root.querySelectorAll('.rb-seed-slot');
     root.querySelectorAll('.rb-seed').forEach((el,i) => {
       const offset = (i%4)*.10;
       const p = split ? 0 : phase(clock, i < 4 ? 3 : 7, offset, .7+offset);
       show(el,p,18*(1-p));
+      if (seedSlots[i]) seedSlots[i].style.opacity = String(split ? 0 : enter * (1 - p));
     });
     if (split) {
       labels[0].style.transform = `translateX(${465*(1-group)}px)`;
