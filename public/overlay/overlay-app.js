@@ -41,28 +41,22 @@
     return window.StandbyScene.render(pause);
   }
 
-  function feature(st, section, headline, note, song) {
-    return `${top(st, section)}
-      <section class="feature">
-        ${song ? art(song) : '<div class="orb"><i></i></div>'}
-        <div class="feature-copy">
-          ${song ? matchLevel(song) : ''}
-          ${title(headline)}
-          <div class="rule"></div>
-          <p>${esc(note)}</p>
-        </div>
-      </section>`;
-  }
+  const DEFAULT_PROCESSING_MESSAGES = new Set([
+    '',
+    'Verifying LinkPlay Results & Calculating Scores...',
+    '统计中',
+    '統計中',
+    'Calculating Scores',
+  ]);
 
   function scoreCheck(st, qualifier) {
-    const section = qualifier ? 'Qualifier Round' : 'Double Elimination';
+    const section = qualifier ? 'Qualifiers' : 'Double Elimination';
     const detail = qualifier ? st.derived.linkPlayGroups[st.qualifier.currentGroupIndex]?.label : match(st).title;
-    const message = st.broadcast.processingMessage?.trim();
-    const legacyDefault = 'Verifying LinkPlay Results & Calculating Scores...';
-    const custom = message && message !== legacyDefault && message !== '统计中';
+    const message = st.broadcast.processingMessage?.trim() || '';
+    const custom = !DEFAULT_PROCESSING_MESSAGES.has(message);
     return `<div class="score-check">
       ${top(st, section, detail)}
-      <p>${custom ? esc(message) : '统计中<small lang="en">Calculating Scores</small>'}</p>
+      <p>${custom ? esc(message) : 'Calculating Scores'}</p>
       <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>`;
   }
@@ -72,10 +66,30 @@
     const m = match(st);
     const tb = qualifier ? st.qualifier.tiebreaks.findLast((t) => t.round === round) : m.tiebreaks.at(-1);
     const song = chart(st, tb?.songId);
-    const names = (qualifier ? tb?.playerIds || [] : m.players).map((id) => player(st, id)?.name).filter(Boolean);
-    const section = qualifier ? 'Qualifiers  /  ' + rounds[round] : m.title;
-    return feature(st, section + '  /  Tiebreak', song?.title || 'Tiebreak draw',
-      [song?.artist, names.join('   /   ')].filter(Boolean).join('   ·   '), song);
+    const competitors = (qualifier ? tb?.playerIds || [] : m.players).map((id) => player(st, id)).filter(Boolean);
+    const duel = !qualifier && competitors.length === 2;
+    const section = qualifier ? 'Qualifiers · ' + rounds[round] : 'Tiebreak';
+    const detail = qualifier ? 'Tiebreak' : m.title;
+    const playersHtml = competitors.map((p, i) => {
+      const side = duel ? ' side-' + i : '';
+      const potential = ptt(p);
+      return `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}
+        <div class="tb-player${side}">
+          <div class="de-badge${side}"><span>${esc(checkIn(p))}</span></div>
+          <div class="tb-info">${title(p.name)}${potential ? '<p>' + esc(potential) + '</p>' : ''}</div>
+        </div>`;
+    }).join('');
+    return `${top(st, section, detail)}
+      <section class="feature tiebreak-feature">
+        ${song ? art(song) : '<div class="orb"><i></i></div>'}
+        <div class="feature-copy">
+          ${song ? matchLevel(song) : ''}
+          ${title(song?.title || 'Tiebreak draw')}
+          ${song?.artist ? `<p class="tb-artist">${esc(song.artist)}</p>` : ''}
+          <div class="rule"></div>
+        </div>
+        ${playersHtml ? `<div class="tb-players${duel ? ' is-duel' : ''}">${playersHtml}</div>` : ''}
+      </section>`;
   }
 
   function qualifierInfo(st) {
@@ -172,7 +186,7 @@
     }).join('');
     return `<div class="link-match qualifier-lanes ${areas.length === 2 ? 'pair' : ''} ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
       ${window.StudioCapture.apertures(st, 'qualifier')}
-      ${matchHeader(st, 'Qualifiers　·　' + rounds[round] + '　·　' + group.label, slot)}
+      ${matchHeader(st, 'Qualifiers · ' + rounds[round] + ' · ' + group.label, slot)}
       ${players}
       ${matchTrack(songs[slot], slot)}
     </div>`;
@@ -226,14 +240,17 @@
         <strong class="title de-stage-title">${locked ? 'Secret Track' : 'Pending'}</strong>`;
     }
     const artist = song.artist ? `<p class="de-stage-artist">${esc(song.artist)}</p>` : '';
+    const levelHtml = matchLevel(song);
+    const level = levelHtml ? `<div class="de-stage-level">${levelHtml}</div>` : '';
     const bpmText = song.bpm != null ? String(song.bpm).trim() : '';
     const hasBpm = bpmText !== '' && bpmText !== '—';
     const hasNotes = song.totalNotes != null && Number.isFinite(Number(song.totalNotes)) && Number(song.totalNotes) > 0;
     const spec = hasBpm || hasNotes
       ? `<div class="de-stage-spec">${hasBpm ? `<span>BPM ${esc(bpmText)}</span>` : ''}${hasNotes ? `<span>${esc(song.totalNotes)} NOTES</span>` : ''}</div>`
       : '';
+    const bar = level || spec ? `<div class="de-stage-bar">${level}${spec}</div>` : '';
     return `<div class="de-jacket-frame"><img class="de-jacket-img" alt="" src="${esc(song.art || '/assets/placeholders/jacket-conflict.svg')}"></div>
-      <strong class="title de-stage-title">${esc(song.title)}</strong>${artist}${spec}`;
+      <strong class="title de-stage-title">${esc(song.title)}</strong>${artist}${bar}`;
   }
 
   function lobbyRowInnerHtml(st, m, song, i) {
@@ -566,7 +583,7 @@
   }
 
   function matchTrack(s, slot) {
-    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret track' : 'Pending track'}</footer>`;
+    if (!s) return `<footer class="match-track pending">${slot === 2 ? 'Secret Track' : 'Pending track'}</footer>`;
     return `<footer class="match-track">
       <div>${title(s.title)}<p>${esc(s.artist)}</p></div>
       ${art(s)}
@@ -584,8 +601,11 @@
     const labels = [...viewport.querySelectorAll(
       '.awards .title, .arc-topbar > *, ' +
       '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
-      '.match-track :is(.title,p,strong), .totals :is(.title,p), ' +
-      '.selection :is(.title,p,.draw-player span,.draw-lock span,.draw-spec > span), ' +
+      '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
+      '.results :is(.identity-badge span,.identity .title), ' +
+      '.tiebreak-feature :is(.de-badge span,.tb-player .title,.feature-copy > .title,.tb-artist), ' +
+      '.gf-reveal :is(.gf-copy > .title,.gf-artist), ' +
+      '.selection :is(.title,p,.draw-player span,.draw-status b span,.draw-lock span,.draw-spec > span), ' +
       '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
     )];
     // Measure names at their destination size, never halfway through the CSS transition.
@@ -612,10 +632,15 @@
         return 28;
       }
       const min = el.closest('.link-gap') ? 14
+        : el.matches('.draw-status b span, .identity-badge span, .tiebreak-feature .de-badge span') ? 14
+        : el.matches('.total-player b span') ? 18
         : el.closest('.qw-upnext-row') ? 28
         : el.matches('.qw-track-meta p') ? 17
         : el.closest('.qw-track-meta') ? 20
         : el.closest('.draw-player') ? 18
+        : el.matches('.results .identity .title') ? 24
+        : el.matches('.tiebreak-feature .feature-copy > .title, .gf-reveal .gf-copy > .title') ? 42
+        : el.matches('.tiebreak-feature .tb-player .title, .gf-reveal .gf-artist') ? 22
         : el.matches('.de-player-name') ? 32
         : el.matches('.de-badge span') ? 20
         : el.matches('.de-row-source') ? 18
@@ -686,7 +711,7 @@
       const pick = s ? picks.indexOf(s.id) : -1;
       const side = ban >= 0 ? ban : pick;
       const status = ban >= 0 ? 'BAN' : pick >= 0 ? 'PICK' : '';
-      const badge = m.isGrandFinal ? 'A' + (side + 1) : player(st, m.players[side])?.checkInNo ?? '—';
+      const badge = m.isGrandFinal ? 'A' + (side + 1) : checkIn(player(st, m.players[side]));
       const focused = s && !spin && active === s;
       return `<button class="draw-card ${ban >= 0 ? 'banned' : ''} ${focused ? 'focused' : ''}"
         data-song-id="${esc(s?.id || '')}" ${spin || !s ? 'disabled' : ''}>
@@ -694,18 +719,18 @@
         <div class="draw-art">${s ? art(s) : '◇'}</div>
         <div>${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p></div>
         ${compactLevel(s)}
-        ${status ? `<div class="draw-status side-${side}"><b>${esc(badge)}</b>${status}</div>` : '<div class="draw-blank"></div>'}
+        ${status ? `<div class="draw-status side-${side}"><b><span>${esc(badge)}</span></b>${status}</div>` : '<div class="draw-blank"></div>'}
       </button>`;
     };
     const playerPanel = (id, i) => {
       const p = player(st, id);
       if (m.isGrandFinal) return `<div class="draw-player side-${i}">
-        <b><span>${esc(p?.checkInNo ?? '—')}</span></b><div>${title(p?.name || 'TBD')}</div>
+        <b><span>${esc(checkIn(p))}</span></b><div>${title(p?.name || 'TBD')}</div>
       </div>`;
       const picked = chart(st, picks[i]);
       const ban = chart(st, bans[i])?.title || (sel.banDecided?.[i] ? 'Pass' : '—');
       return `<div class="draw-player side-${i}">
-        <b><span>${esc(p?.checkInNo ?? '—')}</span></b>
+        <b><span>${esc(checkIn(p))}</span></b>
         <div>${title(p?.name || 'TBD')}
           <div><small>BAN</small><span>${esc(ban)}</span></div>
           <div><small>PICK</small><span>${esc(picked?.title || '—')}</span></div>
@@ -730,9 +755,9 @@
         </footer>`}
         ${lineup ? `<div class="draw-lineup${audienceOnly ? ' audience-pair' : m.isGrandFinal ? ' final-lineup' : ''}">${tracks.map((_, i) => {
           const s = songAt(st, m, i);
-          if (i === 2 && !s) return `<div class="draw-secret"><small>Track 03　·　Host</small>
+          if (i === 2 && !s) return `<div class="draw-secret"><small>Track 03 · Host</small>
             <div class="jacket draw-lock"><b></b></div>${title('Secret Track')}</div>`;
-          return `<div><small>Track 0${i + 1}　·　${m.isGrandFinal && i < 2 ? 'Audience Pick' : esc(source(st, m, i))}</small>${art(s)}
+          return `<div><small>Track 0${i + 1} · ${m.isGrandFinal && i < 2 ? 'Audience Pick' : esc(source(st, m, i))}</small>${art(s)}
             ${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p>${matchLevel(s)}</div>`;
         }).join('')}</div>` : ''}
       </section>`;
@@ -814,13 +839,15 @@
         ? `<small aria-label="Shiny PURE">+${esc(j.shinyPure)}</small>` : '';
       return `<b>${esc(j[key])}</b>${shiny}`;
     };
-    const track = s?.title || (slot === 2 ? 'Secret track' : 'Pending');
-    return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
+    const track = s?.title || (slot === 2 ? 'Secret Track' : 'Pending');
+    return `${top(st, 'Track ' + (slot + 1) + ' Result', m.title)}
       <section class="results">
         <div class="result-song">${title(track)}<p>${esc(s?.artist || '')}</p></div>
         <div class="result-art">
           <p>${matchLevel(s)}</p>
-          ${s ? art(s) : '<div class="secret">?</div>'}
+          ${s ? art(s) : slot === 2
+            ? '<div class="secret is-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div>'
+            : '<div class="secret">?</div>'}
           <div class="judgements">
             ${['pure', 'far', 'lost'].map(key => `
               <div data-judgement="${key}"><div>${count(0, key)}</div><span>${key.toUpperCase()}</span><div>${count(1, key)}</div></div>
@@ -844,7 +871,7 @@
               : clear?.label || '';
             return `<article class="result${ready && diff > 0 ? ' leading' : ''}">
               <div class="identity">
-                ${p?.checkInNo != null ? `<span>#${esc(p.checkInNo)}</span>` : ''}
+                ${p?.checkInNo != null ? `<b class="identity-badge"><span>#${esc(p.checkInNo)}</span></b>` : ''}
                 ${title(p?.name || 'TBD')}
               </div>
               <div class="clear" data-clear="${clear?.code || ''}">${banner}</div>
@@ -862,9 +889,9 @@
   function totals(st, final = false) {
     const m = match(st, final ? 'GF' : undefined);
     const ev = st.derived.matchEvaluations[m.id];
-    const status = ev.reason === 'aca-decision' ? 'ACA decision' : m.forfeitWinner ? 'Walkover'
-      : ev.tiebreakRequired ? 'Tiebreak' : ev.reason === 'tiebreak' ? 'Tiebreak result'
-      : final ? 'Grand Final totals' : 'Match result';
+    const status = ev.reason === 'aca-decision' ? 'ACA Decision' : m.forfeitWinner ? 'Walkover'
+      : ev.tiebreakRequired ? 'Tiebreak' : ev.reason === 'tiebreak' ? 'Tiebreak Result'
+      : final ? 'Grand Final Totals' : 'Match Result';
     const values = [ev.p1Total, ev.p2Total];
     const paired = m.scores[0].every((v, i) => (v == null) === (m.scores[1][i] == null));
     const played = m.scores[0].filter(Number.isFinite).length;
@@ -881,11 +908,19 @@
           ${m.players.map((id, i) => {
             const p = player(st, id);
             const won = ev.winner === 'p' + (i + 1);
-            const diff = paired && played && !m.forfeitWinner ? R.formatScoreDiff(values[i] - values[1 - i]) : '—';
-            const label = won ? 'Winner' : m.forfeitWinner ? 'Forfeit' : ev.tiebreakRequired ? 'Tie' : ev.winner ? 'Defeat' : 'Pending';
-            return `<article class="result${won ? ' leading' : ''}">
+            const hasProvisionalDiff = !ev.winner && !m.forfeitWinner && !ev.tiebreakRequired && paired && played > 0;
+            const delta = values[i] - values[1 - i];
+            const provisionalLead = hasProvisionalDiff && delta > 0;
+            const diff = paired && played && !m.forfeitWinner ? R.formatScoreDiff(delta) : '—';
+            const label = won ? 'Winner'
+              : m.forfeitWinner ? 'Forfeit'
+              : ev.tiebreakRequired ? 'Tie'
+              : ev.winner ? 'Defeat'
+              : hasProvisionalDiff ? (delta === 0 ? 'Tie' : delta > 0 ? 'Leading' : 'Behind')
+              : 'Pending';
+            return `<article class="result${won ? ' leading' : provisionalLead ? ' provisional-leading' : ''}">
               <div class="total-player">
-                <b>${esc(p?.checkInNo ?? '—')}</b>
+                <b><span>${esc(checkIn(p))}</span></b>
                 <div>${title(p?.name || 'TBD')}<p>${ptt(p)}</p></div>
               </div>
               <div class="result-line">
@@ -903,9 +938,11 @@
             return `<div>
               ${trackScore(m.scores[0][i])}
               <div class="track-info">
-                ${s ? art(s) : '<div class="secret">?</div>'}
+                ${s ? art(s) : i === 2
+                  ? '<div class="secret is-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div>'
+                  : '<div class="secret">?</div>'}
                 <div><div class="track-meta">Track ${i + 1}</div>
-                  ${title(s?.title || (i === 2 ? 'Secret track' : 'Pending'))}
+                  ${title(s?.title || (i === 2 ? 'Secret Track' : 'Pending'))}
                   <p>${esc(s?.artist || '')}</p>
                 </div>
                 ${matchLevel(s)}
@@ -928,7 +965,7 @@
     const standings = st.derived.finalStandings;
     const person = entry => {
       const p = entry && player(st, entry.playerId);
-      return `<div class="award-person">${p ? `<b>${esc(checkIn(p))}</b>` : ''}${title(p?.name || 'TBD')}</div>`;
+      return `<div class="award-person">${title(p?.name || 'TBD')}</div>`;
     };
     const group = (place, count) => {
       const rows = standings.filter(row => row.place === place);
@@ -951,11 +988,35 @@
       </section>`;
   }
 
+  function grandFinalReveal(st) {
+    const song = songAt(st, match(st, 'GF'), 2);
+    const bpmText = song?.bpm != null ? String(song.bpm).trim() : '';
+    const hasBpm = bpmText !== '' && bpmText !== '—';
+    const hasNotes = song?.totalNotes != null && Number.isFinite(Number(song.totalNotes)) && Number(song.totalNotes) > 0;
+    const spec = song && (hasBpm || hasNotes)
+      ? `<div class="gf-spec">${hasBpm ? `<span>BPM ${esc(bpmText)}</span>` : ''}${hasNotes ? `<span>${esc(song.totalNotes)} NOTES</span>` : ''}</div>`
+      : '';
+    const media = song
+      ? `<div class="gf-jacket-frame">${art(song)}</div>`
+      : '<div class="gf-jacket-frame"><div class="gf-locked" aria-hidden="true"><img src="/assets/arcaea/song-select/song_cell_lock.png" alt=""></div></div>';
+    return `${top(st, 'Grand Final', '', 2)}
+      <section class="feature gf-reveal">
+        <div class="gf-kicker">FINAL TRACK · HOST SELECTION</div>
+        <div class="gf-jacket-stage">${media}</div>
+        <div class="feature-copy gf-copy">
+          ${song ? matchLevel(song) : ''}
+          ${title(song?.title || 'Secret Track')}
+          <p class="gf-artist">${esc(song?.artist || 'Host Selection')}</p>
+          <div class="rule"></div>
+          ${spec}
+        </div>
+      </section>`;
+  }
+
   function sceneHtml(st, scene) {
     switch (scene) {
       case 'rules-briefing': return rulesBriefing(st);
       case 'intermission': return standby(st, true);
-      case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle);
       case 'qualifier-standings': return standings(st);
       case 'qualifier-waiting': return qualifierWaiting(st);
       case 'qualifier-match': return qualifierMatch(st);
@@ -972,10 +1033,7 @@
       case 'song-vote':
       case 'grand-final-announcement': return selection(st, true);
       case 'grand-final-totals': return totals(st, true);
-      case 'grand-final-video': {
-        const song = songAt(st, match(st, 'GF'), 2);
-        return feature(st, 'Grand Final', song?.title || 'Secret track', song?.artist || 'Host selection', song);
-      }
+      case 'grand-final-video': return grandFinalReveal(st);
       case 'final-standings': return podium(st);
       default: return standby(st);
     }

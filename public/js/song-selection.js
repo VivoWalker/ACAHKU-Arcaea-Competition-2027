@@ -87,6 +87,15 @@
         </div>
         <button type="submit" class="btn primary"${locked || (manual && finishedPair) ? ' disabled' : ''}>${manual ? 'Announce Track 1 & 2' : final ? 'Save audience picks' : ['Confirm P1 Ban', 'Confirm P2 Ban', 'Confirm P1 Pick', 'Confirm P2 Pick', 'Save changes'][step]}</button>
       </form>` : ''}
+      ${!final && sel.hostPick && !sel.hostRevealed ? (playing
+        ? '<p>Reveal video playing on air. Use Skip video to reveal immediately.</p>'
+        : !onAir && step >= 2
+          ? '<p>P2 Pick saves privately. Put this match on Song Selection, then click Reveal.</p>'
+        : !picks.every(Boolean) && step >= 2
+          ? '<p>Confirming P2 Pick automatically reveals the host track on air (and plays its reveal video when bound).</p>'
+          : picks.every(Boolean)
+            ? '<p>Host track not yet revealed. Click Reveal to play its reveal video and unlock match play.</p>'
+            : '') : ''}
       ${final && picks.every(Boolean) && !sel.hostRevealed ? `<p>${!finishedPair ? 'Track 3 stays hidden until both players finish Tracks 1 and 2.' :
         !readyToReveal ? 'Control: show the Track 3 announcement after the two-track totals.' : 'Confirm both players are back in the Spectator Room before revealing Track 3.'}</p>` : ''}
       ${final ? hostField : ''}

@@ -72,10 +72,14 @@ test('HTTP routes, static assets, security traversal, SSE live push, and disk pe
   const scoring = await (await fetch(base + '/api/state?role=scorekeeper', { headers: scorekeeper })).json();
   const opM1 = opInit.tournament.matches.find((m) => m.id === 'W-R1-M1');
   const pubM1 = pubInit.tournament.matches.find((m) => m.id === 'W-R1-M1');
+  const opM2 = opInit.tournament.matches.find((m) => m.id === 'W-R1-M2');
+  const pubM2 = pubInit.tournament.matches.find((m) => m.id === 'W-R1-M2');
   assert.equal(opM1.songSelection.hostPick, 'host-1');
-  assert.equal(pubM1.songSelection.hostPick, null);
-  assert.equal(pubM1.hostPickStatus, 'designated-hidden');
-  assert.equal(scoring.tournament.matches.find((m) => m.id === 'W-R1-M1').songs[2], null);
+  assert.equal(pubM1.songs[2], 'host-1');
+  assert.equal(opM2.songSelection.hostPick, 'host-2');
+  assert.equal(pubM2.songSelection.hostPick, null);
+  assert.equal(pubM2.hostPickStatus, 'designated-hidden');
+  assert.equal(scoring.tournament.matches.find((m) => m.id === 'W-R1-M2').songs[2], null);
 
   // 4. Connect SSE client and verify real-time push on POST /api/actions
   const sseRes = await fetch(base + '/api/events', { signal: sseAbort.signal });
@@ -101,7 +105,8 @@ test('HTTP routes, static assets, security traversal, SSE live push, and disk pe
 
   const firstEvent = await readNextEvent();
   assert.equal(firstEvent.scene, 'double-elimination-match');
-  assert.equal(firstEvent.tournament.matches.find((m) => m.id === 'W-R1-M1').songs[2], null);
+  assert.equal(firstEvent.tournament.matches.find((m) => m.id === 'W-R1-M1').songs[2], 'host-1');
+  assert.equal(firstEvent.tournament.matches.find((m) => m.id === 'W-R1-M2').songs[2], null);
 
   const actRes = await post(base, control, 'set-scene', { scene: 'bracket' });
   assert.equal(actRes.status, 200);

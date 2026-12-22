@@ -31,7 +31,7 @@ window.SongVote = (() => {
     clearInterval(clock);
     if (v.phase==='Manual') {
       if (root.querySelector('.sv-counting')) return;
-      root.innerHTML=top(st,'Grand Final / Song Vote','In-Person')+`
+      root.innerHTML=top(st,'Grand Final · Song Vote','In-Person')+`
         <div class="sv-standby sv-counting score-check">
           <p>Counting in-person votes</p>
           <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -39,7 +39,7 @@ window.SongVote = (() => {
       return;
     }
     if (!ids.length) {
-      root.innerHTML=top(st,'Grand Final / Song Vote','Standby')+`
+      root.innerHTML=top(st,'Grand Final · Song Vote','Standby')+`
         <div class="sv-standby score-check">
           <p>Waiting for voting to open</p>
           <div class="check-pulse" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -48,7 +48,7 @@ window.SongVote = (() => {
     }
     let board=root.querySelector('.sv');
     if (!board || board.dataset.pool!==JSON.stringify(ids) || (board.hasTally && !v.rows)) {
-      root.innerHTML=top(st,'Grand Final / Song Vote')+`
+      root.innerHTML=top(st,'Grand Final · Song Vote')+`
         <section class="sv">
           <div class="sv-head"><h1>Live Voting</h1><i></i>
             <div class="sv-legend"><div>In-Person <b>100%</b></div></div>

@@ -146,7 +146,7 @@
       upNextKey,
       tracksKey,
       rightKey,
-      topSection: 'Qualifiers　·　' + (ctx.rounds[round] || round),
+      topSection: 'Qualifiers · ' + (ctx.rounds[round] || round),
       topDetail: group?.label || 'Link Play',
     };
   }

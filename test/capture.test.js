@@ -25,6 +25,9 @@ test('OBS checks are scoped to the active players and layout, and source names s
   state = act(state, 'confirm-sources');
   assert.equal(status(state).confirmedAt, 12345);
   assert.doesNotMatch(JSON.stringify(buildPublicState(state)), /Private left/);
+  assert.throws(() => act(state, 'select-match', { matchId: 'W-R1-M2' }), /Reveal the host track/);
+  state = act(state, 'set-scene', { scene: 'bracket' });
+  assert.equal(status(state).confirmedAt, 12345);
   state = act(state, 'select-match', { matchId: 'W-R1-M2' });
   assert.equal(status(state).confirmedAt, null);
   assert.throws(() => act(state, 'confirm-sources', { signature }), /changed/);

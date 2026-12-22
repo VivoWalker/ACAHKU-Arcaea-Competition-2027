@@ -2,7 +2,6 @@
   'use strict';
 
   const slots = {
-    trailer: ['Arcaea trailer', 'arcaea-trailer', 'assets/intermission/trailer.mp4'],
     intermission: ['Intermission loop', 'intermission', 'assets/intermission/loop.webm'],
     final: ['Grand Final reveal', 'grand-final-video', 'assets/finale/reveal.mp4'],
     reveals: ['Secret Track video', null, 'assets/finale/secret-01.webm'],
@@ -38,7 +37,7 @@
         <button type="button" class="btn" data-upload>Upload &amp; save</button>
         <input hidden type="file" name="file" accept="${scene || key === 'reveals' ? '.mp4,.webm' : '.mp3,.wav,.ogg,.m4a'}">
         ${scene ? `<button type="button" class="btn primary" data-media-play="${scene}"${clip ? '' : ' disabled'}>${onAir ? 'Replay' : 'Play on air'}</button>` : ''}
-        ${onAir ? `<button type="button" class="btn" data-media-stop>${key === 'trailer' ? 'Back to intermission' : 'Stop video'}</button>` : ''}
+        ${onAir ? `<button type="button" class="btn" data-media-stop>Stop video</button>` : ''}
       </div>
       <output role="status"></output>
     </form>` + (key === 'songs' ? render(state, 'bgm') : '');
@@ -124,7 +123,7 @@
       const play = form.querySelector('[data-media-play]');
       if (play) play.onclick = () => post('set-scene', { scene: play.dataset.mediaPlay });
       const stop = form.querySelector('[data-media-stop]');
-      if (stop) stop.onclick = () => post('set-scene', { scene: key === 'trailer' ? 'intermission' : slots[key][1], noMedia: key !== 'trailer' });
+      if (stop) stop.onclick = () => post('set-scene', { scene: slots[key][1], noMedia: true });
     }
   }
 

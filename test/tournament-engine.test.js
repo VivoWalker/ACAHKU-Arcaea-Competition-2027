@@ -310,27 +310,43 @@ test('8-song draw, Ban/Pick validation, and Host Secret 3rd Song public redactio
     /banned/i
   );
 
-  // Valid picks + secret host 3rd track
+  // After P1 Pick only, hostPick & songs[2] remain hidden on public state
   state = applyAction(state, {
     type: 'ban-pick-action',
     matchId: 'W-R1-M1',
     p1Pick: pool[2],
-    p2Pick: pool[3],
     hostPick: 'de-12',
+  });
+  const pubBefore = buildPublicState(state);
+  const pubMatchBefore = pubBefore.tournament.matches.find((m) => m.id === 'W-R1-M1');
+  assert.equal(pubMatchBefore.hostPickStatus, 'designated-hidden');
+  assert.equal(pubMatchBefore.songSelection.hostPick, null);
+  assert.equal(pubMatchBefore.songs[2], null);
+  assert.equal(pubMatchBefore.songs[0], pool[2]);
+
+  // Explicit revealHostPick: false blocks play and scoring on all 3 slots
+  const hidden = applyAction(state, {
+    type: 'ban-pick-action',
+    matchId: 'W-R1-M1',
+    p2Pick: pool[3],
     revealHostPick: false,
   });
+  const pubHidden = buildPublicState(hidden).tournament.matches.find((m) => m.id === 'W-R1-M1');
+  assert.equal(pubHidden.hostPickStatus, 'designated-hidden');
+  assert.equal(pubHidden.songs[2], null);
+  assert.throws(() => applyAction(hidden, { type: 'set-scene', scene: 'double-elimination-waiting' }), /Reveal the host track/);
+  assert.throws(() => applyAction(hidden, { type: 'set-scene', scene: 'double-elimination-match' }), /Reveal the host track/);
+  for (const slot of [0, 1, 2]) {
+    assert.throws(() => applyAction(hidden, { type: 'record-match-score', matchId: 'W-R1-M1', slot, playerIndex: 0, manualScore: true, score: 9900000 }), /Reveal the host track/);
+  }
 
-  // Public state must hide unrevealed hostPick & songs[2]
-  const pub = buildPublicState(state);
-  const pubMatch = pub.tournament.matches.find((m) => m.id === 'W-R1-M1');
-  assert.equal(pubMatch.hostPickStatus, 'designated-hidden');
-  assert.equal(pubMatch.songSelection.hostPick, null);
-  assert.equal(pubMatch.songs[2], null);
-  assert.equal(pubMatch.songs[0], pool[2]);
-  assert.equal(pubMatch.songs[1], pool[3]);
-
-  // Once revealed, public state exposes songs[2] and hostPick
-  state = applyAction(state, { type: 'ban-pick-action', matchId: 'W-R1-M1', revealHostPick: true });
+  state = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
+  // Confirming P2 Pick automatically reveals host track when no reveal video is bound
+  state = applyAction(state, {
+    type: 'ban-pick-action',
+    matchId: 'W-R1-M1',
+    p2Pick: pool[3],
+  });
   const pubAfter = buildPublicState(state);
   const pubMatchAfter = pubAfter.tournament.matches.find((m) => m.id === 'W-R1-M1');
   assert.equal(pubMatchAfter.hostPickStatus, 'revealed');
@@ -430,11 +446,11 @@ test('match draft restricts bans to the draw and cues each confirmed chart once 
   assert.equal(selection().preview, null);
   assert.throws(() => choose({ p2Pick: d }), /P1 picks/);
   state = choose({ p1Pick: c }, 1400);
-  assert.throws(() => choose({ revealHostPick: true }), /all three/);
-  state = choose({ p2Pick: d }, 1500);
   assert.equal(buildPublicState(state).tournament.matches[0].songs[2], null);
-  state = choose({ revealHostPick: true }, 1600);
-  assert.equal(selection().revealedAt, 1600);
+  assert.throws(() => choose({ revealHostPick: true }), /all three/);
+  state = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
+  state = choose({ p2Pick: d }, 1500);
+  assert.equal(selection().revealedAt, 1500);
   assert.deepEqual(selection().preview, { ids: [d], startedAt: 1500 });
   assert.equal(buildPublicState(state).tournament.matches[0].songs[2], selection().hostPick);
 });
@@ -449,13 +465,13 @@ test('secret videos are private, bound to the chosen chart and cancellable befor
   state = applyAction(state, { ...clip, songId: drawnPool[0], path: '/assets/finale/02.mp4' });
   state = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
   assert.equal(buildPublicState(state).broadcast.media.reveals, undefined);
-  const reveal = { type: 'ban-pick-action', matchId, revealHostPick: true };
-  state = applyAction(state, { ...reveal, p1Ban: null, p2Ban: null, p1Pick: drawnPool[0], p2Pick: drawnPool[1] }, { now: 5000 });
+  state = applyAction(state, { type: 'ban-pick-action', matchId, p1Ban: null, p2Ban: null, p1Pick: drawnPool[0], p2Pick: drawnPool[1] }, { now: 5000 });
   const live = buildPublicState(state);
   assert.equal(live.tournament.matches[0].songs[2], null);
   assert.equal(live.broadcast.mediaCue.path, clip.path);
   assert.equal(live.broadcast.mediaCue.songId, undefined);
   assert.equal(live.tournament.matches[0].songSelection.preview, null);
+  assert.throws(() => applyAction(state, { type: 'set-scene', scene: 'double-elimination-waiting' }), /Reveal the host track/);
   const cut = applyAction(state, { type: 'set-scene', scene: 'bracket' });
   assert.equal(cut.broadcast.mediaCue, undefined);
   assert.equal(buildPublicState(cut).tournament.matches[0].songs[2], null);

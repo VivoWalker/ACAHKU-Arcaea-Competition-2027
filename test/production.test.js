@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createMediaServer } from '../lib/media.js';
 import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
 import { loadStaffAccess, mayAct } from '../lib/staff-access.js';
@@ -53,17 +54,86 @@ test('a roster paste retains player metadata, locks manual order and respects Pl
   assert.equal(s.qualifier.currentSongSlot, 1);
 });
 
-test('a stale cue cannot expose the third song and the intended cue changes slot and reveals together', () => {
+test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF waits until after Track 2', () => {
   let s = createRehearsalDemoState();
   s = advance(advance(s));
   assert.equal(s.scene, 'song-result');
-  assert.equal(buildPublicState(s).tournament.matches[0].songs[2], null);
+  assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'host-1');
   assert.throws(() => applyAction(s, { type:'take-cue', payload:{ ...step(s), expectedRevision:9 } }), /changed/);
   s = advance(s);
   assert.equal(s.scene,'double-elimination-waiting');
   assert.equal(s.tournament.currentSongSlot,2);
   assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'host-1');
   assert.throws(() => applyAction(s, { type:'upsert-song', song:s.library.find(song => song.id === 'host-1') }), /in use/);
+
+  // Non-GF DE (W-R1-M2): P2 Pick triggers reveal video if bound and holds workflow until revealed.
+  let de = createRehearsalDemoState();
+  const m2 = de.tournament.matches[1];
+  de = applyAction(de, { type: 'take-cue', scene: 'bracket', matchId: m2.id, songSlot: 0 });
+  de = applyAction(de, { type: 'draw-match-pool', matchId: m2.id });
+  const [p1, p2] = de.tournament.matches[1].songSelection.drawnPool;
+  de = applyAction(de, { type: 'set-scene', scene: 'song-selection' });
+  de = applyAction(de, { type: 'set-media', key: 'reveals', songId: m2.songSelection.hostPick, path: '/assets/finale/de.webm', duration: 10 });
+  de = applyAction(de, { type: 'ban-pick-action', matchId: m2.id, p1Ban: null, p2Ban: null, p1Pick: p1, p2Pick: p2 }, { now: 3000 });
+  assert.equal(step(de).label, '主持人選曲揭曉中');
+  assert.equal(buildPublicState(de).tournament.matches[1].songs[2], null);
+  de = applyAction(de, { type: 'skip-reveal-video', matchId: m2.id, startedAt: 3000 });
+  assert.equal(buildPublicState(de).tournament.matches[1].songs[2], m2.songSelection.hostPick);
+  de = advance(de); // double-elimination-waiting slot 0
+  assert.equal(de.scene, 'double-elimination-waiting');
+  assert.equal(de.tournament.currentSongSlot, 0);
+  for (const slot of [0, 1, 2]) {
+    de = advance(de); // match
+    assert.equal(de.scene, 'double-elimination-match');
+    de = advance(de); // processing
+    de = applyAction(de, { type: 'record-match-score', matchId: m2.id, slot, playerIndex: 0, manualScore: true, score: 9900000 });
+    de = applyAction(de, { type: 'record-match-score', matchId: m2.id, slot, playerIndex: 1, manualScore: true, score: 9800000 });
+    de = advance(de); // song-result
+    assert.equal(de.scene, 'song-result');
+    if (slot < 2) {
+      assert.equal(step(de).label, '準備下一首');
+      assert.equal(step(de).reveal, undefined);
+      de = advance(de);
+    } else {
+      de = advance(de);
+      assert.equal(de.scene, 'result');
+    }
+  }
+
+  // Grand Final: Track 3 stays hidden until after Tracks 1 & 2 and grand-final-totals.
+  let gf = createRehearsalDemoState();
+  const gm = gf.tournament.matches.find((m) => m.id === 'GF');
+  gm.players = [gf.qualifier.players[0].id, gf.qualifier.players[1].id];
+  gf = applyAction(gf, { type: 'select-match', matchId: 'GF', songSlot: 0 });
+  gf = applyAction(gf, { type: 'draw-match-pool', matchId: 'GF' });
+  const gfPool = gf.tournament.matches.find((m) => m.id === 'GF').songSelection.drawnPool;
+  gf = applyAction(gf, { type: 'ban-pick-action', matchId: 'GF', audiencePick1: gfPool[0], audiencePick2: gfPool[1], audienceMethod: 'mc' });
+  gf = applyAction(gf, { type: 'ban-pick-action', matchId: 'GF', hostPick: 'reserve-1' });
+  gf = applyAction(gf, { type: 'set-scene', scene: 'grand-final-announcement' });
+  assert.equal(buildPublicState(gf).tournament.matches.find((m) => m.id === 'GF').songs[2], null);
+  gf = advance(gf); // waiting slot 0
+  for (const slot of [0, 1]) {
+    gf = advance(gf); // match
+    gf = advance(gf); // processing
+    gf = applyAction(gf, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 0, manualScore: true, score: 9900000 });
+    gf = applyAction(gf, { type: 'record-match-score', matchId: 'GF', slot, playerIndex: 1, manualScore: true, score: 9800000 });
+    gf = advance(gf); // song-result
+    gf = advance(gf); // waiting slot 1 or grand-final-totals
+  }
+  assert.equal(gf.scene, 'grand-final-totals');
+  gf = advance(gf); // grand-final-announcement slot 2
+  assert.equal(gf.scene, 'grand-final-announcement');
+  assert.equal(gf.tournament.currentSongSlot, 2);
+  assert.equal(step(gf).label, '等待主持人手動揭曉第三首');
+  gf = applyAction(gf, { type: 'ban-pick-action', matchId: 'GF', revealHostPick: true });
+  gf = advance(gf); // waiting slot 2
+  gf = advance(gf); // match slot 2
+  gf = advance(gf); // processing slot 2
+  gf = applyAction(gf, { type: 'record-match-score', matchId: 'GF', slot: 2, playerIndex: 0, manualScore: true, score: 9900000 });
+  gf = applyAction(gf, { type: 'record-match-score', matchId: 'GF', slot: 2, playerIndex: 1, manualScore: true, score: 9800000 });
+  gf = advance(gf); // song-result slot 2
+  gf = advance(gf); // result
+  assert.equal(gf.scene, 'result');
 });
 
 test('only control may confirm tiebreak scores and both results are required', () => {
@@ -98,10 +168,8 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
     vm.runInNewContext(readFileSync(new URL('../public/' + file + '.js', import.meta.url), 'utf8'), context);
   }
   let state = createRehearsalDemoState();
-  const match = state.tournament.matches[0];
+  const match = state.tournament.matches[1];
   match.called = true;
-  match.scores = [[null, null, null], [null, null, null]];
-  match.judgements = structuredClone(match.scores);
   const matchId = match.id;
   let revision = 0;
   function send(action) {
@@ -110,20 +178,23 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
     assert.equal(snapshot.broadcast.media.reveals, undefined);
     receive({ ...snapshot, revision });
   }
+  send({ type: 'take-cue', scene: 'bracket', matchId, songSlot: 0 });
+  send({ type: 'draw-match-pool', matchId });
+  const [p1, p2] = state.tournament.matches[1].songSelection.drawnPool;
   send({ type: 'set-scene', scene: 'song-selection' });
   send({ type: 'set-media', key: 'reveals', songId: match.songSelection.hostPick, path: '/assets/finale/test.webm', duration: 20 });
   assert.match(root.innerHTML, /Reveal with video/);
-  const play = { type: 'ban-pick-action', matchId, revealHostPick: true };
+  const play = { type: 'ban-pick-action', matchId, p1Ban: null, p2Ban: null, p1Pick: p1, p2Pick: p2 };
   send(play);
-  assert.match(root.innerHTML, /data-reveal-start="1003"/);
+  assert.match(root.innerHTML, /data-reveal-start="1005"/);
   assert.match(root.innerHTML, /Skip video/);
   send({ type: 'set-scene', scene: 'bracket' });
   assert.match(root.innerHTML, /data-reveal-start=""/);
   assert.match(root.innerHTML, /Reveal on air/);
   send({ type: 'set-scene', scene: 'song-selection' });
   assert.match(root.innerHTML, /Reveal with video/);
-  send(play);
-  assert.match(root.innerHTML, /data-reveal-start="1006"/);
+  send({ type: 'ban-pick-action', matchId, revealHostPick: true });
+  assert.match(root.innerHTML, /data-reveal-start="1008"/);
 });
 
 test('qualifier production cues a complete batch before calling the next group', () => {
@@ -232,4 +303,65 @@ test('pre-selecting the next qualifier batch mid-reveal preserves the on-air rev
   assert.equal(skipped.broadcast.standings.reveal, undefined);
   const paged = applyAction(skipped, { type: 'standings-page', command: 'next' }, { now: 14100 });
   assert.equal(paged.broadcast.standings.startedAt, null);
+});
+
+function prepareDE() {
+  const matchId = 'W-R1-M2';
+  let state = applyAction(createRehearsalDemoState(), { type: 'take-cue', matchId, scene: 'bracket' });
+  state = applyAction(state, { type: 'draw-match-pool', matchId });
+  const { drawnPool: [p1Pick, p2Pick], hostPick } = state.tournament.matches[1].songSelection;
+  state = applyAction(state, { type: 'set-media', key: 'reveals', songId: hostPick, path: '/assets/finale/de.webm', duration: 4 });
+  state = applyAction(state, { type: 'ban-pick-action', matchId, p1Ban: null, p2Ban: null, p1Pick });
+  return { state, matchId, pick: { type: 'ban-pick-action', matchId, p2Pick } };
+}
+
+test('backstage P2 picks stay private until the operator reveals on the correct selection scene', () => {
+  const { state, matchId, pick } = prepareDE();
+  for (const backstage of [state, applyAction(state, { type: 'take-cue', matchId: 'W-R1-M1', scene: 'song-selection' })]) {
+    const saved = applyAction(backstage, pick);
+    assert.equal(buildPublicState(saved).tournament.matches[1].songs[2], null);
+    assert.equal(saved.broadcast.mediaCue, undefined);
+    const live = applyAction(saved, { type: 'take-cue', matchId, scene: 'song-selection' });
+    assert.equal(buildPublicState(live).tournament.matches[1].songs[2], null);
+    const playing = applyAction(live, { type: 'ban-pick-action', matchId, revealHostPick: true });
+    assert.equal(playing.broadcast.mediaCue.matchId, matchId);
+  }
+});
+
+test('DE play guard checks empty and partial lineups on direct switches and atomic cues', () => {
+  const { state, matchId } = prepareDE();
+  for (const scene of ['double-elimination-waiting', 'double-elimination-match']) {
+    const live = applyAction(state, { type: 'take-cue', matchId: 'W-R1-M1', scene });
+    for (const id of [matchId, 'W-R1-M3']) {
+      assert.throws(() => applyAction(live, { type: 'select-match', matchId: id }), /Reveal the host track/);
+      assert.throws(() => applyAction(state, { type: 'take-cue', matchId: id, scene }), /Reveal the host track/);
+      const setup = applyAction(live, { type: 'take-cue', matchId: id, scene: 'song-selection' });
+      assert.equal(setup.tournament.currentMatchId, id);
+      assert.throws(() => applyAction(setup, { type: 'set-scene', scene }), /Reveal the host track/);
+    }
+  }
+});
+
+test('P2 preview starts once on video completion or skip, never after cancellation', async () => {
+  const { state, matchId, pick } = prepareDE();
+  const live = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
+  const playing = applyAction(live, pick, { now: 1000 });
+  const preview = s => buildPublicState(s).tournament.matches[1].songSelection.preview;
+  assert.equal(preview(playing), null);
+  const cancelled = applyAction(playing, { type: 'set-scene', scene: 'bracket' });
+  assert.equal(preview(cancelled), null);
+  const skip = { type: 'skip-reveal-video', matchId, startedAt: 1000 };
+  const skipped = applyAction(playing, skip, { now: 2000 });
+  assert.deepEqual(preview(skipped), { ids: [pick.p2Pick], startedAt: 2000 });
+  assert.throws(() => applyAction(skipped, skip), /changed/);
+  const finished = structuredClone(playing);
+  const done = Promise.withResolvers();
+  const store = {
+    getState: () => finished, subscribe: () => () => {},
+    mutate(fn) { fn(finished); done.resolve(); },
+  };
+  const media = createMediaServer({ store, now: () => 5000 });
+  const timer = setTimeout(() => done.reject(Error('Media cue did not finish')), 1000);
+  try { await done.promise; } finally { clearTimeout(timer); media.close(); }
+  assert.deepEqual(preview(finished), { ids: [pick.p2Pick], startedAt: 5000 });
 });

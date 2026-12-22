@@ -633,7 +633,7 @@
     if (step.scores) return $('scores').scrollIntoView();
     if (step.reveal && !confirm('Reveal the secret third track on air?')) return;
     const stage = step.scene.startsWith('qualifier-') ? 'qualifier' :
-      ['start', 'rules-briefing', 'intermission', 'arcaea-trailer'].includes(step.scene) ? state.stage : 'double-elimination';
+      ['start', 'rules-briefing', 'intermission'].includes(step.scene) ? state.stage : 'double-elimination';
     busy = true;
     try {
       if (step.scene === 'rules-briefing' && briefingPreview.active) {
@@ -901,7 +901,6 @@
       ctx.innerHTML = `<h2>播出控制</h2><div class="actions">
         <button class="btn" data-cue="intermission">顯示休息畫面</button>
         <button class="btn" data-cue="bracket">繼續雙淘汰賽 →</button>
-        ${activeTab === 'intermission' ? '<button class="btn" data-jump="trailer">Arcaea 預告 →</button>' : ''}
         </div>${activeTab === 'intermission' ? standbyTimerForm('intermission', '休息倒數') : ''}
         ${StudioMedia.render(state,activeTab)}`;
       bindStandbyTimerForms(ctx);

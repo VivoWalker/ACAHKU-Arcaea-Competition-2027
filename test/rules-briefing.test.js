@@ -562,7 +562,8 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
       assert.equal(markup.match(/class="award-person"/g)?.length, 8);
       assert.equal(markup.match(/class="award-place-label"/g)?.length, 5);
       assert.doesNotMatch(markup, /class="podium"|class="finalists"|>TBD</);
-      assert.match(markup, /class="award-champion"[\s\S]*?#8[\s\S]*?Hekiru/);
+      assert.match(markup, /class="award-champion"[\s\S]*?Hekiru/);
+      assert.doesNotMatch(markup, /#\d+/);
       return markup;
     },
     R: ScoreRules,
@@ -590,6 +591,32 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
         assert.equal(html.match(/class="qs-row /g)?.length, 10);
         assert.equal(html.match(/class="qs-cut"/g)?.length, plan === 'plan-a' ? 1 : 2);
       }
+      if (['A1', 'A3', 'A7', 'B1'].includes(stepId)) {
+        const viewport = parseFakeDom('<main>' + html + '</main>');
+        RulesBriefing.sync(viewport, stStep, fakeCtx);
+        const slots = viewport.querySelectorAll('.rb-seed-slot');
+        assert.equal(slots.length, plan === 'plan-a' ? 8 : 0);
+        const seeds = viewport.querySelectorAll('.rb-seed');
+        assert.equal(seeds.length, 8);
+        if (stepId === 'A3' || stepId === 'A7') {
+          const halfway = { ...stStep, broadcast: { ...stStep.broadcast,
+            briefing: { ...stStep.broadcast.briefing, settled: false } } };
+          RulesBriefing.sync(viewport, halfway, { ...fakeCtx, cfg: { reducedMotion: false },
+            now: () => 49_000 + RulesBriefingData.stepDuration(stepId, false) / 2 });
+          const first = stepId === 'A3' ? 0 : 4;
+          const opacity = Number(seeds[first].style.opacity);
+          assert.ok(opacity > 0 && opacity < 1);
+          assert.equal(Number(slots[first].style.opacity), 1 - opacity);
+          assert.ok(opacity > Number(seeds[first + 3].style.opacity));
+          RulesBriefing.sync(viewport, stStep, fakeCtx);
+          RulesBriefing.stop();
+        }
+        const filled = stepId === 'A7' ? 8 : stepId === 'A3' ? 4 : 0;
+        seeds.forEach((seed, i) => {
+          assert.equal(seed.style.visibility, i < filled ? 'visible' : 'hidden');
+          if (slots[i]) assert.equal(Number(slots[i].style.opacity), i < filled ? 0 : 1);
+        });
+      }
       if (/^[OF]/.test(stepId)) {
         assert.match(html, /class="rb-route"/);
         assert.match(html, /First loss/);
@@ -608,7 +635,7 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
         for (const id of ['F2', 'F1', 'F1']) {
           stStep.broadcast.briefing.stepId = id;
           RulesBriefing.sync(viewport, stStep, fakeCtx);
-          assert.deepEqual(finalists(), id === 'F1' ? hidden : [['11', 'Ember'], ['8', 'Hekiru']]);
+          assert.deepEqual(finalists(), id === 'F1' ? hidden : [['#11', 'Ember'], ['#8', 'Hekiru']]);
         }
       }
       if (stepId === 'F9') {

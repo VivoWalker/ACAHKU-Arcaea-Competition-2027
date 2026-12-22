@@ -3,6 +3,7 @@
 
   const esc = window.ArcaeaComponents.escapeHtml;
   const score = window.ArcaeaScoreRules.formatScore;
+  const checkIn = p => p?.checkInNo == null ? '' : '#' + p.checkInNo;
   // Native 1920 × 1080 coordinates, measured at the centre of each two-row node.
   const positions = {
     'W-R1-M1': [56, 211], 'W-R1-M2': [56, 335], 'W-R1-M3': [56, 459], 'W-R1-M4': [56, 583],
@@ -37,7 +38,7 @@
 
   // Only renderer-owned attributes are passed here. Player fields remain escaped.
   function playerPlate(p, style = '', value = '', attrs = '') {
-    return `<div class="bm-plate ${style}"${attrs ? ' ' + attrs : ''}><b>${esc(p?.checkInNo ?? '')}</b>
+    return `<div class="bm-plate ${style}"${attrs ? ' ' + attrs : ''}><b>${esc(checkIn(p))}</b>
       <span>${esc(p?.name || '—')}</span>${value || attrs ? `<output>${esc(value)}</output>` : ''}</div>`;
   }
 
@@ -86,7 +87,7 @@
     for (const [field, x, end, y] of [['W-R2',369,537,397],['W-F',863,1046,397],['GF',1373,1542,397],
       ['L-R2',369,433,886],['L-R3',758,822,886],['L-F',1147,1211,886]]) {
       if (links.some(link => link.field.id === field)) continue;
-      paths.push(`<path class="bm-guide" d="M${x} ${y} H${end} m-10 -7 l10 7 -10 7"/>`);
+      paths.push(`<path class="bm-guide${field.startsWith('L') ? ' bm-purple' : ''}" d="M${x} ${y} H${end} m-10 -7 l10 7 -10 7"/>`);
     }
     const nodes = st.tournament.matches.map(m => {
       if (!Object.hasOwn(positions, m.id)) return '';
@@ -154,7 +155,7 @@
       }
       const startY = rowY[side];
       const d = curve(880, startY, 1334, i ? 802 : 292);
-      const number = st.qualifier.players.find(p => p.id === id)?.checkInNo;
+      const number = checkIn(st.qualifier.players.find(p => p.id === id));
       const title = route ? (route.to?.title || label(route.field.id) + ' · Pairing') :
         place === '1st' ? 'Champion' : place ? 'Eliminated' : 'Withdrawn';
       ends.push(`<div style="--row:${startY}px" class="bm-route ${tone} ${i ? 'bm-second' : ''}">
@@ -311,7 +312,8 @@
       const measured = range.getBoundingClientRect().width;
       const scale = el.getBoundingClientRect().width / el.offsetWidth;
       if (!measured || measured <= width * scale) return null;
-      return Math.max(17, Math.floor(parseFloat(getComputedStyle(el).fontSize) * width * scale / measured));
+      const min = el.tagName === 'B' ? 14 : 17;
+      return Math.max(min, Math.floor(parseFloat(getComputedStyle(el).fontSize) * width * scale / measured));
     });
     labels.forEach((el, i) => {
       if (sizes[i]) el.style.fontSize = sizes[i] + 'px';

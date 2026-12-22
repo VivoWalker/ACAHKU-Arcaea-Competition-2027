@@ -117,8 +117,8 @@ test('Standby countdown actions validate bounds, stay isolated across scenes, an
   assert.deepEqual(s.broadcast.standbyTimers.intermission, { startedAt: 2_000, targetAt: 932_000, durationMs: 930_000 });
   assert.equal(s.broadcast.standbyTimers.start.targetAt, 601_000);
 
-  // Brief switch to trailer while intermission timer is still active preserves the remaining target
-  s = applyAction(s, { type: 'set-scene', scene: 'arcaea-trailer' }, { now: 50_000 });
+  // Brief switch away from intermission while its timer is still active preserves the remaining target
+  s = applyAction(s, { type: 'set-scene', scene: 'bracket' }, { now: 50_000 });
   s = applyAction(s, { type: 'set-scene', scene: 'intermission' }, { now: 100_000 });
   assert.equal(s.broadcast.standbyTimers.intermission.targetAt, 932_000);
 

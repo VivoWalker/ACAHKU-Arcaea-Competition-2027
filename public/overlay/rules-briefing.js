@@ -2,6 +2,7 @@ window.RulesBriefing = (function () {
   'use strict';
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const formatCi = (v) => (v == null || v === '' ? '' : '#' + v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const smoothstep = (t) => {
     const x = clamp(t, 0, 1);
@@ -175,7 +176,7 @@ window.RulesBriefing = (function () {
       <div class="rb-labels"><h2 class="bm-heading"></h2><h2 class="bm-heading"></h2></div>
       ${ctx.board.cutoffLine()}${split ? ctx.board.cutoffLine() : ''}
       ${rows.map((r,i) => boardRow(ctx,r,i+1)).join('')}
-      <div class="rb-seeds">${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed">S${r.seed}<b>${ctx.esc(r.name)}</b></div>`).join('')}</div>
+      <div class="rb-seeds">${split ? '' : `<div class="rb-seed-slots" aria-hidden="true">${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed-slot">S${r.seed}<span>—</span></div>`).join('')}</div>`}${ctx.D.DE_FIXTURE.top8.map(r => `<div class="rb-seed">S${r.seed}<b>${ctx.esc(r.name)}</b></div>`).join('')}</div>
     </div>`;
   }
 
@@ -190,7 +191,7 @@ window.RulesBriefing = (function () {
     labels[0].textContent = split ? (group < .5 ? 'Call Order' : 'Odd · Group A') : (fresh < .5 ? 'Stage 1' : 'Revival');
     labels[1].textContent = split ? 'Even · Group B' : 'Top 8';
     show(labels[0],enter*Math.abs(1-2*(split ? group : fresh)));
-    show(labels[1],split ? group : seeds);
+    show(labels[1],split ? group : enter*lerp(.48,1,seeds));
     root.querySelectorAll('.rb-tracks').forEach((el,i) => show(el,split ? phase(clock,3) : i ? fresh : enter*(1-fresh),i ? 24*(1-fresh) : 0));
     root.querySelectorAll('.qs-cut').forEach((el,i) => {
       const p = split ? phase(clock,4)*(1-seeds) : group*(1-phase(clock,4,0,.4))+phase(clock,6,.59,.68);
@@ -250,10 +251,12 @@ window.RulesBriefing = (function () {
       el.style.setProperty('--qualified',advance ? highlight : 0);
       el.style.setProperty('--tied',out ? highlight : 0);
     });
+    const seedSlots = root.querySelectorAll('.rb-seed-slot');
     root.querySelectorAll('.rb-seed').forEach((el,i) => {
       const offset = (i%4)*.10;
       const p = split ? 0 : phase(clock, i < 4 ? 3 : 7, offset, .7+offset);
       show(el,p,18*(1-p));
+      if (seedSlots[i]) seedSlots[i].style.opacity = String(split ? 0 : enter * (1 - p));
     });
     if (split) {
       labels[0].style.transform = `translateX(${465*(1-group)}px)`;
@@ -285,7 +288,7 @@ window.RulesBriefing = (function () {
     'L-R2-M2': { bracket: 'losers', title: "Losers' R2 · Match 2" },
     'L-R3':    { bracket: 'losers', title: "Losers' Bracket R3" },
     'L-F':     { bracket: 'losers', title: "Losers' Bracket Final" },
-    GF:        { bracket: 'grand-final', title: 'Grand Finals' },
+    GF:        { bracket: 'grand-final', title: 'Grand Final' },
   });
 
   const OFFICIAL_GUIDE_STUBS = Object.freeze([
@@ -329,7 +332,7 @@ window.RulesBriefing = (function () {
 
     const plateHtml = BM.playerPlate || ((playerObj, extraCls = '', outputVal = '', attrs = '') => `
       <div class="bm-plate ${extraCls}" ${attrs}>
-        <b>${ctx.esc(playerObj?.checkInNo ?? '')}</b>
+        <b>${ctx.esc(formatCi(playerObj?.checkInNo))}</b>
         <span>${ctx.esc(playerObj?.name || '—')}</span>
         <output>${ctx.esc(outputVal)}</output>
       </div>`);
@@ -468,7 +471,7 @@ window.RulesBriefing = (function () {
               <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d14WinD}" data-d14-win-path/>
             </svg>
             <b class="bm-flight" style="offset-path:path('${d14WinD}');opacity:0" data-d14-win-jewel></b>
-            <div class="bm-arrival" data-d14-win-arr style="opacity:0"><em>Grand Finals</em></div>
+            <div class="bm-arrival" data-d14-win-arr style="opacity:0"><em>Grand Final</em></div>
           </div>
           <div class="bm-route bm-purple bm-second" data-d14-lose style="--row:478px;opacity:0">
             <div class="bm-place" data-d14-place style="opacity:0">3rd <small>Eliminated</small></div>
@@ -513,7 +516,7 @@ window.RulesBriefing = (function () {
       const bEl = el.querySelector('b');
       const spanEl = el.querySelector('span');
       const outEl = el.querySelector('output');
-      const ci = el.dataset.ci || '';
+      const ci = formatCi(el.dataset.ci);
       const name = el.dataset.name || '—';
       if (bEl && bEl.textContent !== (populated ? ci : '')) bEl.textContent = populated ? ci : '';
       if (spanEl && spanEl.textContent !== (populated ? name : '—')) {
@@ -1120,7 +1123,7 @@ window.RulesBriefing = (function () {
       const finalist = local >= .30 ? (i ? gf.p2 : gf.p1) : null;
       const badge = plate.querySelector('b');
       const name = plate.querySelector('span');
-      const number = String(finalist?.checkInNo ?? '');
+      const number = formatCi(finalist?.checkInNo);
       const label = finalist?.name || 'TBD';
       if (badge.textContent !== number) badge.textContent = number;
       if (name.textContent !== label) name.textContent = label;
