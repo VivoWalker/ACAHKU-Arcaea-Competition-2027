@@ -272,11 +272,11 @@
         </div>`
       : '';
     const finalStyle = active ? ' style="opacity:0;pointer-events:none"' : '';
-    const initCounter = active ? (cue.previous.length + ' / ' + eligibleCount + '　Completed') : (finished + ' / ' + eligibleCount + '　Completed');
+    const initCounter = active ? (cue.previous.length + ' / ' + eligibleCount + ' Completed') : (finished + ' / ' + eligibleCount + ' Completed');
     const initHead = active && !cue.previous.length ? 'Group ' + ((cue.groupIndex || 0) + 1) : 'Live Standings';
 
     return `<div class="link-match qs" data-round="${displayRound}" data-cue="${active ? cue.start : ''}" data-board-sig="${ctx.esc(sig)}">
-      ${top(st, 'Qualifiers　·　' + rounds[displayRound], initCounter)}
+      ${top(st, 'Qualifiers · ' + rounds[displayRound], initCounter)}
       <div class="qs-body">
         <div class="qs-head qs-grid">
           <h1>${initHead}</h1>
@@ -1615,7 +1615,7 @@
         heading._lastOpacity = headOpacity;
         heading.style.opacity = headOpacity;
       }
-      const nextCounter = counterCount + ' / ' + eligibleCount + '　Completed';
+      const nextCounter = counterCount + ' / ' + eligibleCount + ' Completed';
       if (counter.textContent !== nextCounter) counter.textContent = nextCounter;
       if (counter._lastOpacity !== counterOpacity) {
         counter._lastOpacity = counterOpacity;
@@ -1730,7 +1730,7 @@
       final.style.removeProperty('pointer-events');
       heading.textContent = 'Live Standings';
       heading.style.removeProperty('opacity');
-      counter.textContent = snapRows.length + ' / ' + eligibleCount + '　Completed';
+      counter.textContent = snapRows.length + ' / ' + eligibleCount + ' Completed';
       counter.style.removeProperty('opacity');
       board.dataset.cue = '';
       onDone?.();

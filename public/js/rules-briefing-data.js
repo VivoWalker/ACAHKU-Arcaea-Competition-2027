@@ -453,7 +453,7 @@
     'L-R2-M2': { bracket: 'losers', title: "Losers' R2 · Match 2" },
     'L-R3':    { bracket: 'losers', title: "Losers' Bracket R3" },
     'L-F':     { bracket: 'losers', title: "Losers' Bracket Final" },
-    'GF':      { bracket: 'grand-final', title: 'Grand Finals' },
+    'GF':      { bracket: 'grand-final', title: 'Grand Final' },
   });
 
   function buildDemoBracketState(milestone = 'd1', opts = {}) {

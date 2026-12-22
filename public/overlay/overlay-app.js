@@ -41,8 +41,8 @@
     return window.StandbyScene.render(pause);
   }
 
-  function feature(st, section, headline, note, song) {
-    return `${top(st, section)}
+  function feature(st, section, headline, note, song, detail = '') {
+    return `${top(st, section, detail)}
       <section class="feature">
         ${song ? art(song) : '<div class="orb"><i></i></div>'}
         <div class="feature-copy">
@@ -193,7 +193,7 @@
     }).join('');
     return `<div class="link-match qualifier-lanes ${areas.length === 2 ? 'pair' : ''} ${slot ? 'scored' : ''} ${frames ? '' : 'frameless'}">
       ${window.StudioCapture.apertures(st, 'qualifier')}
-      ${matchHeader(st, 'Qualifiers　·　' + rounds[round] + '　·　' + group.label, slot)}
+      ${matchHeader(st, 'Qualifiers · ' + rounds[round] + ' · ' + group.label, slot)}
       ${players}
       ${matchTrack(songs[slot], slot)}
     </div>`;
@@ -762,9 +762,9 @@
         </footer>`}
         ${lineup ? `<div class="draw-lineup${audienceOnly ? ' audience-pair' : m.isGrandFinal ? ' final-lineup' : ''}">${tracks.map((_, i) => {
           const s = songAt(st, m, i);
-          if (i === 2 && !s) return `<div class="draw-secret"><small>Track 03　·　Host</small>
+          if (i === 2 && !s) return `<div class="draw-secret"><small>Track 03 · Host</small>
             <div class="jacket draw-lock"><b></b></div>${title('Secret Track')}</div>`;
-          return `<div><small>Track 0${i + 1}　·　${m.isGrandFinal && i < 2 ? 'Audience Pick' : esc(source(st, m, i))}</small>${art(s)}
+          return `<div><small>Track 0${i + 1} · ${m.isGrandFinal && i < 2 ? 'Audience Pick' : esc(source(st, m, i))}</small>${art(s)}
             ${title(s?.title || '—')}<p>${esc(s?.artist || '')}</p>${matchLevel(s)}</div>`;
         }).join('')}</div>` : ''}
       </section>`;
@@ -847,7 +847,7 @@
       return `<b>${esc(j[key])}</b>${shiny}`;
     };
     const track = s?.title || (slot === 2 ? 'Secret Track' : 'Pending');
-    return `${top(st, 'Track ' + (slot + 1) + ' result', m.title)}
+    return `${top(st, 'Track ' + (slot + 1) + ' Result', m.title)}
       <section class="results">
         <div class="result-song">${title(track)}<p>${esc(s?.artist || '')}</p></div>
         <div class="result-art">
@@ -896,9 +896,9 @@
   function totals(st, final = false) {
     const m = match(st, final ? 'GF' : undefined);
     const ev = st.derived.matchEvaluations[m.id];
-    const status = ev.reason === 'aca-decision' ? 'ACA decision' : m.forfeitWinner ? 'Walkover'
-      : ev.tiebreakRequired ? 'Tiebreak' : ev.reason === 'tiebreak' ? 'Tiebreak result'
-      : final ? 'Grand Final totals' : 'Match result';
+    const status = ev.reason === 'aca-decision' ? 'ACA Decision' : m.forfeitWinner ? 'Walkover'
+      : ev.tiebreakRequired ? 'Tiebreak' : ev.reason === 'tiebreak' ? 'Tiebreak Result'
+      : final ? 'Grand Final Totals' : 'Match Result';
     const values = [ev.p1Total, ev.p2Total];
     const paired = m.scores[0].every((v, i) => (v == null) === (m.scores[1][i] == null));
     const played = m.scores[0].filter(Number.isFinite).length;
@@ -1024,7 +1024,7 @@
     switch (scene) {
       case 'rules-briefing': return rulesBriefing(st);
       case 'intermission': return standby(st, true);
-      case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle);
+      case 'arcaea-trailer': return feature(st, 'Preview', st.event.title, st.event.subtitle, null, 'Trailer');
       case 'qualifier-standings': return standings(st);
       case 'qualifier-waiting': return qualifierWaiting(st);
       case 'qualifier-match': return qualifierMatch(st);

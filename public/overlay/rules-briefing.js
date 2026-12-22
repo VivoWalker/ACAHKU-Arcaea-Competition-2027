@@ -286,7 +286,7 @@ window.RulesBriefing = (function () {
     'L-R2-M2': { bracket: 'losers', title: "Losers' R2 · Match 2" },
     'L-R3':    { bracket: 'losers', title: "Losers' Bracket R3" },
     'L-F':     { bracket: 'losers', title: "Losers' Bracket Final" },
-    GF:        { bracket: 'grand-final', title: 'Grand Finals' },
+    GF:        { bracket: 'grand-final', title: 'Grand Final' },
   });
 
   const OFFICIAL_GUIDE_STUBS = Object.freeze([
@@ -469,7 +469,7 @@ window.RulesBriefing = (function () {
               <path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="${d14WinD}" data-d14-win-path/>
             </svg>
             <b class="bm-flight" style="offset-path:path('${d14WinD}');opacity:0" data-d14-win-jewel></b>
-            <div class="bm-arrival" data-d14-win-arr style="opacity:0"><em>Grand Finals</em></div>
+            <div class="bm-arrival" data-d14-win-arr style="opacity:0"><em>Grand Final</em></div>
           </div>
           <div class="bm-route bm-purple bm-second" data-d14-lose style="--row:478px;opacity:0">
             <div class="bm-place" data-d14-place style="opacity:0">3rd <small>Eliminated</small></div>
