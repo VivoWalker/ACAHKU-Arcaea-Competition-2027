@@ -136,6 +136,7 @@
       round,
       group,
       songs,
+      slot: q.currentSongSlot,
       upNextPlayers,
       rows: enrichedRows,
       canQualify,
@@ -169,7 +170,7 @@
     const { esc, title, art, matchLevel } = ctx;
     return [0, 1, 2].map((i) => {
       const s = model.songs[i];
-      return `<div class="qw-track-row" data-slot="${i}">
+      return `<div class="qw-track-row" data-slot="${i}" aria-current="${i === model.slot ? 'step' : 'false'}">
         <div class="qw-track-art">${s ? art(s) : '<div class="qw-track-missing">?</div>'}</div>
         <div class="qw-track-meta">
           ${title(s?.title || ('Track 0' + (i + 1)))}
@@ -247,7 +248,7 @@
           <div class="qw-upnext-list" data-count="${model.upNextPlayers.length}">
             ${renderUpNextItems(model, ctx)}
           </div>
-          <div class="qw-tracks-head"><h3>Track List</h3></div>
+          <div class="qw-tracks-head"><h3>Track List</h3><strong>Next · Track ${model.slot + 1}</strong></div>
           <div class="qw-track-list">
             ${renderTrackItems(model, ctx)}
           </div>
@@ -422,6 +423,15 @@
       rootEl.dataset.tracksKey = model.tracksKey;
     }
 
+    // A director can change the selected track without changing the pool or batch.
+    const current = rootEl.querySelector('.qw-track-row[aria-current="step"]');
+    if (current?.dataset.slot !== String(model.slot)) {
+      current?.setAttribute('aria-current', 'false');
+      rootEl.querySelector(`.qw-track-row[data-slot="${model.slot}"]`)?.setAttribute('aria-current', 'step');
+    }
+    const nextLabel = rootEl.querySelector('.qw-tracks-head strong');
+    const text = 'Next · Track ' + (model.slot + 1);
+    if (nextLabel && nextLabel.textContent !== text) nextLabel.textContent = text;
     if (upNextChanged || tracksChanged) ctx.fitLabels?.();
 
     if (!needsRightReset) {
