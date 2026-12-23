@@ -55,6 +55,7 @@ npm start
 
 初賽、雙敗賽、缺席處理及裁決流程以[英文賽制說明](README.md#implemented-competition-rules-20262027-proposal)為準。
 
+- **初賽單曲成績**：每首統計完成後，點擊「顯示本組單曲成績」按鏡頭順序公布本曲分數、評級及判定。前兩首再按下一步準備下一首，第三首後播放本組排名。
 - **初賽排行榜按組揭曉（[standings.js](public/overlay/standings.js)）**：保留原選歌列表淺色 Arcaea 視覺風格，採持續名牌飛入＋下方暫存列（Scheme A）與晉級線局部聚焦＋位置聯動漸變（Scheme C），支援連續進前四合併聚焦、深排名平順捲動及同分 `Tiebreak` 提示。播出端於揭曉期間以伺服器凍結快照獨立運行，中途改分或導播預選下一組皆不會提前洩漏結果；開啟 `?reduced=1` 亦會按離散階段同步揭曉並確保末尾捲動完整顯示最後一名。實機錄製示範：[docs/qualifier-standings.mp4](docs/qualifier-standings.mp4)。
 
 ---

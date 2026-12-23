@@ -1011,6 +1011,7 @@
         ? snapshotRows.length
         : d.qualifierRankings[d.activeRound].rows.filter(r => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
       const buttons = [
+        `<button class="btn" data-cue="qualifier-result"${players.length && players.every(p => p.dq || Number.isFinite(p.scores[d.activeRound][slot])) ? '' : ' disabled'}>本組單曲成績</button>`,
         '<button class="btn" data-cue="qualifier-standings">即時排名</button>',
         `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${sameGroupReveal ? '重播本組' : '播放本組排名'}</button>`,
         reveal ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : '',

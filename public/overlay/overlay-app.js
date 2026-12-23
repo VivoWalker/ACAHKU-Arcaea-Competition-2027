@@ -168,6 +168,40 @@
     return window.RulesBriefing.render(st, briefingContext());
   }
 
+  function qualifierResult(st) {
+    const { group, round, songs, slot } = qualifierInfo(st);
+    const song = songs[slot];
+    const header = top(st, 'Qualifiers · ' + rounds[round] + ' · ' + group.label, 'Track ' + (slot + 1) + ' Result');
+    // Pinned previews and later score corrections can have incomplete data.
+    if (!group.players.length || group.players.some(p => !p.dq && !Number.isFinite(p.scores[round][slot]))) {
+      return header + '<section class="score-check"><p>Waiting for scores</p></section>';
+    }
+    return header + `<section class="q-result">
+      <div class="qr-song">
+        ${art(song)}
+        <div>${matchLevel(song)}${title(song?.title || 'Pending track')}<p>${esc(song?.artist)}</p></div>
+      </div>
+      <div class="qr-lanes">${group.players.map((p, i) => {
+        const value = p.scores[round][slot];
+        const j = p.judgements?.[round]?.[slot];
+        const grade = p.dq ? null : R.computeGrade(value);
+        const details = j && j.judgementsRecorded !== false;
+        return `<article>
+          <div class="qr-player">
+            <div class="de-badge side-${i}"><span>${esc(checkIn(p))}</span></div>
+            <div>${title(p.name)}<p>${ptt(p)}</p></div>
+          </div>
+          ${p.dq ? '<div class="qr-score">DQ</div>' : `
+            <div class="qr-score">${score(value)}</div>
+            <div class="grade"><img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}"></div>
+            <div class="qr-counts">${['pure','far','lost'].map(key => `
+              <div><small>${key.toUpperCase()}</small><b>${details && j[key] != null ? esc(j[key]) : '—'}</b></div>`).join('')}
+            </div>`}
+        </article>`;
+      }).join('')}</div>
+    </section>`;
+  }
+
   function qualifierMatch(st) {
     const { group, round, songs, slot } = qualifierInfo(st);
     const frames = st.broadcast.showCaptureFrames !== false;
@@ -599,7 +633,7 @@
   function fitMatchLabels() {
     for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     const labels = [...viewport.querySelectorAll(
-      '.awards .title, .arc-topbar > *, ' +
+      '.q-result :is(.title,p,.de-badge span), .awards .title, .arc-topbar > *, ' +
       '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
       '.results :is(.identity-badge span,.identity .title), ' +
@@ -1019,6 +1053,7 @@
       case 'intermission': return standby(st, true);
       case 'qualifier-standings': return standings(st);
       case 'qualifier-waiting': return qualifierWaiting(st);
+      case 'qualifier-result': return qualifierResult(st);
       case 'qualifier-match': return qualifierMatch(st);
       case 'double-elimination-waiting': return waiting(st);
       case 'double-elimination-match': return gameplay(st);
