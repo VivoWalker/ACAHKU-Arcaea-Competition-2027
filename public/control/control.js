@@ -160,6 +160,70 @@
     </form>`;
   }
 
+  function editCheckInNumbers(focusId) {
+    const players = [...state.qualifier.players].sort((a, b) => a.checkInNo - b.checkInNo);
+    const expectedRevision = state.revision;
+    // Keep the draft outside the pane, which is rebuilt on every operator update.
+    const dialog = document.createElement('dialog');
+    dialog.className = 'checkin-editor';
+    dialog.setAttribute('aria-labelledby', 'checkinTitle');
+    dialog.innerHTML = `<form>
+      <h2 id="checkinTitle">Edit check-in numbers</h2>
+      <p>Change all numbers before saving. You can swap numbers between players.</p>
+      <div class="checkin-list">${players.map(p => `
+        <label><span>#${p.checkInNo}</span><strong>${esc(p.name)}</strong>
+          <input type="number" min="1" required value="${p.checkInNo}" aria-label="Number for ${esc(p.name)}">
+        </label>`).join('')}</div>
+      <p role="status"></p>
+      <div class="btn-group"><button type="button" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Save numbers</button></div>
+    </form>`;
+    const form = dialog.querySelector('form');
+    const fields = [...form.querySelectorAll('input')];
+    const message = form.querySelector('[role=status]');
+    const save = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[type=button]');
+    function validate() {
+      const values = fields.map(field => field.valueAsNumber);
+      const conflicts = [];
+      fields.forEach((field, i) => {
+        const n = values[i];
+        const invalid = !Number.isSafeInteger(n) || n < 1 || values.indexOf(n) !== values.lastIndexOf(n);
+        field.setAttribute('aria-invalid', String(invalid));
+        if (invalid) conflicts.push(players[i].name);
+      });
+      message.textContent = conflicts.length ? 'Use unique positive whole numbers for ' + conflicts.join(', ') : '';
+      save.disabled = conflicts.length > 0 || values.every((n, i) => n === players[i].checkInNo);
+    }
+    form.oninput = validate;
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      const entries = players.map((p, i) => ({ playerId: p.id, checkInNo: fields[i].valueAsNumber }));
+      save.disabled = cancel.disabled = true;
+      fields.forEach(field => field.readOnly = true);
+      try {
+        receive(await StudioStaff.post('control', 'set-check-in-numbers', { entries, expectedRevision }));
+        dialog.close();
+        showToast('Check-in numbers saved.');
+      } catch (error) {
+        message.textContent = error.message + (state.revision !== expectedRevision ? ' Cancel and reopen to review the latest roster.' : '');
+        cancel.disabled = false;
+        save.disabled = state.revision !== expectedRevision;
+        fields.forEach(field => field.readOnly = false);
+      }
+    };
+    dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+    document.body.append(dialog);
+    validate();
+    dialog.showModal();
+    const field = fields[players.findIndex(p => p.id === focusId)] || fields[0];
+    field.focus();
+    field.select();
+  }
+
   function renderQualifierTab() {
     const pane = document.getElementById('tabQualifier');
     const q = state.qualifier;
@@ -255,6 +319,7 @@
       ${q.adjudications?.[round]?.reason ? `<p>ACA ruling · ${esc(q.adjudications[round].reason)}</p>` : ''}
 
       <div class="monitor-head">
+        ${!rosterLocked && players.length ? '<button class="btn" type="button" id="editNumbers">Edit check-in numbers</button>' : ''}
         <h3 style="margin:0;">${esc(round.toUpperCase())} Standings (Top 4 Advance · Zero Carryover)</h3>
         ${players.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 advancement</button>' : ''}
         ${players.length && !q.seededTop8.length && (q.stage1Qualified || d.plan === 'plan-b') ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Double Elimination</button>' : ''}
@@ -267,7 +332,7 @@
             ${rank.rows.map((r) => `
               <tr>
                 <td>${r.rank}</td>
-                <td>${rosterLocked ? r.checkInNo : `<input type="number" class="number-field" min="1" value="${r.checkInNo}" aria-label="Number for ${esc(r.name)}" data-number="${esc(r.playerId)}">`}</td>
+                <td>${rosterLocked ? r.checkInNo : `<button type="button" class="btn number-field" data-number="${esc(r.playerId)}" aria-label="Edit number for ${esc(r.name)}">#${r.checkInNo}</button>`}</td>
                 <td><strong>${esc(r.name)}</strong> <span style="color:var(--studio-muted);font-size:12px;">PTT ${Number(r.ptt).toFixed(2)}</span></td>
                 <td>${esc(r.group)}</td>
                 <td>${r.songsPlayed}/3</td>
@@ -353,11 +418,8 @@
     pane.querySelectorAll('[data-del-player]').forEach((b) => {
       b.addEventListener('click', () => postAction('delete-player', { id: b.dataset.delPlayer }));
     });
-    pane.querySelectorAll('[data-number]').forEach(el => el.onchange = async () => {
-      const original = playerById(el.dataset.number);
-      const player = { ...original, checkInNo: Number(el.value) };
-      if (!await postAction('upsert-player', { player })) el.value = original.checkInNo;
-    });
+    pane.querySelector('#editNumbers')?.addEventListener('click', () => editCheckInNumbers());
+    pane.querySelectorAll('[data-number]').forEach(el => el.onclick = () => editCheckInNumbers(el.dataset.number));
     bindAttendance(pane);
   }
 
