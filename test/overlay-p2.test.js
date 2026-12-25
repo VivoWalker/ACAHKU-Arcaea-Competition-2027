@@ -57,13 +57,14 @@ test('P2-10-A & P2-10-B: upper-bracket title pills avoid .bm-detail and Plan A g
   assert.match(briefingCss, /\.rb-qual \.rb-seed-slot \{/);
 });
 
-test('P2-12: SCENES metadata matches the 21 broadcast scenes and omits retired arcaea-trailer', () => {
+test('P2-12: SCENES metadata matches the 22 broadcast scenes and omits retired arcaea-trailer', () => {
   const contentScenes = Schema.SCENES.filter((s) => s.id !== 'live');
   const liveScene = Schema.SCENES.find((s) => s.id === 'live');
   const finalStandings = Schema.SCENES.find((s) => s.id === 'final-standings');
-  assert.equal(contentScenes.length, 21);
+  assert.equal(contentScenes.length, 22);
+  assert.ok(contentScenes.some(scene => scene.id === 'qualifier-result'));
   assert.equal(Schema.SCENES.some((s) => s.id === 'arcaea-trailer'), false);
-  assert.match(liveScene.arcaeaLayout, /all 21 broadcast scenes/);
+  assert.match(liveScene.arcaeaLayout, /all 22 broadcast scenes/);
   assert.doesNotMatch(finalStandings.arcaeaLayout, /Official Prizes/);
   assert.match(finalStandings.arcaeaLayout, /Champion Spotlight \+ 2nd–8th Placement Board/);
 

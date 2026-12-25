@@ -933,6 +933,42 @@ img { display: block; object-fit: cover; }
   background:linear-gradient(90deg,transparent,#e6baff);
 }
 
+/* Qualifier results retain the left-to-right Link Play order. */
+#sceneViewport .q-result {
+  inset: 104px 72px 66px;
+  display: grid; grid-template-rows: 310px 1fr; gap: 40px;
+  color: #30223e; font: 400 32px/1.2 var(--arc-font-ui);
+}
+.qr-song,.qr-player,.qr-lanes,.qr-counts {display:flex;align-items:center;justify-content:center}
+.qr-song {gap:46px;background:linear-gradient(90deg,transparent,#fffafedf 28% 72%,transparent)}
+.qr-song .jacket {width:270px;height:270px;border:3px solid white;box-shadow:0 7px 22px #2c17354d}
+.qr-song > div {max-width:1260px}
+.qr-song .match-level[data-difficulty] {justify-content:flex-start}
+.qr-song .title {font:500 68px/1.26 var(--arc-font-ui)}
+.qr-song p {color:#584761;margin-top:8px}
+.qr-lanes {
+  align-items:stretch; padding:30px 0; border-block:1px solid #51326462;
+  background:linear-gradient(105deg,#fffc,#f6effbe6,#fffc);
+}
+.qr-lanes article {flex:1;max-width:780px;text-align:center}
+.qr-lanes article + article {border-left:1px solid #674b784f}
+.qr-player {gap:12px;text-align:left;padding:0 24px;height:132px}
+.qr-player .de-badge {flex:none}
+.qr-player .side-1 {filter:hue-rotate(-28deg)}
+.qr-player .side-2 {background-image:url('/assets/arcaea/player/rating_2.png');filter:hue-rotate(24deg)}
+#sceneViewport .qr-player .de-badge span {max-width:78px;color:white;text-align:center}
+.qr-player .title {font:500 48px/1.24 var(--arc-font-ui)}
+.qr-player p {font-size:26px;color:#634777}
+.qr-score {
+  margin:14px 0 10px; -webkit-text-stroke:.7px; font:400 92px/1.32 var(--arc-font-score);
+  color:white; background:linear-gradient(90deg,#302242db,#372748,#302242db);
+}
+.qr-lanes .grade {height:112px;padding:0}
+.qr-counts {margin:14px 38px 0;border-top:1px solid #886da45e;padding-top:18px}
+.qr-counts div {flex:1}
+.qr-counts small {display:block;font:500 22px var(--arc-font-display);letter-spacing:.1em;color:#645070}
+.qr-counts b {font:400 46px/1.25 var(--arc-font-score);-webkit-text-stroke:.5px}
+
 /* Result scenes share the same backdrop and mirrored score ribbons. */
 :is([data-scene="song-result"],[data-scene="result"],[data-scene="grand-final-totals"]) #sceneBg {
   background:#f0eaf5 url('/assets/arcaea/results/results_bg.png') center 60%/cover;

@@ -157,6 +157,12 @@
   color: #382143;
 }
 
+.qw-tracks-head strong {
+  margin-left: auto;
+  font: 500 28px/1.2 var(--arc-font-ui);
+  color: #603985;
+}
+
 .qw-track-list {
   display: flex;
   flex-direction: column;
@@ -171,6 +177,16 @@
   padding: 0 4px 0 10px;
   border-bottom: 1px solid #5c3c6959;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.44), rgba(248, 244, 255, 0.22));
+}
+
+.qw-track-row[aria-current="step"] {
+  background: linear-gradient(90deg, #d4bceeef, #ebdafaf2 68%, #e9dcf7aa);
+  box-shadow: inset 6px 0 #754797, inset 0 1px #b099c9, inset 0 -1px #b099c9;
+}
+
+#sceneViewport .qw-track-row[aria-current="step"] .title {
+  color: #311644;
+  font-weight: 600;
 }
 
 .qw-track-art {
