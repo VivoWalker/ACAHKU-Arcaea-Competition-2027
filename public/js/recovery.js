@@ -40,7 +40,7 @@
     const players = [...q.players].sort((a, b) => Number(active.includes(b.id)) - Number(active.includes(a.id)));
     const log = state.refereeLog || [];
     const tb = q.seededTop8.length ? match.tiebreaks.at(-1) : q.tiebreaks.findLast((t) => t.round === derived.activeRound);
-    return `<h2>裁判工具</h2>
+    return `<h2>Referee tools</h2>
       ${players.length ? `<form data-referee-form>
         <div class="inline-form"><label class="field">Competitor<select name="playerId" required>
           ${players.map((p) => `<option value="${esc(p.id)}">#${esc(p.checkInNo)} · ${esc(p.name)}${p.dq ? ' · DQ' : ''}</option>`).join('')}

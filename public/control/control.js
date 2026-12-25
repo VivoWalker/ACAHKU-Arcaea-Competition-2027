@@ -2,15 +2,37 @@
   'use strict';
 
   const R = window.ArcaeaScoreRules;
-  let state = null;
-  const $ = id => document.getElementById(id);
+  const $ = (id) => document.getElementById(id);
   const labels = Object.assign({}, ...Object.values(StudioScenes));
-  let activeTab = 'broadcast';
-  let editingSongId;
+  const ROUND_LABELS = { stage1: 'Stage 1', revival: 'Revival', groupA: 'Group A', groupB: 'Group B' };
+  const VIEW_LABELS = {
+    opening: 'Opening',
+    briefing: 'Briefing',
+    standby: 'Standby',
+    'qualifier-setup': 'Setup',
+    'qualifier-live': 'Batch',
+    scores: 'Scores',
+    standings: 'Standings',
+    bracket: 'Bracket',
+    selection: 'Selection',
+    'match-live': 'Match',
+  };
+
+  let state = null;
+  let deckOverride = null;
+  let openDrawer = null;
+  let lastDrawerTrigger = null;
+  let setupSubTab = 'event';
+  let editingSongId = null;
   let busy = false;
   let clockOffset = 0;
   let standingsTimer = 0;
+  let selectionSig = '';
+  let drawerSig = '';
+  let lastMatchIdForSelection = '';
+
   const serverNow = () => Date.now() + clockOffset;
+
   let briefingPreview = {
     active: false,
     plan: 'plan-a',
@@ -20,6 +42,23 @@
     settled: false,
   };
 
+  const drafts = new Map();
+
+  function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+
+  function showToast(msg, isError) {
+    const el = $('toastBanner');
+    el.hidden = false;
+    el.textContent = msg;
+    el.classList.toggle('error', Boolean(isError));
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.hidden = true; }, 4200);
+  }
+
   function syncBriefingPreviewFrame() {
     if (!briefingPreview.active) return;
     $('livePreviewFrame')?.contentWindow?.postMessage({
@@ -27,19 +66,6 @@
       briefing: { sessionId: 'local-preview', ...briefingPreview },
       transition: state?.broadcast?.transition || 'shutter',
     }, location.origin);
-  }
-
-  function esc(v) {
-    return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  function showToast(msg, isError) {
-    const el = document.getElementById('toastBanner');
-    el.hidden = false;
-    el.textContent = msg;
-    el.classList.toggle('error', Boolean(isError));
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => { el.hidden = true; }, 4200);
   }
 
   async function postAction(type, payload = {}) {
@@ -61,19 +87,8 @@
     return (state?.library || []).find((s) => s.id === id) || null;
   }
 
-  function attendanceButtons(player, mayWait) {
-    if (!player || player.dq) return '';
-    if (player.absentUntil) return `<span data-wait-until="${player.absentUntil}"></span>
-      <button type="button" class="btn" data-present="${esc(player.id)}">Mark present</button>`;
-    return mayWait ? `<button type="button" class="btn" data-wait="${esc(player.id)}">Start 10-minute wait</button>` : '';
-  }
-
-  function bindAttendance(pane) {
-    pane.querySelectorAll('[data-wait]').forEach((button) => button.addEventListener('click', () =>
-      postAction('start-absence-wait', { playerId: button.dataset.wait })));
-    pane.querySelectorAll('[data-present]').forEach((button) => button.addEventListener('click', () =>
-      postAction('mark-player-present', { playerId: button.dataset.present })));
-    updateWaitLabels();
+  function currentMatch() {
+    return state?.tournament?.matches?.find((m) => m.id === state.tournament.currentMatchId) || state?.tournament?.matches?.[0] || null;
   }
 
   function formatClock(totalSeconds) {
@@ -95,30 +110,76 @@
     for (const label of document.querySelectorAll('[data-standby-until]')) {
       const until = label.dataset.standbyUntil;
       if (!until) {
-        label.textContent = '未設定';
+        label.textContent = 'Not set';
         continue;
       }
       const seconds = Math.max(0, Math.ceil((Number(until) - serverNow()) / 1000));
       label.textContent = seconds > 0
-        ? `倒數中 · ${formatClock(seconds)}`
-        : `已到零 · ${label.dataset.standbyScene === 'start' ? 'Starting soon' : 'Resuming soon'}`;
+        ? `Counting down · ${formatClock(seconds)}`
+        : `Reached zero · ${label.dataset.standbyScene === 'start' ? 'Starting soon' : 'Resuming soon'}`;
     }
+  }
+
+  function field(label, name, value, attrs = '') {
+    return `<label class="field">${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+  }
+
+  function options(values, selected) {
+    return values.map((value) => `<option${value === selected ? ' selected' : ''}>${esc(value)}</option>`).join('');
+  }
+
+  function attendanceButtons(player, mayWait) {
+    if (!player || player.dq) return '';
+    if (player.absentUntil) {
+      return `<span class="score-chip" data-wait-until="${player.absentUntil}"></span>
+        <button type="button" class="btn" data-present="${esc(player.id)}">Mark present</button>`;
+    }
+    return mayWait ? `<button type="button" class="btn" data-wait="${esc(player.id)}">Start 10m wait</button>` : '';
+  }
+
+  function bindAttendance(pane) {
+    pane.querySelectorAll('[data-wait]').forEach((button) => button.addEventListener('click', () =>
+      postAction('start-absence-wait', { playerId: button.dataset.wait })));
+    pane.querySelectorAll('[data-present]').forEach((button) => button.addEventListener('click', () =>
+      postAction('mark-player-present', { playerId: button.dataset.present })));
+    updateWaitLabels();
+  }
+
+  function saveForm(type, extra = {}) {
+    return async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = Object.fromEntries(new FormData(form));
+      if (await postAction(type, { ...values, ...extra })) showToast('Saved.');
+    };
+  }
+
+  async function replaceEvent(type, warning) {
+    if (!confirm(warning)) return;
+    editingSongId = null;
+    if (await postAction(type, { expectedRevision: state.revision })) showToast('Saved.');
   }
 
   function standbyTimerForm(scene, heading, idSuffix = '') {
     const timer = state.broadcast?.standbyTimers?.[scene];
     const until = Number.isFinite(timer?.targetAt) ? String(timer.targetAt) : '';
     const defMin = scene === 'start' ? 10 : 15;
-    return `<form id="standbyTimer-${scene}${idSuffix}" class="standby-timer inline-form" data-standby-form="${scene}">
+    return `<form id="standbyTimer-${scene}${idSuffix}" class="standby-timer" data-standby-form="${scene}">
       <div class="standby-timer-head">
         <strong>${esc(heading)}</strong>
         <span class="standby-timer-status" data-standby-until="${until}" data-standby-scene="${scene}"></span>
       </div>
-      <div class="actions">
-        <label class="field">分<input type="number" name="minutes" min="0" max="720" step="1" value="${defMin}" required></label>
-        <label class="field">秒<input type="number" name="seconds" min="0" max="59" step="1" value="0" required></label>
-        <button type="submit" class="btn primary">開始倒數</button>
-        <button type="button" class="btn" data-clear-standby="${scene}"${until ? '' : ' disabled'}>取消倒數</button>
+      <div class="preset-row">
+        <button type="button" class="btn" data-timer-preset="5">5 min</button>
+        <button type="button" class="btn" data-timer-preset="10">10 min</button>
+        <button type="button" class="btn" data-timer-preset="15">15 min</button>
+        <button type="button" class="btn" data-timer-preset="30">30 min</button>
+      </div>
+      <div class="standby-timer-inputs">
+        <label class="field">Min<input type="number" name="minutes" min="0" max="720" step="1" value="${defMin}" required></label>
+        <label class="field">Sec<input type="number" name="seconds" min="0" max="59" step="1" value="0" required></label>
+        <button type="submit" class="btn primary">Start countdown</button>
+        <button type="button" class="btn" data-clear-standby="${scene}"${until ? '' : ' disabled'}>Cancel</button>
       </div>
     </form>`;
   }
@@ -126,6 +187,12 @@
   function bindStandbyTimerForms(root) {
     for (const form of root.querySelectorAll('[data-standby-form]')) {
       const scene = form.dataset.standbyForm;
+      form.querySelectorAll('[data-timer-preset]').forEach((btn) => {
+        btn.onclick = () => {
+          form.elements.minutes.value = btn.dataset.timerPreset;
+          form.elements.seconds.value = '0';
+        };
+      });
       form.onsubmit = async (event) => {
         event.preventDefault();
         const fd = new FormData(form);
@@ -134,14 +201,14 @@
           minutes: Number(fd.get('minutes')),
           seconds: Number(fd.get('seconds')),
         })) {
-          showToast(scene === 'start' ? '已啟動開場倒數。' : '已啟動休息倒數。');
+          showToast(scene === 'start' ? 'Opening countdown started.' : 'Intermission countdown started.');
         }
       };
       const clearBtn = form.querySelector('[data-clear-standby]');
       if (clearBtn) {
         clearBtn.onclick = async () => {
           if (await postAction('clear-standby-timer', { scene })) {
-            showToast(scene === 'start' ? '已取消開場倒數。' : '已取消休息倒數。');
+            showToast(scene === 'start' ? 'Opening countdown cleared.' : 'Intermission countdown cleared.');
           }
         };
       }
@@ -150,14 +217,727 @@
   }
 
   function tiebreakPicker(id, label) {
-    const charts = state.library.filter(s => state.derived.nonReservedChartIds.includes(s.id));
+    const charts = state.library.filter((s) => s.eligible !== false);
     return `<form id="${id}" class="inline-form">
       <label class="field">Tiebreak chart<select required name="songId">
         <option value="">Choose a chart</option>
-        ${charts.map(s => `<option value="${esc(s.id)}">${esc(s.title)} · ${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} · ${esc(s.pool)}</option>`).join('')}
+        ${charts.map((s) => `<option value="${esc(s.id)}">${esc(s.title)} · ${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} · ${esc(s.pool)}</option>`).join('')}
       </select></label>
       <button type="submit" class="btn warn">${label}</button>
     </form>`;
+  }
+
+  function autoDeckView(st) {
+    if (briefingPreview.active || st.scene === 'rules-briefing') return 'briefing';
+    if (st.scene === 'start') return 'opening';
+    if (st.scene === 'intermission') return 'standby';
+    if (st.stage === 'qualifier') {
+      if (st.qualifier.drawnAt == null) return 'qualifier-setup';
+      if (st.scene === 'qualifier-processing') return 'scores';
+      if (['qualifier-standings', 'qualifier-tiebreak-announcement'].includes(st.scene)) return 'standings';
+      return 'qualifier-live';
+    }
+    if (['song-selection', 'grand-final-announcement', 'song-vote'].includes(st.scene)) return 'selection';
+    if (st.scene === 'double-elimination-processing') return 'scores';
+    if (['bracket', 'result', 'double-elimination-tiebreak-announcement'].includes(st.scene)) return 'bracket';
+    return 'match-live';
+  }
+
+  function activeDeckView(st) {
+    if (briefingPreview.active) return 'briefing';
+    return deckOverride || autoDeckView(st);
+  }
+
+  function hasUnsavedScoreDraft() {
+    return Boolean(document.querySelector('#deckScores [data-draft]:not([hidden])'));
+  }
+
+  function setDeckOverride(view) {
+    deckOverride = view;
+    renderAll();
+  }
+
+  function callMatch(id) {
+    const m = state.tournament.matches.find((item) => item.id === id);
+    if (!m?.players.every(Boolean)) return showToast('Choose a match with both players.', true);
+    if (m.isGrandFinal && m.scores.every((row) => row[0] != null && row[1] != null)) {
+      return take({ scene: 'grand-final-announcement', matchId: id, songSlot: 2 });
+    }
+    const manual = m.isGrandFinal && state.vote?.phase === 'Manual';
+    return take({
+      scene: manual ? 'song-vote' : m.isGrandFinal ? 'grand-final-announcement' : 'song-selection',
+      matchId: id,
+      songSlot: 0,
+    });
+  }
+
+  async function take(step) {
+    if (busy || !step) return;
+    if (briefingPreview.active && step.scene !== 'rules-briefing') {
+      return showToast('Exit local preview before changing Program.', true);
+    }
+    if (step.briefingMissingPlan) {
+      return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
+    }
+    if (step.briefingAction) {
+      busy = true;
+      try {
+        await postAction('briefing-action', {
+          action: step.briefingAction,
+          fromStepId: step.fromStepId,
+          expectedRevision: state.revision,
+        });
+      } finally {
+        busy = false;
+      }
+      return;
+    }
+    if (step.scores) {
+      setDeckOverride('scores');
+      return;
+    }
+    if (step.tab) {
+      if (step.tab === 'qualifiers') {
+        setDeckOverride(state.qualifier.drawnAt == null ? 'qualifier-setup' : 'standings');
+      } else if (step.tab === 'bracket') {
+        setDeckOverride('bracket');
+      } else if (step.tab === 'songs') {
+        setDeckOverride('selection');
+      } else if (step.tab === 'event') {
+        openDrawerPanel('setup', 'event');
+      }
+      return;
+    }
+    if (hasUnsavedScoreDraft()) {
+      setDeckOverride('scores');
+      return showToast('Save your score entries before changing the cue.', true);
+    }
+    if (step.reveal && !confirm('Reveal the secret third track on air?')) return;
+    const stage = step.scene.startsWith('qualifier-')
+      ? 'qualifier'
+      : ['start', 'rules-briefing', 'intermission'].includes(step.scene)
+        ? state.stage
+        : 'double-elimination';
+    busy = true;
+    try {
+      if (step.scene === 'rules-briefing' && briefingPreview.active) {
+        briefingPreview.active = false;
+        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+      }
+      const next = await postAction('take-cue', { ...step, stage, expectedRevision: state.revision });
+      if (next) {
+        deckOverride = null;
+        if ($('modalScenes').open) $('modalScenes').close();
+        renderAll();
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  function advanceBriefingPreviewNext() {
+    if (typeof RulesBriefingData === 'undefined') return;
+    const stepId = briefingPreview.stepId || 'O1';
+    const nextId = RulesBriefingData.getNextStep(stepId, briefingPreview.plan);
+    if (!nextId) return;
+    const prevChap = RulesBriefingData.getChapter(stepId).id;
+    const nextChap = RulesBriefingData.getChapter(nextId).id;
+    const transition = state.broadcast?.transition || 'shutter';
+    const leadIn = prevChap !== nextChap ? (transition === 'shutter' ? 920 : transition === 'crystal-beam' ? 620 : 0) : 0;
+    briefingPreview.stepId = nextId;
+    briefingPreview.seq += 1;
+    briefingPreview.startedAt = serverNow() + leadIn;
+    briefingPreview.settled = false;
+    renderAll();
+    syncBriefingPreviewFrame();
+  }
+
+  function updateTopbar() {
+    const status = state.captureStatus;
+    const obsBtn = $('btnOpenObs');
+    if (status) {
+      const count = status.slots.length;
+      const verified = status.confirmedAt != null;
+      obsBtn.textContent = `OBS · ${count}P ${verified ? '✓' : '· Verify'}`;
+      obsBtn.classList.toggle('is-alert', !verified);
+    }
+    for (const btn of document.querySelectorAll('[data-drawer]')) {
+      btn.setAttribute('aria-expanded', String(openDrawer === btn.dataset.drawer));
+    }
+  }
+
+  function computeStandingsMeta() {
+    const q = state.qualifier;
+    const d = state.derived || {};
+    const group = d.linkPlayGroups?.[q.currentGroupIndex];
+    const players = group?.players || [];
+    const board = state.broadcast?.standings;
+    const playing = board?.startedAt != null;
+    const trackReady = players.length > 0 && players.every(p => p.dq || Number.isFinite(p.scores[d.activeRound][q.currentSongSlot]));
+    const ready = players.some((p) => !p.dq) && players.every((p) => p.dq || p.scores[d.activeRound].every(Number.isFinite));
+    const reveal = state.scene === 'qualifier-standings' ? board?.reveal : null;
+    const sameGroupReveal = Boolean(reveal && reveal.groupIndex === q.currentGroupIndex && reveal.round === d.activeRound);
+    const remaining = reveal && Number.isFinite(board?.startedAt) ? board.startedAt - serverNow() : 0;
+    const revealActive = remaining > 0;
+    const snapshotRows = revealActive && Array.isArray(reveal?.snapshot?.rows) ? reveal.snapshot.rows : null;
+    const count = snapshotRows
+      ? snapshotRows.length
+      : (d.qualifierRankings?.[d.activeRound]?.rows || []).filter((r) => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
+    return { board, playing, trackReady, ready, reveal, sameGroupReveal, remaining, revealActive, count };
+  }
+
+  function bindStandingsControls(root, meta) {
+    root.querySelectorAll('[data-page]').forEach((button) => {
+      button.onclick = async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          await postAction('standings-page', { command: button.dataset.page, expectedRevision: state.revision });
+        } finally {
+          busy = false;
+        }
+      };
+    });
+    root.querySelectorAll('[data-rank-view]').forEach((button) => {
+      button.onclick = () => take({ scene: 'qualifier-standings', standingsView: button.dataset.rankView });
+    });
+    if (meta.reveal) {
+      const skips = root.querySelectorAll('[data-rank-view="skip"]');
+      const pages = root.querySelectorAll('[data-page]');
+      skips.forEach((el) => { el.hidden = !meta.revealActive; });
+      if (meta.revealActive) {
+        pages.forEach((btn) => { btn.disabled = true; });
+        standingsTimer = setTimeout(() => {
+          standingsTimer = 0;
+          document.querySelectorAll('[data-rank-view="skip"]').forEach((el) => { el.hidden = true; });
+          document.querySelectorAll('[data-page]').forEach((btn) => { btn.disabled = false; });
+        }, Math.min(meta.remaining, 60000));
+      }
+    }
+  }
+
+  function progressItems(st) {
+    const q = st.qualifier;
+    if (st.stage === 'qualifier' && ['qualifier-waiting', 'qualifier-match', 'qualifier-processing', 'qualifier-result'].includes(st.scene)) {
+      const round = st.derived.activeRound;
+      const group = st.derived.linkPlayGroups[q.currentGroupIndex];
+      if (q.drawnAt == null || !group) return [];
+      const players = group.players.filter(p => !p.dq);
+      const songs = ['stage1', 'groupA'].includes(round) ? q.stage1Songs : q.stage2Songs;
+      return songs.map((id, i) => {
+        const saved = players.filter(p => Number.isFinite(p.scores[round][i])).length;
+        return { id, label: 'Track ' + (i + 1), active: i === q.currentSongSlot,
+          detail: players.length ? saved + '/' + players.length + ' scored' : 'No active players' };
+      });
+    }
+    if (st.scene !== 'song-selection') return [];
+    const match = st.tournament.matches.find(m => m.id === st.tournament.currentMatchId);
+    const sel = match?.songSelection;
+    if (match?.isGrandFinal || !sel?.drawnPool?.length || sel.requiresRedraw) return [];
+    // Only the four public decisions belong here. Never read the private host pick.
+    const steps = ['p1Ban', 'p2Ban', 'p1Pick', 'p2Pick'];
+    const done = steps.map((key, i) => Boolean(sel[key] || (i < 2 && sel.banDecided?.[i])));
+    const next = done.indexOf(false);
+    return steps.map((key, i) => ({
+      id: sel[key], label: ['P1 Ban', 'P2 Ban', 'P1 Pick', 'P2 Pick'][i],
+      active: i === next, detail: done[i] ? (sel[key] ? 'Confirmed' : 'Pass') : i === next ? 'Up next' : 'Pending',
+    }));
+  }
+
+  function renderProgress() {
+    const list = $('cueProgress');
+    const items = briefingPreview.active ? [] : progressItems(state);
+    list.hidden = !items.length;
+    list.innerHTML = items.map(({ id, label, active, detail }) => {
+      const title = id && songById(id)?.title;
+      return `<li${active ? ' aria-current="step"' : ''}>
+        <small>${esc(label)}</small>
+        <strong title="${esc(title || detail)}">${esc(title || detail)}</strong>
+        ${title ? '<span>' + esc(detail) + '</span>' : ''}
+      </li>`;
+    }).join('');
+  }
+
+  function renderProgramPane() {
+    renderProgress();
+    clearTimeout(standingsTimer);
+    standingsTimer = 0;
+    const isPreview = briefingPreview.active;
+    const badge = $('onAirBadge');
+    badge.textContent = isPreview ? 'LOCAL PREVIEW' : 'ON AIR';
+    badge.classList.toggle('is-preview', isPreview);
+    $('onAirScene').textContent = isPreview
+      ? `Rules Briefing · ${briefingPreview.stepId}`
+      : (labels[state.scene] || state.scene);
+    $('stageChip').textContent = state.stage === 'qualifier' ? 'Qualifiers' : 'Double Elimination';
+
+    const nextBtn = $('btnPrimaryNext');
+    const kicker = $('primaryNextKicker');
+    const label = $('primaryNextLabel');
+
+    if (isPreview && typeof RulesBriefingData !== 'undefined') {
+      const stepId = briefingPreview.stepId || 'O1';
+      const nextId = RulesBriefingData.getNextStep(stepId, briefingPreview.plan);
+      const nextStep = nextId ? RulesBriefingData.getStep(nextId) : null;
+      kicker.textContent = 'Local Preview Only';
+      label.textContent = nextId ? `Next · ${nextId}: ${nextStep?.prompt || nextId}` : 'End of Preview';
+      nextBtn.disabled = !nextId;
+      nextBtn.classList.add('is-preview-btn');
+      nextBtn.onclick = advanceBriefingPreviewNext;
+    } else {
+      const step = productionStep(state);
+      kicker.textContent = 'Next Recommended';
+      label.textContent = step.label;
+      nextBtn.disabled = false;
+      nextBtn.classList.remove('is-preview-btn');
+      nextBtn.onclick = () => take(step);
+    }
+
+    const tools = $('sceneQuickTools');
+    tools.innerHTML = '';
+    $('btnAllScenes').disabled = isPreview;
+    if (isPreview) return;
+    if (['qualifier-waiting', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match'].includes(state.scene)) {
+      const active = Boolean(state.broadcast?.countdown?.active);
+      tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown">3 · 2 · 1 Countdown</button>
+        <button type="button" class="btn" id="btnQuickClearCountdown"${active ? '' : ' disabled'}>Cancel</button>`;
+      tools.querySelector('#btnQuickCountdown').onclick = () => postAction('trigger-countdown');
+      tools.querySelector('#btnQuickClearCountdown').onclick = () => postAction('clear-countdown');
+    } else if (state.scene === 'qualifier-standings') {
+      const meta = computeStandingsMeta();
+      const buttons = [
+        `<button type="button" class="btn" data-rank-view="reveal"${meta.ready ? '' : ' disabled'}>${meta.sameGroupReveal ? 'Replay Batch' : 'Reveal Batch'}</button>`,
+        meta.reveal ? '<button type="button" class="btn" data-rank-view="skip">Skip Reveal</button>' : '',
+      ];
+      if (meta.count > 8) {
+        buttons.push(
+          '<button type="button" class="btn" data-page="previous">−4</button>',
+          `<button type="button" class="btn" data-page="${meta.playing ? 'pause' : 'play'}">${meta.playing ? 'Pause' : 'Resume'}</button>`,
+          '<button type="button" class="btn" data-page="next">+4</button>',
+          '<button type="button" class="btn" data-page="restart">Top</button>',
+        );
+      }
+      tools.innerHTML = buttons.join('');
+      bindStandingsControls(tools, meta);
+    } else if (state.scene === 'bracket') {
+      const latest = state.tournament.matches.find((item) => item.id === state.broadcast.bracketLatest && item.winnerId);
+      tools.innerHTML = `<button type="button" class="btn" data-bview="overview">Overview</button>
+        <button type="button" class="btn" data-bview="replay"${latest ? '' : ' disabled'}>Replay ${esc(latest?.id || '')}</button>
+        <button type="button" class="btn" data-bview="skip">Skip Animation</button>`;
+      tools.querySelectorAll('[data-bview]').forEach((btn) => {
+        btn.onclick = () => postAction('set-scene', {
+          scene: 'bracket', stage: 'double-elimination', bracketView: btn.dataset.bview,
+        });
+      });
+    } else if (state.scene === 'song-selection') {
+      const m = currentMatch();
+      const hasPool = Boolean(m?.songSelection?.drawnPool?.length);
+      const spinning = Boolean(state.broadcast?.roulette?.active);
+      tools.innerHTML = `<button type="button" class="btn" id="btnQuickSpin"${hasPool ? '' : ' disabled'}>Spin Roulette</button>
+        <button type="button" class="btn" id="btnQuickStopSpin"${spinning ? '' : ' disabled'}>Stop</button>`;
+      tools.querySelector('#btnQuickSpin').onclick = () => postAction('trigger-roulette');
+      tools.querySelector('#btnQuickStopSpin').onclick = () => postAction('clear-roulette');
+    }
+  }
+
+  function renderDeckHeader(view) {
+    const head = $('deckContextHeader');
+    const q = state.qualifier;
+    const d = state.derived || {};
+    const m = currentMatch();
+    const qualifier = state.stage === 'qualifier';
+
+    if (['opening', 'briefing', 'standby'].includes(view)) {
+      const title = view === 'opening' ? 'Opening Standby' : view === 'briefing' ? 'Rules Briefing' : 'Intermission';
+      head.innerHTML = `<div class="deck-context-title"><h2>${title}</h2></div>
+        <label class="field-inline" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--studio-muted);">Stage
+          <select id="stageSelect" aria-label="Tournament stage" style="width:auto;min-height:40px;padding:6px 10px;">
+            <option value="qualifier"${qualifier ? ' selected' : ''}>Qualifiers</option>
+            <option value="double-elimination"${qualifier ? '' : ' selected'}>Double Elimination</option>
+          </select>
+        </label>`;
+      head.querySelector('#stageSelect').onchange = (e) => postAction('update-event', { stage: e.target.value });
+      return;
+    }
+
+    if (qualifier && q.drawnAt != null) {
+      const round = d.activeRound || 'stage1';
+      const groups = d.linkPlayGroups || [];
+      const group = groups[q.currentGroupIndex];
+      const slot = q.currentSongSlot || 0;
+      const songs = ['stage1', 'groupA'].includes(round) ? q.stage1Songs : q.stage2Songs;
+      const activeSong = songById(songs[slot]);
+      const rounds = d.plan === 'plan-b' ? ['groupA', 'groupB'] : ['stage1', 'revival'];
+      head.innerHTML = `<div class="deck-context-title"><h2>Qualifiers · ${esc(ROUND_LABELS[round] || round)}</h2></div>
+        <div class="btn-group">
+          ${rounds.map((r) => `<button type="button" class="btn${round === r ? ' primary' : ''}" data-qround="${r}"${r === 'revival' && !q.stage1Qualified ? ' disabled' : ''}>${ROUND_LABELS[r]}</button>`).join('')}
+        </div>
+        <div class="deck-controls-row">
+          <div class="stepper">
+            <button type="button" class="btn" id="btnPrevGroup" aria-label="Previous batch"${q.currentGroupIndex <= 0 ? ' disabled' : ''}>◀</button>
+            <select id="liveGroup" aria-label="Active LinkPlay batch"${groups.length ? '' : ' disabled'}>
+              ${groups.map((g) => `<option value="${g.groupIndex}"${g === group ? ' selected' : ''}>${esc(g.label)} · ${esc(g.players.map((p) => p.name).join(', '))}</option>`).join('') || '<option>No batches</option>'}
+            </select>
+            <button type="button" class="btn" id="btnNextGroup" aria-label="Next batch"${q.currentGroupIndex + 1 >= groups.length ? ' disabled' : ''}>▶</button>
+          </div>
+          <div class="track-pills" role="group" aria-label="On-air track">
+            ${[0, 1, 2].map((i) => `<button type="button" class="track-pill${i === slot ? ' active' : ''}" data-onair-slot="${i}">T${i + 1}</button>`).join('')}
+            <span class="track-active-label" title="${esc(activeSong?.title || 'Pending')}">On-air: ${esc(activeSong?.title || 'Pending')}</span>
+          </div>
+        </div>`;
+      head.querySelectorAll('[data-qround]').forEach((b) => {
+        b.onclick = () => postAction('set-qualifier-round', { round: b.dataset.qround });
+      });
+      head.querySelector('#liveGroup').onchange = (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value), songSlot: 0 });
+      head.querySelector('#btnPrevGroup').onclick = () => postAction('set-qualifier-group', { groupIndex: q.currentGroupIndex - 1, songSlot: 0 });
+      head.querySelector('#btnNextGroup').onclick = () => postAction('set-qualifier-group', { groupIndex: q.currentGroupIndex + 1, songSlot: 0 });
+      head.querySelectorAll('[data-onair-slot]').forEach((b) => {
+        b.onclick = () => postAction('set-qualifier-group', { songSlot: Number(b.dataset.onairSlot) });
+      });
+      return;
+    }
+
+    if (!qualifier && m) {
+      const slot = state.tournament.currentSongSlot || 0;
+      const activeSong = songById(m.songs?.[slot]);
+      head.innerHTML = `<div class="deck-context-title"><h2>${esc(m.title)}</h2></div>
+        <div class="deck-controls-row">
+          <select id="liveMatchSelect" aria-label="Current match">
+            ${state.tournament.matches.map((item) => `<option value="${esc(item.id)}"${item.id === m.id ? ' selected' : ''}>${esc(item.id)} · ${esc(item.players.map((id) => playerById(id)?.name || 'TBD').join(' vs '))}</option>`).join('')}
+          </select>
+          <div class="track-pills" role="group" aria-label="On-air track">
+            ${[0, 1, 2].map((i) => `<button type="button" class="track-pill${i === slot ? ' active' : ''}" data-onair-slot="${i}">T${i + 1}</button>`).join('')}
+            <span class="track-active-label" title="${esc(slot === 2 && !m.songSelection.hostRevealed ? 'Secret Track' : (activeSong?.title || 'Pending'))}">On-air: ${esc(slot === 2 && !m.songSelection.hostRevealed ? 'Secret (Hidden)' : (activeSong?.title || 'Pending'))}</span>
+          </div>
+        </div>`;
+      head.querySelector('#liveMatchSelect').onchange = (e) => postAction('select-match', { matchId: e.target.value, songSlot: 0 });
+      head.querySelectorAll('[data-onair-slot]').forEach((b) => {
+        b.onclick = () => postAction('select-match', { matchId: m.id, songSlot: Number(b.dataset.onairSlot) });
+      });
+      return;
+    }
+
+    head.innerHTML = `<div class="deck-context-title"><h2>Qualifiers Setup</h2></div>`;
+  }
+
+  function renderViewBar(view) {
+    const bar = $('deckViewBar');
+    if (briefingPreview.active) {
+      bar.innerHTML = '<button type="button" class="view-pill" aria-pressed="true" disabled>Local Briefing Preview</button>';
+      return;
+    }
+    const autoView = autoDeckView(state);
+    const items = [];
+    items.push({ id: null, label: `Auto · ${VIEW_LABELS[autoView] || autoView}` });
+    if (state.stage === 'qualifier') {
+      if (state.qualifier.drawnAt == null) {
+        items.push({ id: 'qualifier-setup', label: 'Setup' });
+      } else {
+        items.push({ id: 'qualifier-live', label: 'Batch' });
+        items.push({ id: 'scores', label: 'Scores' });
+        items.push({ id: 'standings', label: 'Standings' });
+      }
+      items.push({ id: 'standby', label: 'Standby' });
+    } else {
+      items.push({ id: 'bracket', label: 'Bracket' });
+      items.push({ id: 'selection', label: 'Selection' });
+      items.push({ id: 'scores', label: 'Scores' });
+      items.push({ id: 'match-live', label: 'Match' });
+      items.push({ id: 'standby', label: 'Standby' });
+    }
+
+    bar.innerHTML = items.filter((item) => item.id === null || item.id !== autoView).map((item) => {
+      const pressed = item.id === null ? deckOverride === null : deckOverride === item.id;
+      return `<button type="button" class="view-pill" data-view-pick="${item.id ?? ''}" aria-pressed="${pressed}">${esc(item.label)}</button>`;
+    }).join('');
+    bar.querySelectorAll('[data-view-pick]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.viewPick || null;
+        if (target !== 'scores' && hasUnsavedScoreDraft()) {
+          showToast('Reminder: unsaved score draft remains in Scores.', false);
+        }
+        setDeckOverride(target);
+      };
+    });
+  }
+
+  function renderOpeningView(container) {
+    const lockedPlan = state.derived?.briefingLockedPlan || null;
+    container.innerHTML = `<div class="deck-section">
+      ${standbyTimerForm('start', 'Opening Countdown')}
+      <div class="deck-card">
+        <div class="deck-card-head">
+          <h3>Rules Briefing</h3>
+          <span class="stage-chip">${lockedPlan ? (lockedPlan === 'plan-a' ? 'Plan A Locked' : 'Plan B Locked') : 'Confirm Plan On Entry'}</span>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--studio-muted);">Walk through Opening → Rules Briefing → Qualifiers manually, or rehearse locally without affecting Program.</p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="btnStartBriefing">Start Rules Briefing</button>
+          <button type="button" class="btn" id="btnOpenBriefingPreview">Local Preview Rehearsal</button>
+        </div>
+      </div>
+      <div class="deck-card">
+        <div class="deck-card-head"><h3>Quick Preparation</h3></div>
+        <div class="actions">
+          <button type="button" class="btn" id="btnOpenSetupFromStart">Open Setup &amp; Library</button>
+          <button type="button" class="btn" id="btnJumpQualFromStart">Prepare Qualifiers</button>
+          <button type="button" class="btn" data-cue="intermission">Cue Intermission</button>
+        </div>
+      </div>
+    </div>`;
+    bindStandbyTimerForms(container);
+    container.querySelector('#btnStartBriefing')?.addEventListener('click', () =>
+      take({ scene: 'rules-briefing', restartBriefing: true }));
+    container.querySelector('#btnOpenBriefingPreview')?.addEventListener('click', () => {
+      briefingPreview = {
+        active: true,
+        plan: lockedPlan || 'plan-a',
+        stepId: 'O1',
+        seq: (briefingPreview.seq || 0) + 1,
+        startedAt: serverNow(),
+        settled: false,
+      };
+      renderAll();
+      syncBriefingPreviewFrame();
+    });
+    container.querySelector('#btnOpenSetupFromStart')?.addEventListener('click', () => openDrawerPanel('setup', 'event'));
+    container.querySelector('#btnJumpQualFromStart')?.addEventListener('click', () => {
+      setDeckOverride(state.qualifier.drawnAt == null ? 'qualifier-setup' : 'standings');
+    });
+  }
+
+  function renderBriefingView(container) {
+    if (typeof RulesBriefingData === 'undefined') {
+      container.innerHTML = '<div class="deck-card"><p>Rules briefing data unavailable.</p></div>';
+      return;
+    }
+    const isPreview = briefingPreview.active;
+    const onBriefingScene = state.scene === 'rules-briefing';
+    const lockedPlan = state.derived?.briefingLockedPlan || null;
+    const b = isPreview ? briefingPreview : (state.broadcast?.briefing || {});
+    const plan = isPreview ? briefingPreview.plan : (lockedPlan || b.plan || null);
+    const stepId = b.stepId || 'O1';
+    const step = RulesBriefingData.getStep(stepId);
+    const chapter = RulesBriefingData.getChapter(stepId);
+    const sequence = RulesBriefingData.getStepSequence(plan);
+    const stepIndex = RulesBriefingData.getStepIndex(stepId, plan);
+    const prevId = RulesBriefingData.getPreviousStep(stepId, plan);
+    const nextId = RulesBriefingData.getNextStep(stepId, plan);
+    const nextStep = nextId ? RulesBriefingData.getStep(nextId) : null;
+    const needsPlanConfirm = !isPreview && stepId === 'O2' && !plan;
+    const isFinalStep = stepId === 'F9';
+
+    const planControls = isPreview
+      ? `<div class="briefing-plan-bar">
+          <span class="briefing-plan-note">Local preview plan (rehearsal only · never modifies tournament setup or Program).</span>
+          <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
+          <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (&gt;20)</button>
+        </div>`
+      : lockedPlan
+        ? `<div class="briefing-plan-bar">
+            <span class="briefing-plan-note">Confirmed tournament plan (locked by setup · ${lockedPlan === 'plan-a' ? 'Plan A: ≤20 Players · Stage 1 + Revival' : 'Plan B: >20 Players · Group A & B'}).</span>
+          </div>`
+        : `<div class="briefing-plan-bar">
+            <span class="briefing-plan-note">Confirm briefing plan before leaving Overview (does not edit qualifier settings).</span>
+            <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
+            <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (&gt;20)</button>
+          </div>`;
+
+    const nextLabel = isPreview
+      ? (isFinalStep ? 'End of Preview' : `Next · ${nextId}`)
+      : (isFinalStep ? 'Go to Qualifiers →' : nextId ? `Next · ${nextId}` : 'Confirm Plan A or B');
+
+    container.innerHTML = `<div class="briefing-panel${isPreview ? ' is-preview' : ''}">
+      <div class="briefing-mode-bar">
+        <span class="briefing-badge${isPreview ? ' is-preview' : ''}">${isPreview ? 'PREVIEW · LOCAL REHEARSAL (NOT ON AIR)' : 'ON AIR · PROGRAM BRIEFING'}</span>
+        <div class="actions">
+          ${isPreview && !onBriefingScene ? '<button type="button" class="btn primary" id="btnStartProgramBriefing">Start On Air (O1)</button>' : ''}
+          <button type="button" class="btn" id="btnToggleBriefingPreview">${isPreview ? 'Exit Preview' : 'Local Preview Rehearsal'}</button>
+        </div>
+      </div>
+      <div class="briefing-meta">
+        <span>Chapter: <strong>${esc(chapter.label)}</strong> · Step <strong>${esc(stepId)}</strong> (${stepIndex + 1}/${sequence.length})</span>
+        <span>${nextStep ? `Next: <strong>${esc(nextId)} · ${esc(nextStep.prompt)}</strong>` : (isFinalStep ? 'Next: <strong>Go to Qualifiers</strong>' : 'Next: <strong>Confirm Plan</strong>')}</span>
+      </div>
+      ${needsPlanConfirm ? '<div class="badge-warn">Plan unconfirmed: select Plan A or Plan B before advancing past Overview.</div>' : ''}
+      ${planControls}
+      <div class="actions">
+        <button type="button" class="btn" id="btnBriefingPrev"${!prevId ? ' disabled' : ''}>Previous</button>
+        <button type="button" class="btn primary" id="btnBriefingNext"${(isPreview && isFinalStep) || needsPlanConfirm ? ' disabled' : ''}>${esc(nextLabel)}</button>
+        <button type="button" class="btn" id="btnBriefingReplay">Replay</button>
+        <button type="button" class="btn" id="btnBriefingSkip">${isPreview ? 'Exit Preview (Skip)' : 'Skip Briefing'}</button>
+      </div>
+      <div class="briefing-mc-box">
+        <small>MC Cue (Off-stage only · Never broadcast)</small>
+        <div><strong>On-screen label:</strong> ${esc(step?.prompt || stepId)}</div>
+        <div><strong>MC line:</strong> ${esc(step?.mcCue || '')}</div>
+      </div>
+    </div>`;
+
+    container.querySelector('#btnStartProgramBriefing')?.addEventListener('click', () => {
+      take({ scene: 'rules-briefing', restartBriefing: true });
+    });
+
+    container.querySelector('#btnToggleBriefingPreview').onclick = () => {
+      if (isPreview) {
+        briefingPreview.active = false;
+        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+        renderAll();
+      } else {
+        briefingPreview = {
+          active: true,
+          plan: lockedPlan || plan || 'plan-a',
+          stepId: 'O1',
+          seq: (briefingPreview.seq || 0) + 1,
+          startedAt: serverNow(),
+          settled: false,
+        };
+        renderAll();
+        syncBriefingPreviewFrame();
+      }
+    };
+
+    container.querySelectorAll('[data-briefing-plan]').forEach((btn) => {
+      btn.onclick = async () => {
+        const targetPlan = btn.dataset.briefingPlan;
+        if (isPreview) {
+          briefingPreview.plan = targetPlan;
+          if (!RulesBriefingData.isStepValidForPlan(briefingPreview.stepId, targetPlan)) {
+            briefingPreview.stepId = targetPlan === 'plan-a' ? 'A1' : 'B1';
+            briefingPreview.startedAt = serverNow();
+            briefingPreview.settled = false;
+          }
+          briefingPreview.seq += 1;
+          renderAll();
+          syncBriefingPreviewFrame();
+          return;
+        }
+        if (busy) return;
+        busy = true;
+        try {
+          await postAction('briefing-action', {
+            action: 'confirm-plan',
+            plan: targetPlan,
+            fromStepId: stepId,
+            expectedRevision: state.revision,
+          });
+        } finally {
+          busy = false;
+        }
+      };
+    });
+
+    container.querySelector('#btnBriefingPrev').onclick = async () => {
+      if (!prevId) return;
+      if (isPreview) {
+        briefingPreview.stepId = prevId;
+        briefingPreview.seq += 1;
+        briefingPreview.startedAt = serverNow();
+        briefingPreview.settled = true;
+        renderAll();
+        syncBriefingPreviewFrame();
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'prev', fromStepId: stepId, expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+
+    container.querySelector('#btnBriefingNext').onclick = async () => {
+      if (isPreview) {
+        advanceBriefingPreviewNext();
+        return;
+      }
+      if (isFinalStep) {
+        take({ scene: 'qualifier-waiting', stage: 'qualifier' });
+        return;
+      }
+      if (needsPlanConfirm) {
+        return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'next', fromStepId: stepId, expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+
+    container.querySelector('#btnBriefingReplay').onclick = async () => {
+      if (isPreview) {
+        briefingPreview.seq += 1;
+        briefingPreview.startedAt = serverNow();
+        briefingPreview.settled = false;
+        renderAll();
+        syncBriefingPreviewFrame();
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'replay', fromStepId: stepId, expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+
+    container.querySelector('#btnBriefingSkip').onclick = async () => {
+      if (isPreview) {
+        briefingPreview.active = false;
+        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
+        renderAll();
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        await postAction('briefing-action', { action: 'skip', expectedRevision: state.revision });
+      } finally {
+        busy = false;
+      }
+    };
+  }
+
+  function renderStandbyView(container) {
+    const onBreak = state.scene === 'intermission';
+    const clip = state.broadcast?.media?.intermission;
+    const playing = state.broadcast?.mediaCue?.scene === 'intermission' && onBreak;
+    container.innerHTML = `<div class="deck-section">
+      <div class="deck-card">
+        <div class="deck-card-head">
+          <h3>Intermission Control</h3>
+          <div class="actions">
+            ${onBreak ? '' : '<button type="button" class="btn primary" data-cue="intermission">Cue Intermission</button>'}
+            <button type="button" class="btn" data-cue="bracket">Show Bracket →</button>
+            <button type="button" class="btn" data-cue="qualifier-waiting">Qualifiers →</button>
+          </div>
+        </div>
+        ${standbyTimerForm('intermission', 'Intermission Countdown')}
+      </div>
+      <div class="deck-card">
+        <div class="deck-card-head">
+          <h3>Intermission Loop Video</h3>
+          <div class="actions">
+            <button type="button" class="btn${playing ? '' : ' primary'}" id="btnPlayLoop"${clip ? '' : ' disabled'}>${playing ? 'Replay loop' : 'Play on air'}</button>
+            ${playing ? '<button type="button" class="btn" id="btnStopLoop">Stop video</button>' : ''}
+          </div>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--studio-muted);">${clip ? `Loaded: ${esc(clip.path)} (${Number(clip.duration).toFixed(1)} s)` : 'No loop video configured yet.'}</p>
+        <details id="standbyLoopDetails">
+          <summary>Change loop video</summary>
+          ${StudioMedia.render(state, 'intermission')}
+        </details>
+      </div>
+    </div>`;
+    bindStandbyTimerForms(container);
+    container.querySelector('#btnPlayLoop')?.addEventListener('click', () => postAction('set-scene', { scene: 'intermission' }));
+    container.querySelector('#btnStopLoop')?.addEventListener('click', () => postAction('set-scene', { scene: 'intermission', noMedia: true }));
+    StudioMedia.bind(container, postAction, showToast);
   }
 
   function editCheckInNumbers(focusId) {
@@ -175,7 +955,7 @@
           <input type="number" min="1" required value="${p.checkInNo}" aria-label="Number for ${esc(p.name)}">
         </label>`).join('')}</div>
       <p role="status"></p>
-      <div class="btn-group"><button type="button" class="btn">Cancel</button>
+      <div class="actions"><button type="button" class="btn">Cancel</button>
         <button type="submit" class="btn primary">Save numbers</button></div>
     </form>`;
     const form = dialog.querySelector('form');
@@ -224,948 +1004,801 @@
     field.select();
   }
 
-  function renderQualifierTab() {
-    const pane = document.getElementById('tabQualifier');
+  function renderQualifierSetupView(container) {
     const q = state.qualifier;
     const d = state.derived || {};
-    const round = d.activeRound || 'stage1';
-    const rank = d.qualifierRankings?.[round] || { rows: [], hasCutoffTie: false };
-    const groups = d.linkPlayGroups || [];
     const players = q.players || [];
-    const called = new Set((groups[q.currentGroupIndex]?.players || []).map((p) => p.id));
     const rosterLocked = q.drawnAt != null || Boolean(q.stage1Qualified || q.seededTop8.length);
+    const nonReserved = state.library.filter((song) => d.nonReservedChartIds.includes(song.id));
     const setSelects = (ids, set) => [0, 1, 2].map((slot) => `<div class="field"><label>Set ${set} · Track ${slot + 1}
-      <select name="${set}${slot}" required><option value="">Choose a chart</option>${state.library.filter(song => d.nonReservedChartIds.includes(song.id)).map((song) =>
+      <select name="${set}${slot}" required><option value="">Choose a chart</option>${nonReserved.map((song) =>
         `<option value="${esc(song.id)}"${ids[slot] === song.id ? ' selected' : ''}>${esc(song.title)} · ${esc(song.difficulty)}</option>`).join('')}</select>
       </label></div>`).join('');
 
-    const roundButtons = d.plan === 'plan-b'
-      ? [['groupA', 'Group A (3 Songs)'], ['groupB', 'Group B (3 Songs)']]
-      : [['stage1', 'Stage 1 (All Players)'], ['revival', 'Revival (Remaining)']];
-
-    pane.innerHTML = `
-      <div class="monitor-head"><h2 class="ornament">Qualifiers</h2><button class="btn" data-jump="broadcast">Live production →</button></div>
-      <div class="sub-grid">
-        <div class="field">
-          <label>Qualifier Plan (${players.length} Players Registered)</label>
-          <select id="qPlanSelect"${rosterLocked ? ' disabled' : ''}>
-            <option value="auto"${q.plan === 'auto' ? ' selected' : ''}>Auto (${players.length <= 20 ? 'Plan A ≤20' : 'Plan B >20'})</option>
-            <option value="plan-a"${q.plan === 'plan-a' ? ' selected' : ''}>Force Plan A (Stage 1 + Revival)</option>
-            <option value="plan-b"${q.plan === 'plan-b' ? ' selected' : ''}>Force Plan B (Group A &amp; Group B)</option>
-          </select>
-          <label for="batchSize">Webcams per batch</label>
-          <select id="batchSize"${rosterLocked || players.some(p => Object.values(p.scores).some(row => row.some(Number.isFinite))) ? ' disabled' : ''}>
-            <option value="3"${q.batchSize !== 2 ? ' selected' : ''}>Prefer 3 · last four split 2 + 2</option>
-            <option value="2"${q.batchSize === 2 ? ' selected' : ''}>Prefer 2 · last three stay together</option>
-          </select>
-          ${!rosterLocked && players.length ? '<button type="button" class="btn primary" id="btnDrawQualifier">Randomize call order</button><button type="button" class="btn" id="keepNumbers">Use check-in order</button>' : ''}
+    container.innerHTML = `<div class="deck-section">
+      <div class="deck-card">
+        <div class="deck-card-head">
+          <h3>Roster &amp; Draw (${players.length} Players)</h3>
+          ${!rosterLocked && players.length ? `<div class="actions">
+            <button type="button" class="btn" id="editNumbers">Edit check-in numbers</button>
+            <button type="button" class="btn primary" id="btnDrawQualifier">Randomize call order</button>
+            <button type="button" class="btn" id="keepNumbers">Use check-in order</button>
+          </div>` : ''}
         </div>
-        <div class="field">
-          <label>Active Round</label>
-          <div class="btn-group">
-            ${roundButtons.map(([id, lbl]) => `
-              <button type="button" class="btn${round === id ? ' active' : ''}" data-qround="${id}"${id === 'revival' && !q.stage1Qualified ? ' disabled' : ''}>${lbl}</button>
-            `).join('')}
-          </div>
-        </div>
-        <div class="field">
-          <label>Active LinkPlay Group (Max 3)</label>
-          <select id="qGroupSelect">
-            ${groups.map((g) => `<option value="${g.groupIndex}"${q.currentGroupIndex === g.groupIndex ? ' selected' : ''}>${esc(g.label)}: ${esc(g.players.map((p) => p.name).join(', '))}</option>`).join('') || '<option value="0">No Groups</option>'}
-          </select>
-        </div>
-        <div class="field">
-          <label>Active Track Slot</label>
-          <select id="qSlotSelect">
-            <option value="0"${q.currentSongSlot === 0 ? ' selected' : ''}>Track 1 of 3</option>
-            <option value="1"${q.currentSongSlot === 1 ? ' selected' : ''}>Track 2 of 3</option>
-            <option value="2"${q.currentSongSlot === 2 ? ' selected' : ''}>Track 3 of 3</option>
-          </select>
+        <div class="sub-grid">
+          <label class="field">Qualifier plan
+            <select id="qPlanSelect"${rosterLocked ? ' disabled' : ''}>
+              <option value="auto"${q.plan === 'auto' ? ' selected' : ''}>Auto (${players.length <= 20 ? 'Plan A ≤20' : 'Plan B >20'})</option>
+              <option value="plan-a"${q.plan === 'plan-a' ? ' selected' : ''}>Force Plan A (Stage 1 + Revival)</option>
+              <option value="plan-b"${q.plan === 'plan-b' ? ' selected' : ''}>Force Plan B (Group A &amp; B)</option>
+            </select>
+          </label>
+          <label class="field">Webcams per batch
+            <select id="batchSize"${rosterLocked || players.some((p) => Object.values(p.scores).some((row) => row.some(Number.isFinite))) ? ' disabled' : ''}>
+              <option value="3"${q.batchSize !== 2 ? ' selected' : ''}>Prefer 3 · last four split 2 + 2</option>
+              <option value="2"${q.batchSize === 2 ? ' selected' : ''}>Prefer 2 · last three stay together</option>
+            </select>
+          </label>
         </div>
       </div>
-
       ${!rosterLocked ? `<div class="setup-grid">
-        <form id="roster"><label class="field">完整參賽名單 · 每行一人
-          <textarea rows="6" name="names" required>${esc(players.map(p => p.name).join('\n'))}</textarea></label>
-          <button class="btn primary">保存完整名單</button></form>
-        <form id="qualifierSongs">
-          <h3>Qualifier sets</h3>
+        <form id="roster" class="deck-card">
+          <h3>Full roster (one per line)</h3>
+          <label class="field">Competitor names<textarea rows="7" name="names" required>${esc(players.map((p) => p.name).join('\n'))}</textarea></label>
+          <button class="btn primary">Save roster</button>
+        </form>
+        <form id="qualifierSongs" class="deck-card">
+          <h3>Qualifier chart sets</h3>
           <div class="chart-sets">${setSelects(q.stage1Songs, 'A')}${setSelects(q.stage2Songs, 'B')}</div>
           <button class="btn primary">Save qualifier sets</button>
-        </form></div>` : ''}
-      ${rank.tiedPlayerIds?.length ? `
-        <div class="badge-warn">
-          <strong>Tied competitors</strong> · ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
-          ${q.tiebreaks.some(tb=>tb.round===round && !tb.confirmed) ? '' : tiebreakPicker('qualifierTie', 'Add Qualifier Tiebreaker')}
-        </div>
-      ` : ''}
-
-      ${!rosterLocked ? `<details id="individual"><summary>Individual registration</summary>
-      <form id="addPlayerForm" class="inline-form">
-        <div class="field"><label>Check-In #</label><input name="checkInNo" type="number" min="1" value="${Math.max(0,...players.map(p => p.checkInNo)) + 1}" required></div>
-        <div class="field"><label>Player Name</label><input name="name" placeholder="Arcaea_Player" required></div>
-        <div class="field"><label>UID</label><input name="uid" placeholder="123 456 789"></div>
-        <div class="field"><label>PTT</label><input name="ptt" type="number" step="0.01" min="0" max="13.5" value="12.20"></div>
-        <button type="submit" class="btn primary">Add Player</button>
-      </form></details>
-      ` : ''}
-
-      ${players.length && !q.seededTop8.length && !(round === 'stage1' && q.stage1Qualified) && (rank.tiedPlayerIds?.length || rank.rows.filter((r) => !r.dq).length < 4) ? `
-        <form id="qualifierRuling" class="inline-form">
-          ${rank.tiedPlayerIds?.length ? '<label class="field">Tied competitor numbers in ACA-approved order<input name="order" required placeholder="4, 7"></label>' : ''}
-          <label class="field">ACA ruling<input name="reason" maxlength="500" required></label>
-          <button class="btn">Record ruling</button>
-        </form>` : ''}
-      ${q.adjudications?.[round]?.reason ? `<p>ACA ruling · ${esc(q.adjudications[round].reason)}</p>` : ''}
-
-      <div class="monitor-head">
-        ${!rosterLocked && players.length ? '<button class="btn" type="button" id="editNumbers">Edit check-in numbers</button>' : ''}
-        <h3 style="margin:0;">${esc(round.toUpperCase())} Standings (Top 4 Advance · Zero Carryover)</h3>
-        ${players.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 advancement</button>' : ''}
-        ${players.length && !q.seededTop8.length && (q.stage1Qualified || d.plan === 'plan-b') ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Double Elimination</button>' : ''}
+        </form>
       </div>
+      <details id="individual" class="deck-card"><summary>Individual registration</summary>
+        <form id="addPlayerForm" class="inline-form">
+          <label class="field">Check-In #<input name="checkInNo" type="number" min="1" value="${Math.max(0, ...players.map((p) => p.checkInNo)) + 1}" required></label>
+          <label class="field">Player Name<input name="name" placeholder="Arcaea_Player" required></label>
+          <label class="field">UID<input name="uid" placeholder="123 456 789"></label>
+          <label class="field">PTT<input name="ptt" type="number" step="0.01" min="0" max="13.5" value="12.20"></label>
+          <button type="submit" class="btn primary">Add player</button>
+        </form>
+      </details>` : ''}
+      ${players.length ? `<div class="deck-card">
+        <h3>Registered players</h3>
+        <div class="table-wrap"><table class="studio-table">
+          <thead><tr><th>#</th><th>Player</th><th>PTT</th><th>Actions</th></tr></thead>
+          <tbody>${players.map((p) => `<tr>
+            <td>${rosterLocked ? p.checkInNo : `<button type="button" class="btn number-field" data-number="${esc(p.id)}" aria-label="Edit number for ${esc(p.name)}">#${p.checkInNo}</button>`}</td>
+            <td><strong>${esc(p.name)}</strong>${p.uid ? ` <small>${esc(p.uid)}</small>` : ''}</td>
+            <td>${Number(p.ptt).toFixed(2)}</td>
+            <td>${!rosterLocked ? `<button type="button" class="btn danger" data-del-player="${esc(p.id)}">Remove</button>` : '<span style="color:var(--studio-muted);">Locked</span>'}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+      </div>` : ''}
+    </div>`;
 
-      <div class="table-wrap">
-        <table class="studio-table">
-          <thead><tr><th>Rank</th><th>Check-in #</th><th>Player</th><th>Group</th><th>Songs</th><th>Round Total</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>
-            ${rank.rows.map((r) => `
-              <tr>
-                <td>${r.rank}</td>
-                <td>${rosterLocked ? r.checkInNo : `<button type="button" class="btn number-field" data-number="${esc(r.playerId)}" aria-label="Edit number for ${esc(r.name)}">#${r.checkInNo}</button>`}</td>
-                <td><strong>${esc(r.name)}</strong> <span style="color:var(--studio-muted);font-size:12px;">PTT ${Number(r.ptt).toFixed(2)}</span></td>
-                <td>${esc(r.group)}</td>
-                <td>${r.songsPlayed}/3</td>
-                <td style="font-family:var(--studio-score);font-size:18px;">${R.formatScore(r.total)}</td>
-                <td>${r.dq ? '<span style="color:var(--studio-rose);">DQ</span>' : (r.advances ? '<span style="color:var(--studio-emerald);">ADVANCES</span>' : 'ACTIVE')}</td>
-                <td style="display:flex;gap:6px;">
-                  ${attendanceButtons(playerById(r.playerId), !q.seededTop8.length && called.has(r.playerId))}
-                  ${!r.dq || !q.seededTop8.length ? `<button type="button" class="btn" data-toggle-dq="${esc(r.playerId)}" data-dq="${r.dq ? '0' : '1'}">${r.dq ? 'Restore' : 'DQ'}</button>` : ''}
-                  ${!rosterLocked ? `<button type="button" class="btn danger" data-del-player="${esc(r.playerId)}">Remove</button>` : ''}
-                </td>
-              </tr>
-            `).join('') || '<tr><td colspan="8" style="color:var(--studio-muted);">No players in this round yet.</td></tr>'}
-          </tbody>
-        </table>
-      </div>
-    `;
-
-    pane.querySelector('#batchSize').addEventListener('change', e => postAction('set-qualifier-batch-size', { size: Number(e.target.value) }));
-    pane.querySelector('#qPlanSelect').addEventListener('change', (e) => postAction('set-qualifier-plan', { plan: e.target.value }));
-    pane.querySelectorAll('[data-qround]').forEach((b) => b.addEventListener('click', () => postAction('set-qualifier-round', { round: b.dataset.qround })));
-    pane.querySelector('#qGroupSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { groupIndex: Number(e.target.value), songSlot: 0 }));
-    pane.querySelector('#qSlotSelect').addEventListener('change', (e) => postAction('set-qualifier-group', { songSlot: Number(e.target.value) }));
-    const tie = pane.querySelector('#qualifierTie');
-    if (tie) tie.onsubmit = saveForm('add-qualifier-tiebreak', { round, playerIds: rank.tiedPlayerIds });
-
-    $('roster')?.addEventListener('submit', async event => {
+    container.querySelector('#batchSize').addEventListener('change', (e) => postAction('set-qualifier-batch-size', { size: Number(e.target.value) }));
+    container.querySelector('#qPlanSelect').addEventListener('change', (e) => postAction('set-qualifier-plan', { plan: e.target.value }));
+    container.querySelector('#roster')?.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const names = event.target.elements.names.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      if (players.some(p => !names.includes(p.name)) && !confirm('Replace the roster and remove players omitted from the list?')) return;
+      const names = event.target.elements.names.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (players.some((p) => !names.includes(p.name)) && !confirm('Replace the roster and remove players omitted from the list?')) return;
       if (await postAction('replace-roster', { names, expectedRevision: state.revision })) showToast('Roster saved.');
     });
-    $('btnDrawQualifier')?.addEventListener('click', () => lockRoster(false));
-    $('keepNumbers')?.addEventListener('click', () => lockRoster(true));
     function lockRoster(useNumbers) {
-      if ($('roster').elements.names.value !== players.map(p => p.name).join('\n') ||
-          [...$('qualifierSongs').querySelectorAll('select')].some((el, i) => el.value !== [...q.stage1Songs, ...q.stage2Songs][i])) {
+      const rosterForm = container.querySelector('#roster');
+      const setsForm = container.querySelector('#qualifierSongs');
+      if (rosterForm.elements.names.value !== players.map((p) => p.name).join('\n') ||
+          [...setsForm.querySelectorAll('select')].some((el, i) => el.value !== [...q.stage1Songs, ...q.stage2Songs][i])) {
         return showToast('Save the roster and chart sets before drawing the call order.', true);
       }
       if (confirm(useNumbers ? 'Lock the roster in check-in number order?' : 'Randomize call order and lock the roster and sets? Check-in numbers stay unchanged.')) {
         postAction('draw-qualifier-order', { expectedRevision: state.revision, useNumbers });
       }
     }
-    pane.querySelector('#btnConfirmStage1')?.addEventListener('click', () => confirm('Confirm Stage 1 and lock its results?') && postAction('confirm-qualifier-stage1'));
-    pane.querySelector('#qualifierSongs')?.addEventListener('submit', (event) => {
+    container.querySelector('#btnDrawQualifier')?.addEventListener('click', () => lockRoster(false));
+    container.querySelector('#keepNumbers')?.addEventListener('click', () => lockRoster(true));
+    container.querySelector('#qualifierSongs')?.addEventListener('submit', (event) => {
       event.preventDefault();
       const input = new FormData(event.currentTarget);
       const songs = (set) => [0, 1, 2].map((slot) => input.get(`${set}${slot}`));
       postAction('set-qualifier-songs', { stage1Songs: songs('A'), stage2Songs: songs('B') });
     });
-    pane.querySelector('#qualifierRuling')?.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const input = new FormData(event.currentTarget);
-      const numbers = String(input.get('order') || '').trim().split(/[\s,]+/).filter(Boolean);
-      const order = numbers.map((number) => players.find((p) => p.checkInNo === Number(number))?.id);
-      postAction('adjudicate-qualifier', { round, order, reason: input.get('reason') });
-    });
-
-    pane.querySelector('#addPlayerForm')?.addEventListener('submit', async (e) => {
+    container.querySelector('#addPlayerForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const result = await postAction('upsert-player', {
+      if (await postAction('upsert-player', {
         checkInNo: Number(fd.get('checkInNo')),
         name: fd.get('name'),
         uid: fd.get('uid'),
         ptt: Number(fd.get('ptt')),
-      });
-      if (result) showToast('Player added to Qualifier roster.');
+      })) showToast('Player added to Qualifier roster.');
     });
-
-    pane.querySelector('#btnLockTop8')?.addEventListener('click', async () => {
-      if (!confirm('Lock qualifying results and seed the bracket?')) return;
-      const res = await postAction('lock-qualifier-top8');
-      if (res) showToast('Locked Qualifier Top 8 and seeded R1 Winners Bracket (1v8, 2v7, 3v6, 4v5).');
+    container.querySelectorAll('[data-del-player]').forEach((b) => {
+      b.addEventListener('click', () => postAction('delete-player', { id: b.dataset.delPlayer }));
     });
+    container.querySelector('#editNumbers')?.addEventListener('click', () => editCheckInNumbers());
+    container.querySelectorAll('[data-number]').forEach(el => el.onclick = () => editCheckInNumbers(el.dataset.number));
+  }
 
-    pane.querySelectorAll('[data-toggle-dq]').forEach((b) => {
+  function renderQualifierLiveView(container) {
+    const q = state.qualifier;
+    const d = state.derived || {};
+    const round = d.activeRound || 'stage1';
+    const group = d.linkPlayGroups?.[q.currentGroupIndex];
+    const players = group?.players || [];
+    const slot = q.currentSongSlot || 0;
+    const songs = ['stage1', 'groupA'].includes(round) ? q.stage1Songs : q.stage2Songs;
+    const song = songById(songs[slot]);
+
+    container.innerHTML = `<div class="deck-section">
+      <div class="track-banner">
+        ${song?.art ? `<img alt="" src="${esc(song.art)}">` : ''}
+        <div style="min-width:0;">
+          <strong>${esc(song?.title || 'Pending chart')}</strong>
+          <small>Track ${slot + 1} of 3${song ? ` · ${esc(song.difficulty)} ${esc(song.level)}${song.plus ? '+' : ''} · ${esc(song.totalNotes)} notes` : ''}</small>
+        </div>
+      </div>
+      <div class="players-grid">
+        ${players.map((p) => {
+          const rowScores = p.scores?.[round] || [];
+          return `<div class="player-row${p.dq ? ' is-dq' : ''}">
+            <div class="player-num">#${p.checkInNo}</div>
+            <div class="player-info">
+              <strong>${esc(p.name)}</strong>
+              <small>PTT ${Number(p.ptt || 0).toFixed(2)}${p.dq ? ' · Disqualified' : ''}</small>
+            </div>
+            <div class="player-scores">
+              ${[0, 1, 2].map((i) => `<span class="score-chip${i === slot ? ' is-active' : ''}">T${i + 1}: ${rowScores[i] == null ? '—' : R.formatScore(rowScores[i])}</span>`).join('')}
+            </div>
+            <div class="player-actions-row">
+              ${attendanceButtons(p, !q.seededTop8.length)}
+              ${!p.dq || !q.seededTop8.length ? `<button type="button" class="btn" data-toggle-dq="${esc(p.id)}" data-dq="${p.dq ? '0' : '1'}">${p.dq ? 'Restore' : 'DQ'}</button>` : ''}
+            </div>
+          </div>`;
+        }).join('') || '<div class="deck-card"><p style="margin:0;">No active LinkPlay batch.</p></div>'}
+      </div>
+    </div>`;
+    bindAttendance(container);
+    container.querySelectorAll('[data-toggle-dq]').forEach((b) => {
       b.addEventListener('click', () => {
         const dq = b.dataset.dq === '1';
         const reason = dq ? window.prompt('Record the arbiter’s reason for disqualification.') : '';
         if (!dq || reason?.trim()) postAction('set-player-dq', { playerId: b.dataset.toggleDq, dq, reason });
       });
     });
-    pane.querySelectorAll('[data-del-player]').forEach((b) => {
-      b.addEventListener('click', () => postAction('delete-player', { id: b.dataset.delPlayer }));
-    });
-    pane.querySelector('#editNumbers')?.addEventListener('click', () => editCheckInNumbers());
-    pane.querySelectorAll('[data-number]').forEach(el => el.onclick = () => editCheckInNumbers(el.dataset.number));
-    bindAttendance(pane);
   }
 
-  function renderBracketTab() {
-    const pane = document.getElementById('tabBracket');
-    if (!state) return;
+  function renderStandingsView(container) {
+    const q = state.qualifier;
+    const d = state.derived || {};
+    const round = d.activeRound || 'stage1';
+    const rank = d.qualifierRankings?.[round] || { rows: [], hasCutoffTie: false };
+    const players = q.players || [];
+    const called = new Set((d.linkPlayGroups?.[q.currentGroupIndex]?.players || []).map((p) => p.id));
+    const meta = computeStandingsMeta();
+    const hasOpenTie = q.tiebreaks.some((tb) => tb.round === round && !tb.confirmed);
+
+    container.innerHTML = `<div class="deck-section">
+      <div class="deck-card">
+        <div class="deck-card-head">
+          <h3>${esc(ROUND_LABELS[round] || round)} Standings · Top 4 Advance</h3>
+          <div class="actions">
+            ${players.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 Advancement</button>' : ''}
+            ${players.length && !q.seededTop8.length && (q.stage1Qualified || d.plan === 'plan-b') ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Bracket</button>' : ''}
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" data-cue="qualifier-result"${meta.trackReady ? '' : ' disabled'}>Batch Track Result</button>
+          <button type="button" class="btn" data-cue="qualifier-standings">Live Standings</button>
+          <button type="button" class="btn primary" data-rank-view="reveal"${meta.ready ? '' : ' disabled'}>${meta.sameGroupReveal ? 'Replay Batch' : 'Reveal Batch'}</button>
+          ${meta.reveal ? '<button type="button" class="btn" data-rank-view="skip">Skip Reveal</button>' : ''}
+          ${state.scene === 'qualifier-standings' && meta.count > 8 ? `
+            <button type="button" class="btn" data-page="previous">−4</button>
+            <button type="button" class="btn" data-page="${meta.playing ? 'pause' : 'play'}">${meta.playing ? 'Pause' : 'Resume'}</button>
+            <button type="button" class="btn" data-page="next">+4</button>
+            <button type="button" class="btn" data-page="restart">Top</button>` : ''}
+        </div>
+      </div>
+
+      ${rank.tiedPlayerIds?.length ? `<div class="badge-warn">
+        <strong>Tied competitors:</strong> ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
+        ${hasOpenTie ? '<span>Tiebreak in progress — record scores in Scores view.</span>' : tiebreakPicker('qualifierTie', 'Add Qualifier Tiebreaker')}
+      </div>` : ''}
+
+      ${players.length && !q.seededTop8.length && !(round === 'stage1' && q.stage1Qualified) && (rank.tiedPlayerIds?.length || rank.rows.filter((r) => !r.dq).length < 4) ? `
+        <form id="qualifierRuling" class="deck-card inline-form" style="margin:0;">
+          ${rank.tiedPlayerIds?.length ? '<label class="field">Tied check-in # in approved order<input name="order" required placeholder="4, 7"></label>' : ''}
+          <label class="field">ACA ruling<input name="reason" maxlength="500" required></label>
+          <button class="btn">Record ruling</button>
+        </form>` : ''}
+      ${q.adjudications?.[round]?.reason ? `<p class="deck-note" style="margin:0;">ACA ruling · ${esc(q.adjudications[round].reason)}</p>` : ''}
+
+      <div class="table-wrap"><table class="studio-table">
+        <thead><tr><th>Rank</th><th>#</th><th>Player</th><th>Grp</th><th>Played</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>${rank.rows.map((r) => `<tr>
+          <td>${r.rank}</td>
+          <td>#${r.checkInNo}</td>
+          <td><strong>${esc(r.name)}</strong> <small>PTT ${Number(r.ptt).toFixed(2)}</small></td>
+          <td>${esc(r.group)}</td>
+          <td>${r.songsPlayed}/3</td>
+          <td style="font-family:var(--studio-score);font-size:15px;">${R.formatScore(r.total)}</td>
+          <td>${r.dq ? '<span style="color:var(--studio-rose);">DQ</span>' : (r.advances ? '<span style="color:var(--studio-emerald);">ADV</span>' : 'ACTIVE')}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${attendanceButtons(playerById(r.playerId), !q.seededTop8.length && called.has(r.playerId))}
+            ${!r.dq || !q.seededTop8.length ? `<button type="button" class="btn" data-toggle-dq="${esc(r.playerId)}" data-dq="${r.dq ? '0' : '1'}">${r.dq ? 'Restore' : 'DQ'}</button>` : ''}
+          </td>
+        </tr>`).join('') || '<tr><td colspan="8" style="color:var(--studio-muted);">No players in this round yet.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+
+    bindStandingsControls(container, meta);
+    bindAttendance(container);
+    const tie = container.querySelector('#qualifierTie');
+    if (tie) tie.onsubmit = saveForm('add-qualifier-tiebreak', { round, playerIds: rank.tiedPlayerIds });
+    container.querySelector('#btnConfirmStage1')?.addEventListener('click', () =>
+      confirm('Confirm Stage 1 and lock its results?') && postAction('confirm-qualifier-stage1'));
+    container.querySelector('#btnLockTop8')?.addEventListener('click', async () => {
+      if (!confirm('Lock qualifying results and seed the bracket?')) return;
+      if (await postAction('lock-qualifier-top8')) showToast('Locked Qualifier Top 8 and seeded Winners R1.');
+    });
+    container.querySelector('#qualifierRuling')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const input = new FormData(event.currentTarget);
+      const numbers = String(input.get('order') || '').trim().split(/[\s,]+/).filter(Boolean);
+      const order = numbers.map((number) => players.find((p) => p.checkInNo === Number(number))?.id);
+      postAction('adjudicate-qualifier', { round, order, reason: input.get('reason') });
+    });
+    container.querySelectorAll('[data-toggle-dq]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const dq = b.dataset.dq === '1';
+        const reason = dq ? window.prompt('Record the arbiter’s reason for disqualification.') : '';
+        if (!dq || reason?.trim()) postAction('set-player-dq', { playerId: b.dataset.toggleDq, dq, reason });
+      });
+    });
+  }
+
+  function renderBracketView(container) {
     const matches = state.tournament?.matches || [];
-    const curId = state.tournament?.currentMatchId || 'W-R1-M1';
-    const m = matches.find((item) => item.id === curId) || matches[0];
+    const m = currentMatch();
+    if (!m) return;
     const ev = state.derived?.matchEvaluations?.[m.id] || { p1Total: 0, p2Total: 0 };
     const p1 = playerById(m.players?.[0]);
     const p2 = playerById(m.players?.[1]);
     const vacancies = state.derived?.vacancies || [];
+    const hasOpenTie = m.tiebreaks.some((tb) => !tb.confirmed);
 
-    pane.innerHTML = `
-      <div class="monitor-head"><h2 class="ornament">Bracket</h2>
-        <div class="actions"><button class="btn" data-jump="songs">Song selection</button>
-        ${m.isGrandFinal && p1 && p2 && m.status !== 'completed' && !m.songs.some(Boolean)
-          ? '<button class="btn warn" data-manual-count>Grand Final · Manual count →</button>' : ''}
-        <button class="btn primary" data-live-match>Call match &amp; show selection →</button></div></div>
-      <div class="match-grid-14">
-        ${matches.map((item) => {
-          const a = playerById(item.players?.[0]);
-          const b = playerById(item.players?.[1]);
-          return `
-            <button type="button" class="match-tile${item.id === m.id ? ' active' : ''}${item.status === 'completed' ? ' done' : ''}" data-mid="${esc(item.id)}">
-              <div class="mt-id">${esc(item.id)} · ${esc(item.status.toUpperCase())}</div>
-              <div class="mt-vs">${esc(a?.name || 'TBD')} vs ${esc(b?.name || 'TBD')}</div>
-            </button>
-          `;
-        }).join('')}
-      </div>
-
-      ${vacancies.map((field) => `<div class="badge-warn"><strong>${esc(field.id)} · Vacancy draw</strong>
-        <span>${field.players.map((id) => esc(playerById(id)?.name)).join(' · ')}</span>
-        <button type="button" class="btn" data-vacancy-draw="${esc(field.id)}">Draw byes</button></div>`).join('')}
-
-      <div class="sub-grid">
-        <div class="field">
-          <label>Selected Match</label>
-          <div style="font-size:16px;font-weight:600;color:#fff;">${esc(m.title)} (${esc(p1?.name || 'TBD')} vs ${esc(p2?.name || 'TBD')})</div>
-          <div style="font-size:13px;color:var(--studio-muted);">3-Song Sum: ${R.formatScore(ev.p1Total)} vs ${R.formatScore(ev.p2Total)}</div>
-          ${m.status !== 'completed' && p1 && p2 ? `<button type="button" class="btn" id="btnCallMatch"${m.called ? ' disabled' : ''}>${m.called ? 'Match called' : 'Call match'}</button>` : ''}
-          ${attendanceButtons(p1, m.called && m.status !== 'completed')}${attendanceButtons(p2, m.called && m.status !== 'completed')}
-        </div>
-        <div class="field">
-          <label>Active Track Slot</label>
-          <select id="mSlotSelect">
-            <option value="0"${state.tournament.currentSongSlot === 0 ? ' selected' : ''}>Track 1 (${esc(songById(m.songs?.[0])?.title || 'Unset')})</option>
-            <option value="1"${state.tournament.currentSongSlot === 1 ? ' selected' : ''}>Track 2 (${esc(songById(m.songs?.[1])?.title || 'Unset')})</option>
-            <option value="2"${state.tournament.currentSongSlot === 2 ? ' selected' : ''}>Track 3 (${esc(songById(m.songs?.[2])?.title || 'Host Track')})</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="table-wrap"><table class="studio-table"><thead><tr><th>Track</th><th>${esc(p1?.name)}</th><th>${esc(p2?.name)}</th></tr></thead>
-        <tbody>${m.songs.map((id,i) => `<tr><td>${i+1} · ${esc(songById(id)?.title || 'Pending')}</td>${m.scores.map(row => `<td>${row[i] == null ? '—' : R.formatScore(row[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-
-      ${ev.tiebreakRequired && m.status !== 'completed' ? `<form class="inline-form" id="matchRuling">
-        <label class="field">Advancing competitor<select name="winnerId" required><option value="">Choose a competitor</option>
-          ${[p1, p2].filter(Boolean).map((player) => `<option value="${esc(player.id)}">${esc(player.name)}</option>`).join('')}</select></label>
-        <label class="field">ACA ruling<input name="reason" required maxlength="500"></label>
-        <button class="btn">Confirm tie ruling</button></form>` : ''}
-      ${m.decisionReason ? `<p>ACA ruling · ${esc(m.decisionReason)}</p>` : ''}
-
-      ${ev.tiebreakRequired && m.status !== 'completed' && !m.tiebreaks.some(tb=>!tb.confirmed) ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-        <button type="button" class="btn success" id="btnCompleteMatch"${m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
-        <button type="button" class="btn" id="btnForfeitP1"${p1 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p1?.checkInNo ?? "—")} (Forfeit/BYE)</button>
-        <button type="button" class="btn" id="btnForfeitP2"${p2 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p2?.checkInNo ?? "—")} (Forfeit/BYE)</button>
-      </div>
-    `;
-
-    pane.querySelectorAll('[data-mid]').forEach((b) => b.addEventListener('click', () => postAction('select-match', { matchId: b.dataset.mid, songSlot: 0 })));
-    pane.querySelector('#btnCallMatch')?.addEventListener('click', () => postAction('select-match', { matchId: m.id }));
-    pane.querySelector('#mSlotSelect').addEventListener('change', (e) => postAction('select-match', { matchId: m.id, songSlot: Number(e.target.value) }));
-    bindAttendance(pane);
-    pane.querySelector('[data-live-match]').onclick = () => callMatch(m.id);
-    const manual = pane.querySelector('[data-manual-count]');
-    if (manual) manual.onclick = async () => {
-      if (!confirm('Switch to manual selection and show Counting in-person votes on Program? This ends any active system vote. Close Google Forms separately.')) return;
-      if (await postAction('vote-manual-count',{expectedRevision:state.revision,roundId:state.vote?.roundId})) switchTab('songs');
+    const tile = (item) => {
+      const a = playerById(item.players?.[0]);
+      const b = playerById(item.players?.[1]);
+      return `<button type="button" class="match-tile${item.id === m.id ? ' active' : ''}${item.status === 'completed' ? ' done' : ''}${item.isGrandFinal ? ' is-gf' : ''}" data-mid="${esc(item.id)}">
+        <div class="mt-id">${esc(item.id)} · ${esc(item.status.toUpperCase())}</div>
+        <div class="mt-vs">${esc(a?.name || 'TBD')} vs ${esc(b?.name || 'TBD')}</div>
+      </button>`;
     };
-    pane.querySelector('[data-live-match]').disabled = !p1 || !p2 || m.status === 'completed';
-    pane.querySelectorAll('[data-vacancy-draw]').forEach((button) => button.addEventListener('click', () =>
-      postAction('draw-vacancy-byes', { fieldId: button.dataset.vacancyDraw })));
-    pane.querySelector('#matchRuling')?.addEventListener('submit', async (event) => {
+
+    const winners = matches.filter((item) => item.id.startsWith('W-'));
+    const losers = matches.filter((item) => item.id.startsWith('L-'));
+    const finals = matches.filter((item) => item.isGrandFinal);
+
+    const gridHtml = `<div class="bracket-groups">
+      <div><div class="bracket-group-label">Winners Bracket</div><div class="match-grid-compact">${winners.map(tile).join('')}</div></div>
+      <div><div class="bracket-group-label">Losers Bracket</div><div class="match-grid-compact">${losers.map(tile).join('')}</div></div>
+      ${finals.length ? `<div><div class="bracket-group-label">Grand Final</div><div class="match-grid-compact">${finals.map(tile).join('')}</div></div>` : ''}
+    </div>`;
+
+    const actionCardHtml = `<div class="deck-card">
+      <div class="deck-card-head">
+        <div>
+          <h3>${esc(m.title)} · ${esc(p1?.name || 'TBD')} vs ${esc(p2?.name || 'TBD')}</h3>
+          <small style="color:var(--studio-muted);">3-Song Sum: ${R.formatScore(ev.p1Total)} vs ${R.formatScore(ev.p2Total)}</small>
+        </div>
+        <div class="actions">
+          ${m.status !== 'completed' && p1 && p2 ? `<button type="button" class="btn" id="btnCallMatch"${m.called ? ' disabled' : ''}>${m.called ? 'Called' : 'Call match'}</button>` : ''}
+          ${m.isGrandFinal && p1 && p2 && m.status !== 'completed' && !m.songs.some(Boolean) ? '<button type="button" class="btn warn" data-manual-count>Manual count →</button>' : ''}
+          <button type="button" class="btn primary" data-live-match${!p1 || !p2 || m.status === 'completed' ? ' disabled' : ''}>Call &amp; Show Selection →</button>
+        </div>
+      </div>
+      <div class="actions">${attendanceButtons(p1, m.called && m.status !== 'completed')}${attendanceButtons(p2, m.called && m.status !== 'completed')}</div>
+      <div class="table-wrap"><table class="studio-table">
+        <thead><tr><th>Track</th><th>${esc(p1?.name || 'P1')}</th><th>${esc(p2?.name || 'P2')}</th></tr></thead>
+        <tbody>${m.songs.map((id, i) => `<tr>
+          <td>${i + 1} · ${esc(i === 2 && !m.songSelection.hostRevealed ? 'Secret (Hidden)' : (songById(id)?.title || 'Pending'))}</td>
+          ${m.scores.map((row) => `<td style="font-family:var(--studio-score);">${row[i] == null ? '—' : R.formatScore(row[i])}</td>`).join('')}
+        </tr>`).join('')}</tbody>
+      </table></div>
+      ${ev.tiebreakRequired && m.status !== 'completed' ? `<form class="inline-form" id="matchRuling" style="margin:0;">
+        <label class="field">Advancing competitor<select name="winnerId" required><option value="">Choose a competitor</option>
+          ${[p1, p2].filter(Boolean).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+        <label class="field">ACA ruling<input name="reason" required maxlength="500"></label>
+        <button class="btn">Confirm tie ruling</button>
+      </form>` : ''}
+      ${m.decisionReason ? `<p class="deck-note" style="margin:0;">ACA ruling · ${esc(m.decisionReason)}</p>` : ''}
+      ${ev.tiebreakRequired && m.status !== 'completed' && !hasOpenTie ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
+      <div class="actions">
+        <button type="button" class="btn success" id="btnCompleteMatch"${m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
+      </div>
+      <details id="forfeitDetails">
+        <summary>Walkover / Forfeit</summary>
+        <div class="actions">
+          <button type="button" class="btn" id="btnForfeitP1"${p1 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p1?.checkInNo ?? '—')} (Forfeit/BYE)</button>
+          <button type="button" class="btn" id="btnForfeitP2"${p2 && m.status !== 'completed' ? '' : ' disabled'}>Advance #${esc(p2?.checkInNo ?? '—')} (Forfeit/BYE)</button>
+        </div>
+      </details>
+    </div>`;
+
+    const latest = matches.find((item) => item.id === state.broadcast.bracketLatest && item.winnerId);
+    const bracketAnimHtml = state.scene === 'bracket' ? '' : `<div class="actions">
+      <button type="button" class="btn" data-bview="overview">Bracket Overview</button>
+      <button type="button" class="btn" data-bview="replay"${latest ? '' : ' disabled'}>Replay ${esc(latest?.id || '')}</button>
+    </div>`;
+
+    const resultFirst = state.scene === 'result';
+    container.innerHTML = `<div class="deck-section">
+      ${vacancies.map((fieldItem) => `<div class="badge-warn">
+        <strong>${esc(fieldItem.id)} · Vacancy draw</strong>
+        <span>${fieldItem.players.map((id) => esc(playerById(id)?.name)).join(' · ')}</span>
+        <button type="button" class="btn" data-vacancy-draw="${esc(fieldItem.id)}">Draw byes</button>
+      </div>`).join('')}
+      ${resultFirst ? actionCardHtml + gridHtml : gridHtml + actionCardHtml}
+      ${bracketAnimHtml}
+    </div>`;
+
+    container.querySelectorAll('[data-mid]').forEach((b) => {
+      b.onclick = () => postAction('select-match', { matchId: b.dataset.mid, songSlot: 0 });
+    });
+    container.querySelector('#btnCallMatch')?.addEventListener('click', () => postAction('select-match', { matchId: m.id }));
+    container.querySelector('[data-live-match]').onclick = () => callMatch(m.id);
+    const manual = container.querySelector('[data-manual-count]');
+    if (manual) {
+      manual.onclick = async () => {
+        if (!confirm('Switch to manual selection and show Counting in-person votes on Program? This ends any active system vote. Close Google Forms separately.')) return;
+        if (await postAction('vote-manual-count', { expectedRevision: state.revision, roundId: state.vote?.roundId })) {
+          setDeckOverride('selection');
+        }
+      };
+    }
+    container.querySelectorAll('[data-vacancy-draw]').forEach((btn) => {
+      btn.onclick = () => postAction('draw-vacancy-byes', { fieldId: btn.dataset.vacancyDraw });
+    });
+    container.querySelector('#matchRuling')?.addEventListener('submit', async (event) => {
       event.preventDefault();
       const input = Object.fromEntries(new FormData(event.currentTarget));
       if (await postAction('complete-match', { matchId: m.id, ...input })) showToast('ACA ruling saved and bracket advanced.');
     });
-
-    pane.querySelector('#btnCompleteMatch').addEventListener('click', async () => {
-      if (!confirm('Confirm this result and advance the bracket?')) return;
-      const res = await postAction('complete-match', { matchId: m.id, expectedRevision: state.revision });
-      if (res) showToast(`${m.id} completed and Double Elimination bracket advanced.`);
-    });
-
-    const tie = pane.querySelector('#matchTie');
+    const tie = container.querySelector('#matchTie');
     if (tie) tie.onsubmit = saveForm('add-match-tiebreak', { matchId: m.id });
-
-    pane.querySelector('#btnForfeitP1').addEventListener('click', () => confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p1', reason: 'bye-or-forfeit' }));
-    pane.querySelector('#btnForfeitP2').addEventListener('click', () => confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p2', reason: 'bye-or-forfeit' }));
-  }
-
-  function field(label, name, value, attrs = '') {
-    return `<label class="field">${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
-  }
-
-  function options(values, selected) {
-    return values.map(value => `<option${value === selected ? ' selected' : ''}>${esc(value)}</option>`).join('');
-  }
-
-  function renderLibraryTab() {
-    const pane = $('tabLibrary');
-    const ev = state.event;
-    const song = songById(editingSongId);
-    const level = song ? song.level + (song.plus ? '+' : '') : '10+';
-    pane.innerHTML = `
-      <div class="monitor-head"><h2 class="ornament">Event &amp; library</h2>
-        <a class="btn" href="/api/recovery?download=current" download>Export state backup</a>
-      </div>
-      <div class="setup-grid">
-        <form id="eventForm">
-          <h3>Event information</h3>
-          ${field('Event name','title',ev.title,'required maxlength="120"')}
-          ${field('Organiser','subtitle',ev.subtitle,'maxlength="180"')}
-          ${field('Organiser / 繁體中文','organiserZH',ev.organiserZH,'maxlength="180"')}
-          <div class="inline-form">
-            ${field('Date','date',ev.date,'type="date" required')}
-            ${field('Time','time',ev.time)}
-            ${field('Venue','venue',ev.venue)}
-            ${field('Broadcast tagline','message',ev.message,'maxlength="100"')}
-          </div>
-          <label class="field">Current stage<select name="stage">${options(['qualifier','double-elimination'],state.stage)}</select></label>
-          <button class="btn primary">Save event information</button>
-        </form>
-        <form id="addSongForm" data-id="${esc(song?.id)}">
-          <h3>${song ? 'Edit' : 'Add'} chart</h3>
-          ${field('Title','title',song?.title,'required')}
-          ${field('Artist','artist',song?.artist)}
-          <div class="inline-form">
-            <label class="field">Difficulty<select name="difficulty">${options(R.DIFFICULTIES, song?.difficulty || 'FTR')}</select></label>
-            ${field('Level','level',level,'required')}
-            ${field('Constant','constant',song?.constant ?? '','type="number" min="0" step="0.1"')}
-            ${field('BPM','bpm',song?.bpm ?? 180)}
-            ${field('Total notes','totalNotes',song?.totalNotes,'type="number" min="1" required')}
-            <label class="field">Pool<select name="pool">${options(['qualifier-s1','qualifier-s2','de-pool','gf-pool','host','reserve','tiebreak'],song?.pool || 'de-pool')}</select></label>
-          </div>
-          ${field('Jacket path','art',song?.art,'placeholder="/assets/…"')}
-          <button class="btn primary">${song ? 'Save chart' : 'Add chart'}</button>
-          ${song ? '<button class="btn" type="button" data-edit="">Cancel</button>' : ''}
-        </form>
-      </div>
-      <div class="monitor-head"><h3>Song library · ${state.library.length}</h3>
-        <button class="btn" id="preset">Apply event preset</button></div>
-      <div class="table-wrap"><table class="studio-table">
-        <thead><tr><th>Chart</th><th>Difficulty</th><th>Notes</th><th>Pool</th><th>Actions</th></tr></thead>
-        <tbody>${state.library.map(s => `<tr><td>${esc(s.title)} <small>${esc(s.artist)}</small>
-            ${/^\/assets\/song-preview\/event\/full\/[\w-]+\.ogg$/.test(s.full) ? `<a href="${esc(s.full)}" target="_blank" rel="noopener">Full audio</a>` : ''}</td>
-          <td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''}${s.constant == null ? '' : ' (' + Number(s.constant).toFixed(1) + ')'}</td>
-          <td>${esc(s.totalNotes)}</td><td>${esc(s.pool)}</td>
-          <td><div class="actions"><button class="btn" data-edit="${esc(s.id)}">Edit</button>
-          <button class="btn danger" data-delete="${esc(s.id)}">Delete</button></div></td></tr>`).join('')}</tbody>
-      </table></div>
-      ${StudioRecovery.render(state, 'backups')}
-      <details id="reset"><summary>Rehearsal &amp; reset</summary>
-        <div class="actions"><button class="btn" id="btnLoadDemo">Load 8-player rehearsal</button>
-        <button class="btn danger" id="btnResetClean">Reset tournament</button></div>
-      </details>`;
-    StudioRecovery.bind(pane, showToast, state);
-    $('eventForm').onsubmit = saveForm('update-event');
-    $('addSongForm').onsubmit = saveForm('upsert-song', { id: song?.id, eligible: song?.eligible });
-    pane.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
-      editingSongId = b.dataset.edit;
-      renderLibraryTab();
-      $('addSongForm').elements.title.focus();
-    });
-    pane.querySelectorAll('[data-delete]').forEach(b => b.onclick = () => {
-      const id = b.dataset.delete;
-      if (confirm('Delete ' + songById(id).title + '?')) postAction('delete-song', { id });
-    });
-    $('preset').onclick = () => replaceEvent('apply-library-preset','Replace the library, song previews, qualifier sets and host assignments with the event preset?');
-    $('btnLoadDemo').onclick = () => replaceEvent('load-demo-data','Replace the current tournament with rehearsal data?');
-    $('btnResetClean').onclick = () => replaceEvent('reset-tournament','Clear the roster, scores and bracket? Export a backup first.');
-  }
-
-  function saveForm(type, extra = {}) {
-    return async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const values = Object.fromEntries(new FormData(form));
-      if (await postAction(type, { ...values, ...extra })) showToast('Saved.');
+    container.querySelector('#btnCompleteMatch').onclick = async () => {
+      if (!confirm('Confirm this result and advance the bracket?')) return;
+      if (await postAction('complete-match', { matchId: m.id, expectedRevision: state.revision })) {
+        showToast(`${m.id} completed and bracket advanced.`);
+      }
     };
+    container.querySelector('#btnForfeitP1').onclick = () =>
+      confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p1', reason: 'bye-or-forfeit' });
+    container.querySelector('#btnForfeitP2').onclick = () =>
+      confirm('Advance this player by forfeit and close the match?') && postAction('set-match-forfeit', { matchId: m.id, forfeitWinner: 'p2', reason: 'bye-or-forfeit' });
+    container.querySelectorAll('[data-bview]').forEach((btn) => {
+      btn.onclick = () => postAction('set-scene', {
+        scene: 'bracket', stage: 'double-elimination', bracketView: btn.dataset.bview,
+      });
+    });
+    bindAttendance(container);
   }
 
-  async function replaceEvent(type, warning) {
-    if (!confirm(warning)) return;
-    editingSongId = null;
-    if (await postAction(type, { expectedRevision:state.revision })) showToast('Saved.');
-  }
-
-  function currentMatch() {
-    return state.tournament.matches.find(m => m.id === state.tournament.currentMatchId);
-  }
-
-  function matchSelect(m) {
-    return `<label class="field">Current match<select data-live-match-select>${state.tournament.matches.map(item =>
-      `<option value="${esc(item.id)}"${item.id === m.id ? ' selected' : ''}>${esc(item.id)} · ${esc(item.players.map(id => playerById(id)?.name || 'TBD').join(' vs '))}</option>`).join('')}</select></label>`;
-  }
-
-  function renderSongs() {
-    const pane = $('tabSongs');
+  function renderMatchLiveView(container) {
     const m = currentMatch();
-    pane.innerHTML = `<div class="monitor-head"><h2 class="ornament">Song selection</h2>
-      <button class="btn primary" id="showSelection">Show selection →</button></div>
-      ${matchSelect(m)}<div id="voteDesk" hidden></div>${StudioSongSelection.render(state, m, 'control')}
-      <div class="actions"><button class="btn" id="spin">Spin song roulette</button>
-        <button class="btn" id="stopSpin">Stop roulette</button></div>
-      ${StudioMedia.render(state, 'reveals')}${StudioMedia.render(state, 'songs')}${StudioMedia.render(state, 'final')}`;
-    pane.querySelector('[data-live-match-select]').onchange = e => postAction('select-match', { matchId:e.target.value, songSlot:0 });
-    $('showSelection').disabled = !m.players.every(Boolean) || m.status === 'completed';
-    $('showSelection').onclick = () => callMatch(m.id);
-    $('spin').disabled = !m.songSelection.drawnPool.length || state.scene !== 'song-selection';
-    $('spin').onclick = () => postAction('trigger-roulette');
-    $('stopSpin').onclick = () => postAction('clear-roulette');
-    window.voteDesk($('voteDesk'),state,'control');
-    const revision = state.revision;
-    StudioSongSelection.bind(pane, m, (type,payload) =>
-      postAction(type, { ...payload, expectedRevision:revision }));
-    StudioMedia.bind(pane, postAction, showToast);
-  }
+    if (!m) return;
+    const p1 = playerById(m.players?.[0]);
+    const p2 = playerById(m.players?.[1]);
+    const ev = state.derived?.matchEvaluations?.[m.id] || { p1Total: 0, p2Total: 0 };
+    const slot = state.tournament.currentSongSlot || 0;
+    const standings = state.derived?.finalStandings || [];
 
-  function callMatch(id) {
-    const m = state.tournament.matches.find(item => item.id === id);
-    if (!m.players.every(Boolean)) return showToast('Choose a match with both players.', true);
-    if (m.isGrandFinal && m.scores.every(row => row[0] != null && row[1] != null))
-      return take({ scene:'grand-final-announcement', matchId:id, songSlot:2 });
-    const manual = m.isGrandFinal && state.vote?.phase === 'Manual';
-    return take({ scene:manual ? 'song-vote' : m.isGrandFinal ? 'grand-final-announcement' : 'song-selection', matchId:id, songSlot:0 });
-  }
-
-  function switchTab(tab) {
-    clearTimeout(standingsTimer);
-    standingsTimer = 0;
-    activeTab = tab;
-    renderAll();
-    window.scrollTo(0,0);
-  }
-
-  async function take(step) {
-    if (busy) return;
-    if (step.briefingMissingPlan) {
-      return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
-    }
-    if (step.briefingAction) {
-      busy = true;
-      try {
-        await postAction('briefing-action', {
-          action: step.briefingAction,
-          fromStepId: step.fromStepId,
-          expectedRevision: state.revision,
-        });
-      } finally {
-        busy = false;
-      }
-      return;
-    }
-    if (activeTab === 'broadcast' && !$('scores').hidden && !step.scores && document.querySelector('[data-scores] [data-draft]:not([hidden])')) {
-      return showToast('Save your score entries before changing the cue.', true);
-    }
-    if (step.tab) return switchTab(step.tab);
-    if (step.scores) return $('scores').scrollIntoView();
-    if (step.reveal && !confirm('Reveal the secret third track on air?')) return;
-    const stage = step.scene.startsWith('qualifier-') ? 'qualifier' :
-      ['start', 'rules-briefing', 'intermission'].includes(step.scene) ? state.stage : 'double-elimination';
-    busy = true;
-    try {
-      if (step.scene === 'rules-briefing' && briefingPreview.active) {
-        briefingPreview.active = false;
-        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
-      }
-      const next = await postAction('take-cue', { ...step, stage, expectedRevision: state.revision });
-      if (next && activeTab !== 'broadcast') switchTab('broadcast');
-    } finally {
-      busy = false;
-    }
-  }
-
-  function renderBriefingBox(container) {
-    if (typeof RulesBriefingData === 'undefined') return;
-    const isPreview = briefingPreview.active;
-    const onBriefingScene = state.scene === 'rules-briefing';
-    if (!onBriefingScene && state.scene !== 'start' && !isPreview) return;
-
-    const box = document.createElement('div');
-    const lockedPlan = state.derived?.briefingLockedPlan || null;
-
-    if (!onBriefingScene && !isPreview) {
-      box.className = 'briefing-panel';
-      box.innerHTML = `<div class="briefing-mode-bar">
-          <span class="briefing-badge">Rules Briefing</span>
-          <span class="briefing-meta">Opening → Rules Briefing → Qualifiers</span>
-        </div>
-        <div class="actions">
-          <button type="button" class="btn primary" id="btnStartBriefing">Start Rules Briefing</button>
-          <button type="button" class="btn" id="btnOpenBriefingPreview">Local Preview Rehearsal</button>
-        </div>`;
-      container.append(box);
-      box.querySelector('#btnStartBriefing').onclick = () => take({ scene: 'rules-briefing', restartBriefing: true });
-      box.querySelector('#btnOpenBriefingPreview').onclick = () => {
-        briefingPreview = {
-          active: true,
-          plan: lockedPlan || 'plan-a',
-          stepId: 'O1',
-          seq: (briefingPreview.seq || 0) + 1,
-          startedAt: serverNow(),
-          settled: false,
-        };
-        renderAll();
-        syncBriefingPreviewFrame();
-      };
-      return;
-    }
-
-    const b = isPreview ? briefingPreview : (state.broadcast?.briefing || {});
-    const plan = isPreview ? briefingPreview.plan : (lockedPlan || b.plan || null);
-    const stepId = b.stepId || 'O1';
-    const step = RulesBriefingData.getStep(stepId);
-    const chapter = RulesBriefingData.getChapter(stepId);
-    const sequence = RulesBriefingData.getStepSequence(plan);
-    const stepIndex = RulesBriefingData.getStepIndex(stepId, plan);
-    const prevId = RulesBriefingData.getPreviousStep(stepId, plan);
-    const nextId = RulesBriefingData.getNextStep(stepId, plan);
-    const nextStep = nextId ? RulesBriefingData.getStep(nextId) : null;
-    const needsPlanConfirm = !isPreview && stepId === 'O2' && !plan;
-    const isFinalStep = stepId === 'F9';
-
-    box.className = `briefing-panel${isPreview ? ' is-preview' : ''}`;
-    const planControls = isPreview
-      ? `<div class="briefing-plan-bar">
-          <span class="briefing-plan-note">Local Preview Plan (Rehearsal only · never modifies tournament setup or Program)</span>
-          <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
-          <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (>20)</button>
+    const finalCard = state.scene === 'final-standings'
+      ? `<div class="deck-card">
+          <div class="deck-card-head">
+            <h3>Final Standings</h3>
+            <a class="btn" href="/api/recovery?download=current" download>Export backup</a>
+          </div>
+          <div class="table-wrap"><table class="studio-table">
+            <thead><tr><th>Place</th><th>Title</th><th>Player</th></tr></thead>
+            <tbody>${standings.map((row) => {
+              const p = playerById(row.playerId);
+              return `<tr><td><strong>${esc(row.place)}</strong></td><td>${esc(row.label)}</td><td>${p ? `#${p.checkInNo} ${esc(p.name)}` : '—'}</td></tr>`;
+            }).join('') || '<tr><td colspan="3" style="color:var(--studio-muted);">Complete the bracket to populate placements.</td></tr>'}</tbody>
+          </table></div>
         </div>`
-      : lockedPlan
-        ? `<div class="briefing-plan-bar">
-            <span class="briefing-plan-note">Confirmed Tournament Plan (Locked by setup · ${lockedPlan === 'plan-a' ? 'Plan A: ≤20 Players · Stage 1 + Revival' : 'Plan B: >20 Players · Group A & B'})</span>
-          </div>`
-        : `<div class="briefing-plan-bar">
-            <span class="briefing-plan-note">Confirm Briefing Plan (Required before leaving Overview · Does not modify event qualifier settings)</span>
-            <button type="button" class="btn${plan === 'plan-a' ? ' primary' : ''}" data-briefing-plan="plan-a">Plan A (≤20)</button>
-            <button type="button" class="btn${plan === 'plan-b' ? ' primary' : ''}" data-briefing-plan="plan-b">Plan B (>20)</button>
+      : '';
+
+    container.innerHTML = `<div class="deck-section">
+      ${finalCard}
+      <div class="players-grid">
+        ${[[p1, ev.p1Total, 0], [p2, ev.p2Total, 1]].map(([p, total, idx]) => `<div class="player-row">
+          <div class="player-num">${p ? `#${p.checkInNo}` : `P${idx + 1}`}</div>
+          <div class="player-info"><strong>${esc(p?.name || 'TBD')}</strong><small>Player ${idx + 1}${p ? ` · PTT ${Number(p.ptt || 0).toFixed(2)}` : ''}</small></div>
+          <div class="player-scores"><span class="score-chip is-active">${R.formatScore(total)}</span></div>
+          <div class="player-actions-row">${attendanceButtons(p, m.called && m.status !== 'completed')}</div>
+        </div>`).join('')}
+      </div>
+      <div class="track-list">
+        ${m.songs.map((id, i) => {
+          const hiddenHost = i === 2 && !m.songSelection.hostRevealed;
+          const song = hiddenHost ? null : songById(id);
+          return `<div class="track-item${i === slot ? ' is-active' : ''}">
+            ${song?.art ? `<img alt="" src="${esc(song.art)}">` : '<div style="width:44px;height:44px;background:#231a34;display:grid;place-items:center;font-weight:700;">?</div>'}
+            <div style="min-width:0;">
+              <strong style="display:block;font-family:var(--studio-display);">Track ${i + 1} · ${esc(hiddenHost ? 'Secret Track (Hidden)' : (song?.title || 'Pending'))}</strong>
+              <small style="color:var(--studio-muted);">${song ? `${esc(song.difficulty)} ${esc(song.level)}${song.plus ? '+' : ''} · ${esc(song.totalNotes)} notes` : (i === 2 ? 'Host selection' : 'Awaiting selection')}</small>
+            </div>
+            <div class="track-item-scores">
+              <div>${m.scores[0][i] == null ? '—' : R.formatScore(m.scores[0][i])}</div>
+              <div>${m.scores[1][i] == null ? '—' : R.formatScore(m.scores[1][i])}</div>
+            </div>
           </div>`;
-
-    const nextLabel = isPreview
-      ? (isFinalStep ? 'End of Preview' : `Next · ${nextId}`)
-      : (isFinalStep ? 'Go to Qualifiers →' : nextId ? `Next · ${nextId}` : 'Confirm Plan A or B');
-
-    box.innerHTML = `<div class="briefing-mode-bar">
-        <span class="briefing-badge${isPreview ? ' is-preview' : ''}">${isPreview ? 'PREVIEW · LOCAL REHEARSAL (NOT ON AIR)' : 'ON AIR · PROGRAM BRIEFING'}</span>
-        <div class="actions">
-          ${isPreview && !onBriefingScene ? '<button type="button" class="btn primary" id="btnStartProgramBriefing">Start On Air (O1)</button>' : ''}
-          <button type="button" class="btn" id="btnToggleBriefingPreview">${isPreview ? 'Exit Preview (Show Program)' : 'Local Preview Rehearsal'}</button>
-        </div>
+        }).join('')}
       </div>
-      <div class="briefing-meta">
-        <span>Chapter: <strong>${esc(chapter.label)}</strong> · Step <strong>${esc(stepId)}</strong> (${stepIndex + 1}/${sequence.length})</span>
-        <span>${nextStep ? `Next: <strong>${esc(nextId)} · ${esc(nextStep.prompt)}</strong>` : (isFinalStep ? 'Next: <strong>Go to Qualifiers</strong>' : 'Next: <strong>Confirm Plan</strong>')}</span>
-      </div>
-      ${needsPlanConfirm ? '<div class="badge-warn">Plan unconfirmed: select Plan A or Plan B before advancing past Overview.</div>' : ''}
-      ${planControls}
-      <div class="actions">
-        <button type="button" class="btn" id="btnBriefingPrev"${!prevId ? ' disabled' : ''}>Previous</button>
-        <button type="button" class="btn primary" id="btnBriefingNext"${(isPreview && isFinalStep) || needsPlanConfirm ? ' disabled' : ''}>${esc(nextLabel)}</button>
-        <button type="button" class="btn" id="btnBriefingReplay">Replay</button>
-        <button type="button" class="btn" id="btnBriefingSkip">${isPreview ? 'Exit Preview (Skip)' : 'Skip Briefing'}</button>
-      </div>
-      <div class="briefing-mc-box">
-        <small>MC Cue (Off-stage only · Never broadcast)</small>
-        <div><strong>On-screen label:</strong> ${esc(step?.prompt || stepId)}</div>
-        <div><strong>MC line:</strong> ${esc(step?.mcCue || '')}</div>
-      </div>`;
-
-    container.append(box);
-
-    box.querySelector('#btnStartProgramBriefing')?.addEventListener('click', () => {
-      take({ scene: 'rules-briefing', restartBriefing: true });
-    });
-
-    box.querySelector('#btnToggleBriefingPreview').onclick = () => {
-      if (isPreview) {
-        briefingPreview.active = false;
-        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
-        renderAll();
-      } else {
-        briefingPreview = {
-          active: true,
-          plan: lockedPlan || plan || 'plan-a',
-          stepId: 'O1',
-          seq: (briefingPreview.seq || 0) + 1,
-          startedAt: serverNow(),
-          settled: false,
-        };
-        renderAll();
-        syncBriefingPreviewFrame();
-      }
-    };
-
-    box.querySelectorAll('[data-briefing-plan]').forEach((btn) => {
-      btn.onclick = async () => {
-        const targetPlan = btn.dataset.briefingPlan;
-        if (isPreview) {
-          briefingPreview.plan = targetPlan;
-          if (!RulesBriefingData.isStepValidForPlan(briefingPreview.stepId, targetPlan)) {
-            briefingPreview.stepId = targetPlan === 'plan-a' ? 'A1' : 'B1';
-            briefingPreview.startedAt = serverNow();
-            briefingPreview.settled = false;
-          }
-          briefingPreview.seq += 1;
-          renderAll();
-          syncBriefingPreviewFrame();
-          return;
-        }
-        if (busy) return;
-        busy = true;
-        try {
-          await postAction('briefing-action', {
-            action: 'confirm-plan',
-            plan: targetPlan,
-            fromStepId: stepId,
-            expectedRevision: state.revision,
-          });
-        } finally {
-          busy = false;
-        }
-      };
-    });
-
-    box.querySelector('#btnBriefingPrev').onclick = async () => {
-      if (!prevId) return;
-      if (isPreview) {
-        briefingPreview.stepId = prevId;
-        briefingPreview.seq += 1;
-        briefingPreview.startedAt = serverNow();
-        briefingPreview.settled = true;
-        renderAll();
-        syncBriefingPreviewFrame();
-        return;
-      }
-      if (busy) return;
-      busy = true;
-      try {
-        await postAction('briefing-action', { action: 'prev', fromStepId: stepId, expectedRevision: state.revision });
-      } finally {
-        busy = false;
-      }
-    };
-
-    box.querySelector('#btnBriefingNext').onclick = async () => {
-      if (isPreview) {
-        if (!nextId) return;
-        const prevChap = RulesBriefingData.getChapter(stepId).id;
-        const nextChap = RulesBriefingData.getChapter(nextId).id;
-        const transition = state.broadcast?.transition || 'shutter';
-        const leadIn = prevChap !== nextChap ? (transition === 'shutter' ? 920 : transition === 'crystal-beam' ? 620 : 0) : 0;
-        briefingPreview.stepId = nextId;
-        briefingPreview.seq += 1;
-        briefingPreview.startedAt = serverNow() + leadIn;
-        briefingPreview.settled = false;
-        renderAll();
-        syncBriefingPreviewFrame();
-        return;
-      }
-      if (isFinalStep) {
-        take({ scene: 'qualifier-waiting', stage: 'qualifier' });
-        return;
-      }
-      if (needsPlanConfirm) {
-        return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
-      }
-      if (busy) return;
-      busy = true;
-      try {
-        await postAction('briefing-action', { action: 'next', fromStepId: stepId, expectedRevision: state.revision });
-      } finally {
-        busy = false;
-      }
-    };
-
-    box.querySelector('#btnBriefingReplay').onclick = async () => {
-      if (isPreview) {
-        briefingPreview.seq += 1;
-        briefingPreview.startedAt = serverNow();
-        briefingPreview.settled = false;
-        renderAll();
-        syncBriefingPreviewFrame();
-        return;
-      }
-      if (busy) return;
-      busy = true;
-      try {
-        await postAction('briefing-action', { action: 'replay', fromStepId: stepId, expectedRevision: state.revision });
-      } finally {
-        busy = false;
-      }
-    };
-
-    box.querySelector('#btnBriefingSkip').onclick = async () => {
-      if (isPreview) {
-        briefingPreview.active = false;
-        $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
-        renderAll();
-        return;
-      }
-      if (busy) return;
-      busy = true;
-      try {
-        await postAction('briefing-action', { action: 'skip', expectedRevision: state.revision });
-      } finally {
-        busy = false;
-      }
-    };
+    </div>`;
+    bindAttendance(container);
   }
 
-  function renderProgram() {
-    clearTimeout(standingsTimer);
-    standingsTimer = 0;
-    const isLive = activeTab === 'broadcast';
-    const q = state.qualifier, d = state.derived, m = currentMatch();
-    const qualifier = state.stage === 'qualifier';
-    const group = d.linkPlayGroups[q.currentGroupIndex];
-    const step = productionStep(state);
-    const ctx = $('context');
-    $('workflow').innerHTML = `<div><small>ON AIR</small><strong>${esc(labels[state.scene])}</strong></div>
-      ${isLive ? `<button class="btn primary" id="nextCue">${esc(step.label)} →</button>` :
-        '<button class="btn" data-jump="broadcast">Live production →</button>'}`;
-    $('advanced').hidden = $('countdown').hidden = !isLive;
-    $('scores').hidden = !isLive || (qualifier ? !group : !m.players.every(Boolean));
-    if (!isLive) {
-      ctx.innerHTML = `<h2>播出控制</h2><div class="actions">
-        <button class="btn" data-cue="intermission">顯示休息畫面</button>
-        <button class="btn" data-cue="bracket">繼續雙淘汰賽 →</button>
-        </div>${activeTab === 'intermission' ? standbyTimerForm('intermission', '休息倒數') : ''}
-        ${StudioMedia.render(state,activeTab)}`;
-      bindStandbyTimerForms(ctx);
-      StudioMedia.bind(ctx, postAction, showToast);
+  function renderSelectionPane() {
+    const m = currentMatch();
+    if (!m) return;
+    const bar = $('selectionBar');
+    const canShow = m.players.every(Boolean) && m.status !== 'completed';
+    const targetScene = m.isGrandFinal ? (state.vote?.phase === 'Manual' ? 'song-vote' : 'grand-final-announcement') : 'song-selection';
+    const alreadyOnAir = state.scene === targetScene && state.tournament.currentMatchId === m.id;
+    bar.innerHTML = alreadyOnAir
+      ? '<span class="stage-chip">Selection is live on Program</span>'
+      : `<button type="button" class="btn primary" id="showSelection"${canShow ? '' : ' disabled'}>Show Selection On Air →</button>`;
+    bar.querySelector('#showSelection')?.addEventListener('click', () => callMatch(m.id));
+
+    const voteEl = $('voteDesk');
+    if (m.isGrandFinal) {
+      window.voteDesk(voteEl, state, 'control');
+    } else {
+      voteEl.hidden = true;
+      voteEl.replaceChildren();
+    }
+
+    const board = $('selectionBoard');
+    const sig = JSON.stringify([
+      state.eventId, m.id, m.players, m.status, m.songSelection, m.scores, m.judgements,
+      state.tournament.currentMatchId, state.tournament.currentSongSlot,
+      m.players.map(id => playerById(id)?.checkInNo),
+      m.tiebreaks.length, m.hasRevealVideo, state.scene, state.vote?.phase,
+      state.library.map((s) => [s.id, s.title, s.difficulty, s.level, s.plus, s.eligible]),
+      state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt,
+      state.broadcast.media?.reveals?.map((c) => c.songId),
+    ]);
+    if (sig !== selectionSig || m.id !== lastMatchIdForSelection || !board.firstElementChild) {
+      selectionSig = sig;
+      lastMatchIdForSelection = m.id;
+      board.innerHTML = StudioSongSelection.render(state, m, 'control');
+      // Roulette updates advance the revision without replacing this board.
+      const rendered = board.firstElementChild;
+      StudioSongSelection.bind(board, m, (type, payload) => {
+        if (board.firstElementChild !== rendered || $('deckSelection').hidden) return;
+        return postAction(type, { ...payload, expectedRevision: state.revision });
+      });
+    }
+  }
+
+  function updateScoreNote() {
+    const note = $('deckScoresNote');
+    const onAirSlot = state.stage === 'qualifier' ? state.qualifier.currentSongSlot : state.tournament.currentSongSlot;
+    const trackSelect = $('deckScores').querySelector('[data-track]');
+    const localSlot = trackSelect ? Number(trackSelect.value) : onAirSlot;
+    note.textContent = localSlot !== onAirSlot
+      ? `Reviewing Track ${localSlot + 1} locally (On-air remains Track ${onAirSlot + 1}).`
+      : '';
+  }
+
+  function renderDeck() {
+    const view = activeDeckView(state);
+    renderDeckHeader(view);
+    renderViewBar(view);
+
+    const dyn = $('deckDynamic');
+    const scoresWrap = $('deckScoresWrap');
+    const selWrap = $('deckSelection');
+
+    dyn.hidden = view === 'scores' || view === 'selection';
+    scoresWrap.hidden = view !== 'scores';
+    selWrap.hidden = view !== 'selection';
+
+    if (view === 'scores') {
+      StudioScores.mount($('deckScores'), state, postAction, showToast);
+      updateScoreNote();
       return;
     }
-    $('nextCue').onclick = () => take(step);
-    const slot = qualifier ? q.currentSongSlot : state.tournament.currentSongSlot;
-    const songs = qualifier ? (['stage1','groupA'].includes(d.activeRound) ? q.stage1Songs : q.stage2Songs) : m.songs;
-    const players = qualifier ? group?.players || [] : m.players.map(playerById).filter(Boolean);
-    const round = {stage1:'Stage 1',revival:'Revival',groupA:'Group A',groupB:'Group B'}[d.activeRound];
-    ctx.innerHTML = `<div class="monitor-head"><h2 class="ornament">${qualifier ? 'Qualifiers · '+round : 'Double elimination'}</h2>
-      <select id="stage" aria-label="Current stage"><option value="qualifier">Qualifiers</option>
-        <option value="double-elimination"${qualifier ? '' : ' selected'}>Bracket</option></select></div>
-      ${qualifier ? `<label class="field">Link Play<select id="liveGroup"${group ? '' : ' disabled'}>
-        ${d.linkPlayGroups.map(g => `<option value="${g.groupIndex}"${g === group ? ' selected' : ''}>${esc(g.label)} · ${esc(g.players.map(p => p.name).join(', '))}</option>`).join('') || '<option>No groups</option>'}
-        </select></label>` : matchSelect(m)}
-      <div class="players">${players.map(p => {
-        const score = qualifier ? p.scores[d.activeRound][slot] : m.scores[m.players.indexOf(p.id)][slot];
-        return `<div><span>#${p.checkInNo}</span><b>${esc(p.name)}</b><strong>${p.dq ? 'DQ' : score == null ? '—' : R.formatScore(score)}</strong></div>`;
-      }).join('')}</div>
-      <label class="field">Current track<select id="liveTrack">${songs.map((id,i) =>
-        `<option value="${i}"${i === slot ? ' selected' : ''}>${i+1} · ${esc(songById(id)?.title || 'Pending')}</option>`).join('')}</select></label>
-      <div class="actions"><button class="btn" data-jump="${qualifier ? 'qualifiers' : 'bracket'}">${qualifier ? 'Qualifiers' : 'Bracket'}</button>
-      ${qualifier ? '' : '<button class="btn" data-jump="songs">Song selection</button>'}
-      <button class="btn" data-cue="${qualifier ? 'qualifier-waiting' : 'double-elimination-waiting'}">準備畫面</button></div>`;
-    if (state.scene === 'start' || state.scene === 'intermission') {
-      const box = document.createElement('div');
-      box.innerHTML = standbyTimerForm(state.scene, state.scene === 'start' ? '開場倒數' : '休息倒數');
-      ctx.append(box);
-      bindStandbyTimerForms(box);
+
+    if (view === 'selection') {
+      renderSelectionPane();
+      return;
     }
-    renderBriefingBox(ctx);
-    if (qualifier) {
-      const controls = document.createElement('div');
-      controls.className = 'actions';
-      const playing = state.broadcast.standings?.startedAt != null;
-      const board = state.broadcast.standings;
-      const ready = players.some(p => !p.dq) && players.every(p => p.dq || p.scores[d.activeRound].every(Number.isFinite));
-      const reveal = state.scene === 'qualifier-standings' ? board?.reveal : null;
-      const sameGroupReveal = Boolean(reveal && reveal.groupIndex === q.currentGroupIndex && reveal.round === d.activeRound);
-      const remaining = reveal && Number.isFinite(board?.startedAt) ? board.startedAt - serverNow() : 0;
-      const revealActive = remaining > 0;
-      const snapshotRows = revealActive && Array.isArray(reveal?.snapshot?.rows) ? reveal.snapshot.rows : null;
-      const count = snapshotRows
-        ? snapshotRows.length
-        : d.qualifierRankings[d.activeRound].rows.filter(r => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
-      const buttons = [
-        `<button class="btn" data-cue="qualifier-result"${players.length && players.every(p => p.dq || Number.isFinite(p.scores[d.activeRound][slot])) ? '' : ' disabled'}>本組單曲成績</button>`,
-        '<button class="btn" data-cue="qualifier-standings">即時排名</button>',
-        `<button class="btn" data-rank-view="reveal"${ready ? '' : ' disabled'}>${sameGroupReveal ? '重播本組' : '播放本組排名'}</button>`,
-        reveal ? '<button class="btn" data-rank-view="skip">跳過動畫</button>' : '',
-      ];
-      if (state.scene === 'qualifier-standings' && count > 8) {
-        buttons.push(
-          '<button class="btn" data-page="previous">上移四名</button>',
-          `<button class="btn" data-page="${playing ? 'pause' : 'play'}">${playing ? '暫停捲動' : '繼續捲動'}</button>`,
-          '<button class="btn" data-page="next">下移四名</button>',
-          '<button class="btn" data-page="restart">從頭播放</button>'
-        );
-      }
-      controls.innerHTML = buttons.join('');
-      controls.querySelectorAll('[data-page]').forEach(button => {
-        button.onclick = async () => {
-          if (busy) return;
-          busy = true;
-          try {
-            await postAction('standings-page', { command: button.dataset.page, expectedRevision: state.revision });
-          } finally {
-            busy = false;
-          }
+
+    if (view === 'opening') renderOpeningView(dyn);
+    else if (view === 'briefing') renderBriefingView(dyn);
+    else if (view === 'standby') renderStandbyView(dyn);
+    else if (view === 'qualifier-setup') renderQualifierSetupView(dyn);
+    else if (view === 'qualifier-live') renderQualifierLiveView(dyn);
+    else if (view === 'standings') renderStandingsView(dyn);
+    else if (view === 'bracket') renderBracketView(dyn);
+    else if (view === 'match-live') renderMatchLiveView(dyn);
+  }
+
+  function renderObsDrawer() {
+    const b = state.broadcast;
+    $('obsDisplayOptions').innerHTML = `<div class="deck-card">
+      <h3>Display &amp; Transitions</h3>
+      <div class="sub-grid">
+        <label class="field">Theme<select id="theme">${options(['light', 'conflict', 'beyond'], state.event.theme)}</select></label>
+        <label class="field">Transition<select id="transition">${options(['shutter', 'crystal-beam', 'cut'], b.transition)}</select></label>
+        <button type="button" class="btn" id="testTransition">Run transition</button>
+        <button type="button" class="btn" id="frames">${b.showCaptureFrames ? 'Hide' : 'Show'} capture frames</button>
+      </div>
+      <form id="processing" class="inline-form" style="margin:0;">
+        ${field('Processing message', 'processingMessage', b.processingMessage)}
+        <button type="submit" class="btn">Save message</button>
+      </form>
+    </div>`;
+    $('theme').onchange = (e) => postAction('set-theme', { theme: e.target.value });
+    $('transition').onchange = (e) => postAction('set-broadcast-options', { transition: e.target.value });
+    $('testTransition').onclick = () => postAction('trigger-transition', { transition: b.transition });
+    $('frames').onclick = () => postAction('set-broadcast-options', { showCaptureFrames: !b.showCaptureFrames });
+    $('processing').onsubmit = saveForm('set-broadcast-options');
+
+    $('obsSources').innerHTML = StudioCapture.render(state);
+    StudioCapture.bind($('obsSources'), postAction, showToast);
+  }
+
+  function renderRefereeDrawer() {
+    const mount = $('refereeMount');
+    if (mount.querySelector('[data-review] form')) return;
+    mount.innerHTML = StudioRecovery.render(state, 'referee');
+    StudioRecovery.bind(mount, showToast, state);
+  }
+
+  function renderSetupDrawer() {
+    document.querySelectorAll('[data-setup-tab]').forEach((btn) => {
+      btn.setAttribute('aria-selected', String(btn.dataset.setupTab === setupSubTab));
+    });
+    const body = $('setupBody');
+    const ev = state.event;
+
+    if (setupSubTab === 'event') {
+      const q = state.qualifier;
+      const inDeckSetup = activeDeckView(state) === 'qualifier-setup';
+      body.innerHTML = `<form id="eventForm" class="deck-card">
+          <h3>Event Information</h3>
+          ${field('Event name', 'title', ev.title, 'required maxlength="120"')}
+          ${field('Organiser', 'subtitle', ev.subtitle, 'maxlength="180"')}
+          ${field('Organiser (Traditional Chinese)', 'organiserZH', ev.organiserZH, 'maxlength="180"')}
+          <div class="sub-grid">
+            ${field('Date', 'date', ev.date, 'type="date" required')}
+            ${field('Time', 'time', ev.time)}
+            ${field('Venue', 'venue', ev.venue)}
+            ${field('Broadcast tagline', 'message', ev.message, 'maxlength="100"')}
+          </div>
+          <label class="field">Current stage<select name="stage">${options(['qualifier', 'double-elimination'], state.stage)}</select></label>
+          <button type="submit" class="btn primary">Save event information</button>
+        </form>
+        <div class="deck-card">
+          <div class="deck-card-head">
+            <h3>Qualifier Roster (${q.players.length} Players)</h3>
+            ${q.drawnAt == null && !inDeckSetup ? '<button type="button" class="btn primary" id="btnOpenQualSetup">Open Roster &amp; Draw</button>' : ''}
+          </div>
+          <p style="margin:0;font-size:13px;color:var(--studio-muted);">${q.drawnAt != null ? 'Roster and sets are locked after draw.' : (inDeckSetup ? 'Use the active Setup workspace behind this drawer to edit the roster and sets.' : 'Edit roster, check-in numbers, and six qualifier tracks before drawing.')}</p>
+        </div>`;
+      body.querySelector('#eventForm').onsubmit = saveForm('update-event');
+      body.querySelector('#btnOpenQualSetup')?.addEventListener('click', () => {
+        closeDrawer();
+        setDeckOverride('qualifier-setup');
+      });
+      return;
+    }
+
+    if (setupSubTab === 'library') {
+      const song = songById(editingSongId);
+      const level = song ? song.level + (song.plus ? '+' : '') : '10+';
+      body.innerHTML = `<form id="addSongForm" class="deck-card" data-id="${esc(song?.id)}">
+          <h3>${song ? 'Edit' : 'Add'} Chart</h3>
+          <div class="sub-grid">
+            ${field('Title', 'title', song?.title, 'required')}
+            ${field('Artist', 'artist', song?.artist)}
+            <label class="field">Difficulty<select name="difficulty">${options(R.DIFFICULTIES, song?.difficulty || 'FTR')}</select></label>
+            ${field('Level', 'level', level, 'required')}
+            ${field('Constant', 'constant', song?.constant ?? '', 'type="number" min="0" step="0.1"')}
+            ${field('BPM', 'bpm', song?.bpm ?? 180)}
+            ${field('Total notes', 'totalNotes', song?.totalNotes, 'type="number" min="1" required')}
+            <label class="field">Pool<select name="pool">${options(['qualifier-s1', 'qualifier-s2', 'de-pool', 'gf-pool', 'host', 'reserve', 'tiebreak'], song?.pool || 'de-pool')}</select></label>
+          </div>
+          ${field('Jacket path', 'art', song?.art, 'placeholder="/assets/…"')}
+          <div class="actions">
+            <button type="submit" class="btn primary">${song ? 'Save chart' : 'Add chart'}</button>
+            ${song ? '<button type="button" class="btn" data-edit="">Cancel</button>' : ''}
+          </div>
+        </form>
+        <div class="deck-card">
+          <div class="deck-card-head">
+            <h3>Song Library · ${state.library.length}</h3>
+            <button type="button" class="btn" id="preset">Apply event preset</button>
+          </div>
+          <div class="table-wrap"><table class="studio-table">
+            <thead><tr><th>Chart</th><th>Difficulty</th><th>Notes</th><th>Pool</th><th>Actions</th></tr></thead>
+            <tbody>${state.library.map((s) => `<tr>
+              <td>${esc(s.title)} <small>${esc(s.artist)}</small>
+                ${/^\/assets\/song-preview\/event\/full\/[\w-]+\.ogg$/.test(s.full) ? ` <a href="${esc(s.full)}" target="_blank" rel="noopener">Full audio</a>` : ''}</td>
+              <td>${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''}${s.constant == null ? '' : ` (${Number(s.constant).toFixed(1)})`}</td>
+              <td>${esc(s.totalNotes)}</td><td>${esc(s.pool)}</td>
+              <td><div class="actions"><button type="button" class="btn" data-edit="${esc(s.id)}">Edit</button>
+                <button type="button" class="btn danger" data-delete="${esc(s.id)}">Delete</button></div></td>
+            </tr>`).join('')}</tbody>
+          </table></div>
+        </div>`;
+      body.querySelector('#addSongForm').onsubmit = saveForm('upsert-song', { id: song?.id, eligible: song?.eligible });
+      body.querySelectorAll('[data-edit]').forEach((b) => {
+        b.onclick = () => {
+          editingSongId = b.dataset.edit || null;
+          renderSetupDrawer();
+          body.querySelector('#addSongForm')?.elements?.title?.focus();
         };
       });
-      controls.querySelectorAll('[data-rank-view]').forEach(button => {
-        button.onclick = () => take({ scene: 'qualifier-standings', standingsView: button.dataset.rankView });
+      body.querySelectorAll('[data-delete]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.delete;
+          if (confirm(`Delete ${songById(id).title}?`)) postAction('delete-song', { id });
+        };
       });
-      if (reveal) {
-        const skip = controls.querySelector('[data-rank-view="skip"]');
-        const pages = controls.querySelectorAll('[data-page]');
-        skip.hidden = !revealActive;
-        if (revealActive) {
-          pages.forEach(button => { button.disabled = true; });
-          standingsTimer = setTimeout(() => {
-            standingsTimer = 0;
-            skip.hidden = true;
-            pages.forEach(button => { button.disabled = false; });
-          }, Math.min(remaining, 60000));
-        }
-      }
-      ctx.append(controls);
+      body.querySelector('#preset').onclick = () => replaceEvent('apply-library-preset', 'Replace the library, song previews, qualifier sets and host assignments with the event preset?');
+      return;
     }
-    if (!qualifier || state.scene === 'bracket') {
-      const controls = document.createElement('div');
-      controls.className = 'actions';
-      const latest = state.tournament.matches.find(item => item.id === state.broadcast.bracketLatest && item.winnerId);
-      controls.innerHTML = `<button class="btn" data-view="overview">對陣全景</button>
-        <button class="btn" data-view="replay"${latest ? '' : ' disabled'}>重播晉級 ${esc(latest?.id || '')}</button>
-        ${state.scene === 'bracket' ? '<button class="btn" data-view="skip">跳過動畫</button>' : ''}`;
-      controls.querySelectorAll('button').forEach(button => {
-        button.onclick = () => postAction('set-scene', {
-          scene: 'bracket', stage: 'double-elimination', bracketView: button.dataset.view,
-        });
-      });
-      ctx.append(controls);
+
+    if (setupSubTab === 'media') {
+      body.innerHTML = `<div class="media-grid">
+        ${StudioMedia.render(state, 'intermission')}
+        ${StudioMedia.render(state, 'reveals')}
+        ${StudioMedia.render(state, 'songs')}
+        ${StudioMedia.render(state, 'final')}
+      </div>`;
+      StudioMedia.bind(body, postAction, showToast);
+      return;
     }
-    $('stage').onchange = e => postAction('update-event',{stage:e.target.value});
-    if (qualifier) $('liveGroup').onchange = e => postAction('set-qualifier-group',{groupIndex:Number(e.target.value),songSlot:0});
-    else ctx.querySelector('[data-live-match-select]').onchange = e => postAction('select-match',{matchId:e.target.value,songSlot:0});
-    $('liveTrack').onchange = e => postAction(qualifier ? 'set-qualifier-group' : 'select-match',{matchId:m.id,songSlot:Number(e.target.value)});
-    $('sourceStatus').textContent = 'OBS · ' + state.captureStatus.slots.length + ' 人 · ' + (state.captureStatus.confirmedAt ? '已核對' : '尚未核對');
-    if (!$('scores').hidden) StudioScores.mount(document.querySelector('[data-scores]'), state, postAction, showToast);
-    if ($('advanced').open) renderAdvanced();
+
+    if (setupSubTab === 'backups') {
+      body.innerHTML = `${StudioRecovery.render(state, 'backups')}
+        <details id="reset" class="deck-card"><summary>Rehearsal &amp; Reset</summary>
+          <div class="actions">
+            <button type="button" class="btn" id="btnLoadDemo">Load 8-player rehearsal</button>
+            <button type="button" class="btn danger" id="btnResetClean">Reset tournament</button>
+          </div>
+        </details>`;
+      StudioRecovery.bind(body, showToast, state);
+      body.querySelector('#btnLoadDemo').onclick = () => replaceEvent('load-demo-data', 'Replace the current tournament with rehearsal data?');
+      body.querySelector('#btnResetClean').onclick = () => replaceEvent('reset-tournament', 'Clear the roster, scores and bracket? Export a backup first.');
+    }
   }
 
-  function renderAdvanced() {
-    const b = state.broadcast;
-    $('displayOptions').innerHTML = `<div class="sub-grid">
-      <label class="field">Theme<select id="theme">${options(['light','conflict','beyond'],state.event.theme)}</select></label>
-      <label class="field">Transition<select id="transition">${options(['shutter','crystal-beam','cut'],b.transition)}</select></label>
-      <button class="btn" id="testTransition">Run transition</button>
-      <button class="btn" id="frames">${b.showCaptureFrames ? 'Hide' : 'Show'} capture frames</button></div>
-      ${standbyTimerForm('start', '開場倒數', '-adv')}
-      <form id="processing" class="actions">${field('Processing message','processingMessage',b.processingMessage)}
-        <button class="btn">Save message</button></form>`;
-    $('theme').onchange = e => postAction('set-theme',{theme:e.target.value});
-    $('transition').onchange = e => postAction('set-broadcast-options',{transition:e.target.value});
-    $('testTransition').onclick = () => postAction('trigger-transition',{transition:b.transition});
-    $('frames').onclick = () => postAction('set-broadcast-options',{showCaptureFrames:!b.showCaptureFrames});
-    $('processing').onsubmit = saveForm('set-broadcast-options');
-    bindStandbyTimerForms($('displayOptions'));
+  function renderOpenDrawer() {
+    $('drawerObs').hidden = openDrawer !== 'obs';
+    $('drawerReferee').hidden = openDrawer !== 'referee';
+    $('drawerSetup').hidden = openDrawer !== 'setup';
+    $('drawerBackdrop').hidden = !openDrawer;
+    if (!openDrawer) return;
+    const sig = `${openDrawer}:${setupSubTab}:${state.revision}:${editingSongId || ''}`;
+    if (sig === drawerSig) return;
+    drawerSig = sig;
+    if (openDrawer === 'obs') renderObsDrawer();
+    else if (openDrawer === 'referee') renderRefereeDrawer();
+    else if (openDrawer === 'setup') renderSetupDrawer();
+  }
+
+  function openDrawerPanel(name, subTab) {
+    lastDrawerTrigger = document.activeElement;
+    openDrawer = name;
+    if (subTab) setupSubTab = subTab;
+    drawerSig = '';
+    updateTopbar();
+    renderOpenDrawer();
+    const drawerEl = name === 'obs' ? $('drawerObs') : name === 'referee' ? $('drawerReferee') : $('drawerSetup');
+    drawerEl.querySelector('[data-close-drawer]')?.focus();
+  }
+
+  function closeDrawer() {
+    if (!openDrawer) return;
+    openDrawer = null;
+    drawerSig = '';
+    updateTopbar();
+    renderOpenDrawer();
+    lastDrawerTrigger?.focus?.();
+    lastDrawerTrigger = null;
+  }
+
+  function renderScenesModal() {
     $('sceneCueGroups').innerHTML = Object.entries(StudioScenes).map(([group, scenes]) =>
-      `<div><h3>${group}</h3><div class="actions">${Object.entries(scenes).map(([id,label]) =>
-        `<button class="btn${id === state.scene ? ' active' : ''}" data-cue="${id}">${label}</button>`).join('')}</div></div>`).join('');
-    $('sources').innerHTML = StudioCapture.render(state);
-    StudioCapture.bind($('sources'), postAction, showToast);
-    $('referee').innerHTML = StudioRecovery.render(state,'referee');
-    StudioRecovery.bind($('referee'),showToast,state);
+      `<div><h3>${esc(group)}</h3><div class="actions">${Object.entries(scenes).map(([id, label]) =>
+        `<button type="button" class="btn${id === state.scene ? ' primary' : ''}" data-cue="${esc(id)}">${esc(label)}</button>`).join('')}</div></div>`).join('');
   }
 
-  const panes = {
-    qualifiers: ['tabQualifier',renderQualifierTab],
-    bracket: ['tabBracket',renderBracketTab],
-    songs: ['tabSongs',renderSongs],
-    event: ['tabLibrary',renderLibraryTab],
-  };
-
-  // Keep unsaved form values when another desk sends an unrelated state update.
-  const drafts = new Map();
   function draftKey(form) {
-    if (!form?.id || form.id === 'source-form') return;
-    const context = form.id === 'matchRuling' ? currentMatch().id :
-      form.id === 'qualifierRuling' ? state.derived.activeRound : form.dataset.id || '';
-    return [form.id,context].join(':');
+    if (!form?.id || form.id === 'source-form') return null;
+    if (form.closest('#deckScoresWrap') || form.closest('#deckSelection')) return null;
+    const context = form.id === 'matchRuling' ? currentMatch()?.id :
+      form.id === 'qualifierRuling' ? state?.derived?.activeRound : form.dataset.id || '';
+    return [form.id, context].join(':');
   }
-  $('workspace').addEventListener('input', e => {
-    const form = e.target.form;
-    const key = draftKey(form);
-    if (key) drafts.set(key,Object.fromEntries(new FormData(form)));
-  });
-  $('workspace').addEventListener('submit', e => drafts.delete(draftKey(e.target)),true);
 
-  function renderAll() {
-    const focus = document.activeElement;
-    const formKey = draftKey(focus.form);
-    const position = focus.selectionStart;
-    const open = [...document.querySelectorAll('details[open][id]')].map(el => el.id);
-    $('workspace').hidden = false;
-    StudioMedia.volume($('globalVolume'),state,postAction);
-    document.querySelectorAll('[data-tab]').forEach(button => {
-      button.setAttribute('aria-selected',String(button.dataset.tab === activeTab));
+  function captureDraftsOnEvent(root) {
+    root.addEventListener('input', (e) => {
+      const form = e.target.form;
+      const key = draftKey(form);
+      if (key) drafts.set(key, Object.fromEntries(new FormData(form)));
     });
-    for (const [tab,[id]] of Object.entries(panes)) $(id).hidden = activeTab !== tab;
-    $('program').hidden = Boolean(panes[activeTab]);
-    if (panes[activeTab]) panes[activeTab][1]();
-    else renderProgram();
-    for (const id of open) if ($(id)) $(id).open = true;
+    root.addEventListener('submit', (e) => {
+      const key = draftKey(e.target);
+      if (key) drafts.delete(key);
+    }, true);
+  }
+
+  function restoreDrafts(focus, formKey, position) {
     for (const form of document.forms) {
       const key = draftKey(form);
-      const draft = drafts.get(key);
+      const draft = key ? drafts.get(key) : null;
       if (!draft) continue;
-      for (const [name,value] of Object.entries(draft)) {
+      for (const [name, value] of Object.entries(draft)) {
         const input = form.elements.namedItem(name);
-        if (!input) continue;
+        if (!input || input.type === 'file') continue;
         input.value = value;
-        if (formKey === key && focus.name === name && !form.closest('[hidden]')) {
-          input.focus({preventScroll:true});
-          if (position != null) input.setSelectionRange(position,position);
+        if (formKey === key && focus?.name === name && !form.closest('[hidden]')) {
+          input.focus({ preventScroll: true });
+          if (position != null && typeof input.setSelectionRange === 'function') {
+            input.setSelectionRange(position, position);
+          }
         }
       }
     }
+  }
+
+  function renderAll() {
+    if (!state) return;
+    const focus = document.activeElement;
+    const formKey = draftKey(focus?.form);
+    const position = focus && typeof focus.selectionStart === 'number' ? focus.selectionStart : null;
+    const openDetails = [...document.querySelectorAll('details[open][id]')].map((el) => el.id);
+
+    $('workspace').hidden = false;
+    StudioMedia.volume($('globalVolume'), state, postAction);
+    updateTopbar();
+    renderProgramPane();
+    renderDeck();
+    renderOpenDrawer();
+    if ($('modalScenes').open) renderScenesModal();
+
+    for (const id of openDetails) {
+      const el = $(id);
+      if (el) el.open = true;
+    }
+    restoreDrafts(focus, formKey, position);
   }
 
   function receive(next) {
     if (state && next.revision === state.revision) {
       state.vote = next.vote;
-      window.voteDesk($('voteDesk'),state,'control');
+      if (!$('deckSelection').hidden && currentMatch()?.isGrandFinal) window.voteDesk($('voteDesk'), state, 'control');
+      return;
     }
     if (state && next.revision <= state.revision) return;
+    const sceneChanged = Boolean(state && state.scene !== next.scene);
     const enteringProgramBriefing = state?.scene !== 'rules-briefing' && next.scene === 'rules-briefing';
     if (state && (state.eventId !== next.eventId || state.qualifier.drawnAt !== next.qualifier.drawnAt ||
-        state.qualifier.seededTop8.length !== next.qualifier.seededTop8.length)) drafts.clear();
+        state.qualifier.seededTop8.length !== next.qualifier.seededTop8.length)) {
+      drafts.clear();
+      selectionSig = '';
+    }
     clockOffset = (next.serverNow || Date.now()) - Date.now();
     state = next;
+    if (sceneChanged && !briefingPreview.active) deckOverride = null;
     if (enteringProgramBriefing && briefingPreview.active) {
       briefingPreview.active = false;
       $('livePreviewFrame')?.contentWindow?.postMessage({ type: 'briefing-preview-exit' }, location.origin);
@@ -1174,27 +1807,72 @@
     if (briefingPreview.active) {
       syncBriefingPreviewFrame();
     } else {
-      $('livePreviewFrame').contentWindow.postMessage('refresh-program', location.origin);
+      $('livePreviewFrame')?.contentWindow?.postMessage('refresh-program', location.origin);
     }
   }
+
+  function syncTopbarHeight() {
+    const h = $('controlTopbar')?.getBoundingClientRect().height;
+    if (h) document.documentElement.style.setProperty('--control-topbar-h', `${Math.ceil(h)}px`);
+  }
+
+  if (typeof ResizeObserver !== 'undefined' && $('controlTopbar')) {
+    new ResizeObserver(syncTopbarHeight).observe($('controlTopbar'));
+  }
+  window.addEventListener('resize', syncTopbarHeight);
+  syncTopbarHeight();
+
+  document.querySelectorAll('[data-drawer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (openDrawer === btn.dataset.drawer) closeDrawer();
+      else openDrawerPanel(btn.dataset.drawer);
+    });
+  });
+  document.querySelectorAll('[data-close-drawer]').forEach((btn) => btn.addEventListener('click', closeDrawer));
+  $('drawerBackdrop').addEventListener('click', closeDrawer);
+  document.querySelectorAll('[data-setup-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setupSubTab = btn.dataset.setupTab;
+      drawerSig = '';
+      renderOpenDrawer();
+    });
+  });
+
+  $('btnAllScenes').addEventListener('click', () => {
+    renderScenesModal();
+    $('modalScenes').showModal();
+  });
+  $('btnCloseScenes').addEventListener('click', () => $('modalScenes').close());
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openDrawer && !document.querySelector('dialog[open]')) {
+      closeDrawer();
+    }
+  });
+
+  const controlRoot = document.querySelector('.control-wrap');
+  captureDraftsOnEvent(controlRoot);
+  controlRoot.addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.dataset.cue) take({ scene: button.dataset.cue });
+  });
 
   $('livePreviewFrame')?.addEventListener('load', () => {
     if (briefingPreview.active) syncBriefingPreviewFrame();
   });
 
-  $('workspace').addEventListener('click', e => {
-    const button = e.target.closest('button');
-    if (!button) return;
-    const { tab, jump, cue } = button.dataset;
-    if (tab || jump) switchTab(tab || jump);
-    if (cue) take({ scene: cue });
+  window.addEventListener('message', (event) => {
+    if (event.origin === location.origin && event.data?.type === 'media-error') {
+      showToast('Unable to play media. Check the file and codec.', true);
+    }
   });
-  $('advanced').ontoggle = () => { if ($('advanced').open && state) renderAdvanced(); };
-  $('btnTriggerCountdown').onclick = () => postAction('trigger-countdown');
-  $('btnClearCountdown').onclick = () => postAction('clear-countdown');
-  window.addEventListener('message', event => {
-    if (event.origin === location.origin && event.data?.type === 'media-error') showToast('Unable to play media. Check the file and codec.', true);
+
+  $('deckScores')?.addEventListener('change', (e) => {
+    if (!state || !e.target.matches?.('[data-track]')) return;
+    updateScoreNote();
   });
+
   window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);
   setInterval(updateWaitLabels, 1000);
 })();

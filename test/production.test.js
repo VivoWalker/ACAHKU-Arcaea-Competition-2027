@@ -79,7 +79,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
   de = applyAction(de, { type: 'set-scene', scene: 'song-selection' });
   de = applyAction(de, { type: 'set-media', key: 'reveals', songId: m2.songSelection.hostPick, path: '/assets/finale/de.webm', duration: 10 });
   de = applyAction(de, { type: 'ban-pick-action', matchId: m2.id, p1Ban: null, p2Ban: null, p1Pick: p1, p2Pick: p2 }, { now: 3000 });
-  assert.equal(step(de).label, '主持人選曲揭曉中');
+  assert.equal(step(de).label, 'Host Track Reveal Playing');
   assert.equal(buildPublicState(de).tournament.matches[1].songs[2], null);
   de = applyAction(de, { type: 'skip-reveal-video', matchId: m2.id, startedAt: 3000 });
   assert.equal(buildPublicState(de).tournament.matches[1].songs[2], m2.songSelection.hostPick);
@@ -95,7 +95,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
     de = advance(de); // song-result
     assert.equal(de.scene, 'song-result');
     if (slot < 2) {
-      assert.equal(step(de).label, '準備下一首');
+      assert.equal(step(de).label, 'Prepare Next Track');
       assert.equal(step(de).reveal, undefined);
       de = advance(de);
     } else {
@@ -128,7 +128,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
   gf = advance(gf); // grand-final-announcement slot 2
   assert.equal(gf.scene, 'grand-final-announcement');
   assert.equal(gf.tournament.currentSongSlot, 2);
-  assert.equal(step(gf).label, '等待主持人手動揭曉第三首');
+  assert.equal(step(gf).label, 'Wait for Host to Reveal Track 3');
   gf = applyAction(gf, { type: 'ban-pick-action', matchId: 'GF', revealHostPick: true });
   gf = advance(gf); // waiting slot 2
   gf = advance(gf); // match slot 2

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ACAHKU · Broadcast control</title>
+  <title>ACAHKU · Broadcast Control</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/assets/ui/media.css">
   <link rel="stylesheet" href="/assets/ui/capture.css">
@@ -14,62 +14,117 @@
 </head>
 <body>
   <div class="studio-wrap control-wrap">
-    <header class="studio-topbar">
+    <header class="studio-topbar control-topbar" id="controlTopbar">
       <a class="studio-brand" href="/" aria-label="Broadcast hub"><span data-event-title>ACAHKU</span></a>
-      <h1 class="studio-title">Broadcast control</h1>
-      <div class="actions">
+      <h1 class="studio-title">Broadcast Control</h1>
+      <div class="actions control-top-actions">
+        <button type="button" class="top-tool-btn" id="btnOpenObs" data-drawer="obs" aria-expanded="false" aria-controls="drawerObs">OBS · —</button>
+        <button type="button" class="top-tool-btn" id="btnOpenReferee" data-drawer="referee" aria-expanded="false" aria-controls="drawerReferee">Referee</button>
+        <button type="button" class="top-tool-btn" id="btnOpenSetup" data-drawer="setup" aria-expanded="false" aria-controls="drawerSetup">Setup</button>
         <div id="globalVolume"></div>
         <span class="status-dot" id="connStatus" role="status">Connecting</span>
       </div>
     </header>
     <div id="toastBanner" class="toast-banner" role="status" hidden></div>
-    <main id="workspace" hidden>
-      <nav class="tab-bar" aria-label="Control sections">
-        <button data-tab="broadcast">Live production</button>
-        <button data-tab="qualifiers">Qualifiers</button>
-        <button data-tab="intermission">休息時間</button>
-        <button data-tab="bracket">Bracket</button>
-        <button data-tab="songs">Song selection</button>
-        <button data-tab="event">Event &amp; library</button>
-      </nav>
-      <section id="program">
-        <div class="studio-card workflow" id="workflow"></div>
-        <div class="production-grid">
-          <div class="studio-card">
-            <div class="monitor-head">
-              <h2>OBS 預覽</h2>
-              <a href="/overlay/live.html?audio=0" target="_blank">Open preview ↗</a>
+
+    <main id="workspace" class="live-desk" hidden>
+      <section class="desk-program" id="programPane" aria-label="On-air monitor and primary cue">
+        <div class="studio-card monitor-card">
+          <div class="monitor-head">
+            <div class="onair-status">
+              <span class="onair-pill" id="onAirBadge">ON AIR</span>
+              <strong id="onAirScene">—</strong>
             </div>
-            <div class="monitor-frame">
-              <iframe id="livePreviewFrame" title="Live broadcast preview" src="/overlay/live.html?preview=1&amp;audio=0"></iframe>
-            </div>
-            <div class="actions" id="countdown">
-              <button class="btn primary" id="btnTriggerCountdown">3 · 2 · 1 倒數</button>
-              <button class="btn" id="btnClearCountdown">取消倒數</button>
-              <span id="sourceStatus"></span>
+            <div class="monitor-meta">
+              <span class="stage-chip" id="stageChip"></span>
+              <a class="preview-ext" href="/overlay/live.html?audio=0" target="_blank" rel="noopener">Open ↗</a>
             </div>
           </div>
-          <div class="studio-card" id="context"></div>
+          <div class="monitor-frame">
+            <iframe id="livePreviewFrame" title="Live broadcast preview" src="/overlay/live.html?preview=1&amp;audio=0"></iframe>
+          </div>
         </div>
-        <section id="scores" class="studio-card">
-          <h2>Score entry</h2>
-          <div data-scores></div>
-        </section>
-        <details class="studio-card" id="advanced">
-          <summary>其他播出設定</summary>
-          <div id="displayOptions"></div>
-          <div id="sources"></div>
-          <h2>手動畫面切換</h2>
-          <div id="sceneCueGroups"></div>
-          <div id="referee"></div>
-        </details>
+
+        <div class="studio-card cue-card">
+          <button type="button" class="btn primary primary-next-btn" id="btnPrimaryNext">
+            <small id="primaryNextKicker">Next Recommended</small>
+            <span id="primaryNextLabel">—</span>
+          </button>
+          <div class="cue-utility-row">
+            <div id="sceneQuickTools" class="actions"></div>
+            <button type="button" class="btn all-scenes-btn" id="btnAllScenes" aria-haspopup="dialog" aria-controls="modalScenes">All Scenes ▾</button>
+          </div>
+        </div>
+        <ol id="cueProgress" class="cue-progress" aria-label="Round progress" hidden></ol>
       </section>
-      <section id="tabQualifier" class="studio-card" hidden></section>
-      <section id="tabBracket" class="studio-card" hidden></section>
-      <section id="tabSongs" class="studio-card" hidden></section>
-      <section id="tabLibrary" class="studio-card" hidden></section>
+
+      <section class="studio-card desk-work" id="deckPane" aria-label="Contextual desk workspace">
+        <div class="deck-top">
+          <div id="deckContextHeader" class="deck-context-header"></div>
+          <nav id="deckViewBar" class="deck-view-bar" aria-label="Workspace view"></nav>
+        </div>
+        <div class="deck-body" id="deckBody">
+          <div id="deckDynamic"></div>
+          <div id="deckScoresWrap" hidden>
+            <div id="deckScoresNote" class="deck-note"></div>
+            <div id="deckScores" data-scores></div>
+          </div>
+          <div id="deckSelection" hidden>
+            <div id="selectionBar" class="selection-bar"></div>
+            <div id="voteDesk" hidden></div>
+            <div id="selectionBoard"></div>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+
+    <aside id="drawerObs" class="desk-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerObsTitle" hidden>
+      <div class="drawer-head">
+        <h2 id="drawerObsTitle" class="ornament">OBS &amp; Display</h2>
+        <button type="button" class="btn drawer-close" data-close-drawer aria-label="Close OBS and Display drawer">Close ×</button>
+      </div>
+      <div class="drawer-body">
+        <div id="obsDisplayOptions"></div>
+        <div id="obsSources"></div>
+      </div>
+    </aside>
+
+    <aside id="drawerReferee" class="desk-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerRefereeTitle" hidden>
+      <div class="drawer-head">
+        <h2 id="drawerRefereeTitle" class="ornament">Referee &amp; Recovery</h2>
+        <button type="button" class="btn drawer-close" data-close-drawer aria-label="Close Referee drawer">Close ×</button>
+      </div>
+      <div class="drawer-body">
+        <div id="refereeMount"></div>
+      </div>
+    </aside>
+
+    <aside id="drawerSetup" class="desk-drawer desk-drawer-wide" role="dialog" aria-modal="true" aria-labelledby="drawerSetupTitle" hidden>
+      <div class="drawer-head">
+        <h2 id="drawerSetupTitle" class="ornament">Setup &amp; Library</h2>
+        <button type="button" class="btn drawer-close" data-close-drawer aria-label="Close Setup drawer">Close ×</button>
+      </div>
+      <nav class="setup-tabs" aria-label="Setup sections">
+        <button type="button" data-setup-tab="event">Event &amp; Roster</button>
+        <button type="button" data-setup-tab="library">Song Library</button>
+        <button type="button" data-setup-tab="media">Media Assets</button>
+        <button type="button" data-setup-tab="backups">Backups &amp; Reset</button>
+      </nav>
+      <div class="drawer-body" id="setupBody"></div>
+    </aside>
+
+    <dialog id="modalScenes" class="studio-card scenes-modal" aria-labelledby="scenesModalTitle">
+      <div class="drawer-head">
+        <h2 id="scenesModalTitle" class="ornament">All Broadcast Scenes</h2>
+        <button type="button" class="btn drawer-close" id="btnCloseScenes" aria-label="Close scene picker">Close ×</button>
+      </div>
+      <p class="scenes-hint">Direct cue overrides. Selecting a scene updates Program immediately.</p>
+      <div id="sceneCueGroups" class="scene-cue-groups"></div>
+    </dialog>
   </div>
+
   <script src="/js/arcaea-score-rules.js"></script>
   <script src="/js/staff-session.js"></script>
   <script src="/js/scenes.js"></script>

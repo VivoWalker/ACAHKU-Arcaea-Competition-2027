@@ -71,13 +71,13 @@
     const ready = active.length && active.every((item) => item.capture);
     const scene = qualifier ? 'qualifier-match' : 'double-elimination-match';
     const field = ({ i, x, y, w, h }) => {
-      return `<label class="field">Webcam 來源名稱
-        <input name="capture-${i}" value="${esc(inputs[i].capture)}" maxlength="80" placeholder="OBS 來源名稱">
-        <small>X ${x} · Y ${y}　${w} × ${h}</small></label>`;
+      return `<label class="field">Webcam source name
+        <input name="capture-${i}" value="${esc(inputs[i].capture)}" maxlength="80" placeholder="OBS source name">
+        <small>X ${x} · Y ${y} · ${w} × ${h}</small></label>`;
     };
     return `<section class="studio-card capture-panel">
-      <div class="capture-heading"><h2>OBS 來源人工核對</h2>
-        <strong data-check-status="${!draft && confirmedAt != null}" role="status">${draft ? '來源尚未保存' : confirmedAt == null ? '尚未核對' : '已核對 · ' + esc(new Date(confirmedAt).toLocaleTimeString('zh-HK'))}</strong>
+      <div class="capture-heading"><h2>OBS Source Verification</h2>
+        <strong data-check-status="${!draft && confirmedAt != null}" role="status">${draft ? 'Unsaved changes' : confirmedAt == null ? 'Unverified' : 'Verified · ' + esc(new Date(confirmedAt).toLocaleTimeString('en-GB', { hour12: false }))}</strong>
       </div>
       <form id="source-form" data-signature="${signature}">
         <div class="capture-settings">
@@ -87,19 +87,19 @@
               <text x="${x + w / 2}" y="${y + h / 2}" font-size="106">${number(slots[i])}</text>`).join('')}
           </svg>
           <div>
-            <strong>${qualifier ? '預選賽' : '雙淘汰賽'} · ${slots.length} 人 · Webcam 4:3</strong>
-            <p>${qualifier ? '人數變更時請切換對應的 OBS 場景。' : ''}請在 OBS 的 1920 × 1080 畫布內，按下方座標手動放置來源並核對實際畫面。</p>
-            <a href="/overlay/live.html?scene=${scene}&amp;bg=checker&amp;audio=0" target="_blank" rel="noopener">預覽透明視窗 ↗</a>
+            <strong>${qualifier ? 'Qualifiers' : 'Double Elimination'} · ${slots.length} players · 4:3 Webcam</strong>
+            <p>${qualifier ? 'Switch to the matching OBS scene whenever the player count changes. ' : ''}Position each source manually on the 1920 × 1080 OBS canvas using the coordinates below and verify the live output.</p>
+            <a href="/overlay/live.html?scene=${scene}&amp;bg=checker&amp;audio=0" target="_blank" rel="noopener">Preview alpha cutouts ↗</a>
           </div>
         </div>
         <div class="capture-slots">${slots.map((item, i) => `
-          <fieldset><legend>${number(item)} · ${esc(item.playerName || '空位')}${item.dq ? ' (DQ)' : ''}</legend>
+          <fieldset><legend>${number(item)} · ${esc(item.playerName || 'Empty slot')}${item.dq ? ' (DQ)' : ''}</legend>
             ${field(areas[i])}
           </fieldset>`).join('')}
         </div>
         <div class="btn-group">
-          <button class="btn" type="submit">保存來源名稱</button>
-          <button class="btn primary" type="button" data-confirm-sources${!ready || draft || confirmedAt != null ? ' disabled' : ''}>已查看 OBS 畫面，確認來源</button>
+          <button class="btn" type="submit">Save source names</button>
+          <button class="btn primary" type="button" data-confirm-sources${!ready || draft || confirmedAt != null ? ' disabled' : ''}>Verified in OBS · Confirm sources</button>
         </div>
       </form>
     </section>`;
@@ -120,7 +120,7 @@
       confirm.disabled = true;
       const status = form.closest('.capture-panel').querySelector('[data-check-status]');
       status.dataset.checkStatus = 'false';
-      status.textContent = '來源尚未保存';
+      status.textContent = 'Unsaved changes';
     });
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -128,11 +128,11 @@
       const saved = await postAction('save-sources', { signature, slots });
       if (saved) {
         draft = null;
-        showToast('OBS 來源已保存。');
+        showToast('OBS sources saved.');
       }
     });
     confirm.addEventListener('click', async () => {
-      if (await postAction('confirm-sources', { signature })) showToast('已記錄來源核對。');
+      if (await postAction('confirm-sources', { signature })) showToast('OBS verification recorded.');
     });
   }
 
