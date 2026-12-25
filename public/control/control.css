@@ -920,6 +920,17 @@
   grid-template-rows: repeat(3, auto);
   gap: 8px 12px;
 }
+.checkin-editor {width:min(540px,94vw);background:#30263f;color:#fff;border:1px solid var(--studio-border);padding:22px}
+.checkin-editor::backdrop {background:#110d1cc9}
+.checkin-editor form {display:grid;gap:14px}
+.checkin-editor :is(h2,p) {margin:0}
+.checkin-list {max-height:48vh;overflow:auto}
+.checkin-list label {display:grid;align-items:center;grid-template-columns:70px 1fr 104px;gap:10px;padding:7px;border-bottom:1px solid var(--studio-border)}
+.checkin-list span {color:var(--studio-cyan)}
+.checkin-list strong,.checkin-editor [role=status] {overflow-wrap:anywhere}
+.checkin-list input[aria-invalid=true] {outline:2px solid var(--studio-rose)}
+.checkin-editor [role=status] {color:var(--studio-rose);max-height:10vh;overflow:auto}
+.checkin-editor .actions {justify-content:flex-end}
 .number-field {
   min-width: 68px;
   width: 74px;

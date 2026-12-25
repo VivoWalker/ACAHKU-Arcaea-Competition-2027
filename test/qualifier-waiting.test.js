@@ -341,3 +341,16 @@ test('On Deck restores the server page on mount and after missing the transparen
   assert.match(deck.innerHTML, /data-group="1"/);
   assert.doesNotMatch(deck.innerHTML, /data-group="4"/);
 });
+
+test('Batch ready highlights only the selected track, including when a new group starts', () => {
+  const waiting = loadWaitingModule();
+  let state = setupRoster(8);
+  for (let i = 0; i < 3; i++) state = completePlayer(state, i, 29000000 - i);
+  for (const [groupIndex, songSlot] of [[0, 0], [0, 1], [0, 2], [1, 0]]) {
+    state = applyAction(state, { type: 'take-cue', scene: 'qualifier-waiting', groupIndex, songSlot });
+    const st = buildPublicState(state);
+    const html = waiting.render(st, makeCtx(st));
+    assert.deepEqual([...html.matchAll(/data-slot="(\d)" aria-current="step"/g)].map(m => Number(m[1])), [songSlot]);
+    assert.ok(html.includes('Next · Track ' + (songSlot + 1)));
+  }
+});

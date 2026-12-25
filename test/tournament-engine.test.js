@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { mayAct } from '../lib/staff-access.js';
 import { ScoreRules } from '../lib/load-umd.js';
 import assert from 'node:assert/strict';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
@@ -707,4 +708,35 @@ test('stratified draw avoids previously played charts across matches and falls b
   // Only 7 eligible songs left -> still throws
   smallState.library.find((s) => s.id === tens[0].id).eligible = false;
   assert.throws(() => applyAction(smallState, { type: 'draw-match-pool', matchId: 'W-F', seed: 'fallback-7' }), /eight different/);
+});
+
+test('control can swap or rotate check-in numbers without moving player data', () => {
+  const state = seedPlayers(createDefaultArcaeaState(), 3);
+  const players = state.qualifier.players;
+  const assign = numbers => ({
+    type: 'set-check-in-numbers', expectedRevision: state.revision,
+    entries: numbers.map((checkInNo, i) => ({ playerId: players[i].id, checkInNo })).reverse(),
+  });
+  for (const numbers of [[2, 1, 3], [2, 3, 1], [8, 2, 105]]) {
+    const action = assign(numbers);
+    assert.ok(mayAct(state, 'control', action));
+    for (const role of ['host', 'scorekeeper']) assert.equal(mayAct(state, role, action), false);
+    const next = applyAction(state, action);
+    assert.deepEqual(next.qualifier.players, players.map((p, i) => ({ ...p, checkInNo: numbers[i] })));
+  }
+  for (const invalid of [1, 0, -1, 1.5, '4', null, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => applyAction(state, assign([1, 2, invalid])), /positive whole/);
+  }
+  const action = assign([2, 1, 3]);
+  assert.throws(() => applyAction(state, assign([2, 1])), /full roster/);
+  for (const id of ['unknown', players[0].id]) {
+    const bad = structuredClone(action);
+    bad.entries[0].playerId = id;
+    assert.throws(() => applyAction(state, bad), /player list/);
+  }
+  assert.throws(() => applyAction(state, { ...action, expectedRevision: undefined }), /full roster/);
+  assert.throws(() => applyAction(state, { ...action, expectedRevision: state.revision + 1 }), /changed/);
+  assert.deepEqual(players.map(p => p.checkInNo), [1, 2, 3]);
+  state.qualifier.drawnAt = 1;
+  assert.throws(() => applyAction(state, action), /locked/);
 });

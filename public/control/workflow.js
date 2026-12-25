@@ -27,10 +27,11 @@ function productionStep(state) {
     const slot = q.currentSongSlot;
     if (scene === 'qualifier-waiting') return cue('Start Match', 'qualifier-match');
     if (scene === 'qualifier-match') return cue('Check Scores', 'qualifier-processing');
-    if (scene === 'qualifier-processing' || scene === 'qualifier-standings') {
+    if (['qualifier-processing', 'qualifier-result', 'qualifier-standings'].includes(scene)) {
       if (group.players.some(p => !p.dq && p.scores[d.activeRound][slot] == null)) return { label:'Enter Track Scores', scores:true };
+      if (scene === 'qualifier-processing') return cue('Show Batch Track Result', 'qualifier-result');
       if (slot < 2) return cue(`Prepare Track ${slot + 2}`, 'qualifier-waiting', { songSlot: slot + 1 });
-      if (scene === 'qualifier-processing' && group.players.some(p => !p.dq) &&
+      if (scene === 'qualifier-result' && group.players.some(p => !p.dq) &&
           group.players.every(p => p.dq || p.scores[d.activeRound].every(Number.isFinite))) {
         return cue('Reveal Batch Standings', 'qualifier-standings', { standingsView: 'reveal' });
       }

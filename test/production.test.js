@@ -45,10 +45,14 @@ test('a roster paste retains player metadata, locks manual order and respects Pl
   s = advance(advance(advance(s)));
   assert.equal(s.scene, 'qualifier-processing');
   assert.equal(step(s).scores, true);
+  assert.throws(() => applyAction(s, {type:'set-scene',scene:'qualifier-result'}), /Enter all scores/);
   for (const p of buildOperatorState(s).derived.linkPlayGroups[0].players) {
     s = applyAction(s, { type:'record-qualifier-score', playerId:p.id, slot:0, score:0 });
   }
   assert.equal(s.scene, 'qualifier-processing');
+  s = advance(s);
+  assert.equal(s.scene, 'qualifier-result');
+  assert.equal(s.qualifier.currentSongSlot, 0);
   s = advance(s);
   assert.equal(s.scene, 'qualifier-waiting');
   assert.equal(s.qualifier.currentSongSlot, 1);
@@ -212,6 +216,9 @@ test('qualifier production cues a complete batch before calling the next group',
         s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9900000 + p.checkInNo });
       }
     }
+    s = advance(s);
+    assert.equal(s.scene, 'qualifier-result');
+    assert.equal(s.qualifier.currentSongSlot, 2);
     assert.equal(step(s).standingsView, 'reveal');
     s = advance(s);
     const board = buildPublicState(s).broadcast.standings;

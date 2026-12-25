@@ -273,6 +273,9 @@
 
   async function take(step) {
     if (busy || !step) return;
+    if (briefingPreview.active && step.scene !== 'rules-briefing') {
+      return showToast('Exit local preview before changing Program.', true);
+    }
     if (step.briefingMissingPlan) {
       return showToast('Confirm Plan A or Plan B before advancing past Overview.', true);
     }
@@ -370,6 +373,7 @@
     const players = group?.players || [];
     const board = state.broadcast?.standings;
     const playing = board?.startedAt != null;
+    const trackReady = players.length > 0 && players.every(p => p.dq || Number.isFinite(p.scores[d.activeRound][q.currentSongSlot]));
     const ready = players.some((p) => !p.dq) && players.every((p) => p.dq || p.scores[d.activeRound].every(Number.isFinite));
     const reveal = state.scene === 'qualifier-standings' ? board?.reveal : null;
     const sameGroupReveal = Boolean(reveal && reveal.groupIndex === q.currentGroupIndex && reveal.round === d.activeRound);
@@ -379,7 +383,7 @@
     const count = snapshotRows
       ? snapshotRows.length
       : (d.qualifierRankings?.[d.activeRound]?.rows || []).filter((r) => !board?.completedOnly || (!r.dq && r.songsPlayed === 3)).length;
-    return { board, playing, ready, reveal, sameGroupReveal, remaining, revealActive, count };
+    return { board, playing, trackReady, ready, reveal, sameGroupReveal, remaining, revealActive, count };
   }
 
   function bindStandingsControls(root, meta) {
@@ -448,6 +452,8 @@
 
     const tools = $('sceneQuickTools');
     tools.innerHTML = '';
+    $('btnAllScenes').disabled = isPreview;
+    if (isPreview) return;
     if (['qualifier-waiting', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match'].includes(state.scene)) {
       const active = Boolean(state.broadcast?.countdown?.active);
       tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown">3 · 2 · 1 Countdown</button>
@@ -891,6 +897,70 @@
     StudioMedia.bind(container, postAction, showToast);
   }
 
+  function editCheckInNumbers(focusId) {
+    const players = [...state.qualifier.players].sort((a, b) => a.checkInNo - b.checkInNo);
+    const expectedRevision = state.revision;
+    // Keep the draft outside the pane, which is rebuilt on every operator update.
+    const dialog = document.createElement('dialog');
+    dialog.className = 'checkin-editor';
+    dialog.setAttribute('aria-labelledby', 'checkinTitle');
+    dialog.innerHTML = `<form>
+      <h2 id="checkinTitle">Edit check-in numbers</h2>
+      <p>Change all numbers before saving. You can swap numbers between players.</p>
+      <div class="checkin-list">${players.map(p => `
+        <label><span>#${p.checkInNo}</span><strong>${esc(p.name)}</strong>
+          <input type="number" min="1" required value="${p.checkInNo}" aria-label="Number for ${esc(p.name)}">
+        </label>`).join('')}</div>
+      <p role="status"></p>
+      <div class="actions"><button type="button" class="btn">Cancel</button>
+        <button type="submit" class="btn primary">Save numbers</button></div>
+    </form>`;
+    const form = dialog.querySelector('form');
+    const fields = [...form.querySelectorAll('input')];
+    const message = form.querySelector('[role=status]');
+    const save = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[type=button]');
+    function validate() {
+      const values = fields.map(field => field.valueAsNumber);
+      const conflicts = [];
+      fields.forEach((field, i) => {
+        const n = values[i];
+        const invalid = !Number.isSafeInteger(n) || n < 1 || values.indexOf(n) !== values.lastIndexOf(n);
+        field.setAttribute('aria-invalid', String(invalid));
+        if (invalid) conflicts.push(players[i].name);
+      });
+      message.textContent = conflicts.length ? 'Use unique positive whole numbers for ' + conflicts.join(', ') : '';
+      save.disabled = conflicts.length > 0 || values.every((n, i) => n === players[i].checkInNo);
+    }
+    form.oninput = validate;
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      const entries = players.map((p, i) => ({ playerId: p.id, checkInNo: fields[i].valueAsNumber }));
+      save.disabled = cancel.disabled = true;
+      fields.forEach(field => field.readOnly = true);
+      try {
+        receive(await StudioStaff.post('control', 'set-check-in-numbers', { entries, expectedRevision }));
+        dialog.close();
+        showToast('Check-in numbers saved.');
+      } catch (error) {
+        message.textContent = error.message + (state.revision !== expectedRevision ? ' Cancel and reopen to review the latest roster.' : '');
+        cancel.disabled = false;
+        save.disabled = state.revision !== expectedRevision;
+        fields.forEach(field => field.readOnly = false);
+      }
+    };
+    dialog.oncancel = event => { if (cancel.disabled) event.preventDefault(); };
+    document.body.append(dialog);
+    validate();
+    dialog.showModal();
+    const field = fields[players.findIndex(p => p.id === focusId)] || fields[0];
+    field.focus();
+    field.select();
+  }
+
   function renderQualifierSetupView(container) {
     const q = state.qualifier;
     const d = state.derived || {};
@@ -907,6 +977,7 @@
         <div class="deck-card-head">
           <h3>Roster &amp; Draw (${players.length} Players)</h3>
           ${!rosterLocked && players.length ? `<div class="actions">
+            <button type="button" class="btn" id="editNumbers">Edit check-in numbers</button>
             <button type="button" class="btn primary" id="btnDrawQualifier">Randomize call order</button>
             <button type="button" class="btn" id="keepNumbers">Use check-in order</button>
           </div>` : ''}
@@ -953,7 +1024,7 @@
         <div class="table-wrap"><table class="studio-table">
           <thead><tr><th>#</th><th>Player</th><th>PTT</th><th>Actions</th></tr></thead>
           <tbody>${players.map((p) => `<tr>
-            <td>${rosterLocked ? p.checkInNo : `<input type="number" class="number-field" min="1" value="${p.checkInNo}" aria-label="Number for ${esc(p.name)}" data-number="${esc(p.id)}">`}</td>
+            <td>${rosterLocked ? p.checkInNo : `<button type="button" class="btn number-field" data-number="${esc(p.id)}" aria-label="Edit number for ${esc(p.name)}">#${p.checkInNo}</button>`}</td>
             <td><strong>${esc(p.name)}</strong>${p.uid ? ` <small>${esc(p.uid)}</small>` : ''}</td>
             <td>${Number(p.ptt).toFixed(2)}</td>
             <td>${!rosterLocked ? `<button type="button" class="btn danger" data-del-player="${esc(p.id)}">Remove</button>` : '<span style="color:var(--studio-muted);">Locked</span>'}</td>
@@ -1002,13 +1073,8 @@
     container.querySelectorAll('[data-del-player]').forEach((b) => {
       b.addEventListener('click', () => postAction('delete-player', { id: b.dataset.delPlayer }));
     });
-    container.querySelectorAll('[data-number]').forEach((el) => {
-      el.onchange = async () => {
-        const original = playerById(el.dataset.number);
-        const player = { ...original, checkInNo: Number(el.value) };
-        if (!await postAction('upsert-player', { player })) el.value = original.checkInNo;
-      };
-    });
+    container.querySelector('#editNumbers')?.addEventListener('click', () => editCheckInNumbers());
+    container.querySelectorAll('[data-number]').forEach(el => el.onclick = () => editCheckInNumbers(el.dataset.number));
   }
 
   function renderQualifierLiveView(container) {
@@ -1079,6 +1145,7 @@
           </div>
         </div>
         <div class="actions">
+          <button type="button" class="btn" data-cue="qualifier-result"${meta.trackReady ? '' : ' disabled'}>Batch Track Result</button>
           <button type="button" class="btn" data-cue="qualifier-standings">Live Standings</button>
           <button type="button" class="btn primary" data-rank-view="reveal"${meta.ready ? '' : ' disabled'}>${meta.sameGroupReveal ? 'Replay Batch' : 'Reveal Batch'}</button>
           ${meta.reveal ? '<button type="button" class="btn" data-rank-view="skip">Skip Reveal</button>' : ''}
@@ -1353,20 +1420,35 @@
 
     const board = $('selectionBoard');
     const sig = JSON.stringify([
-      state.eventId, m.id, m.players, m.status, m.songSelection, m.scores,
+      state.eventId, m.id, m.players, m.status, m.songSelection, m.scores, m.judgements,
+      state.tournament.currentMatchId, state.tournament.currentSongSlot,
+      m.players.map(id => playerById(id)?.checkInNo),
       m.tiebreaks.length, m.hasRevealVideo, state.scene, state.vote?.phase,
-      state.library.map((s) => [s.id, s.title, s.difficulty, s.level, s.plus]),
+      state.library.map((s) => [s.id, s.title, s.difficulty, s.level, s.plus, s.eligible]),
       state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt,
       state.broadcast.media?.reveals?.map((c) => c.songId),
     ]);
     if (sig !== selectionSig || m.id !== lastMatchIdForSelection || !board.firstElementChild) {
       selectionSig = sig;
       lastMatchIdForSelection = m.id;
-      const revision = state.revision;
       board.innerHTML = StudioSongSelection.render(state, m, 'control');
-      StudioSongSelection.bind(board, m, (type, payload) =>
-        postAction(type, { ...payload, expectedRevision: revision }));
+      // Roulette updates advance the revision without replacing this board.
+      const rendered = board.firstElementChild;
+      StudioSongSelection.bind(board, m, (type, payload) => {
+        if (board.firstElementChild !== rendered || $('deckSelection').hidden) return;
+        return postAction(type, { ...payload, expectedRevision: state.revision });
+      });
     }
+  }
+
+  function updateScoreNote() {
+    const note = $('deckScoresNote');
+    const onAirSlot = state.stage === 'qualifier' ? state.qualifier.currentSongSlot : state.tournament.currentSongSlot;
+    const trackSelect = $('deckScores').querySelector('[data-track]');
+    const localSlot = trackSelect ? Number(trackSelect.value) : onAirSlot;
+    note.textContent = localSlot !== onAirSlot
+      ? `Reviewing Track ${localSlot + 1} locally (On-air remains Track ${onAirSlot + 1}).`
+      : '';
   }
 
   function renderDeck() {
@@ -1383,14 +1465,8 @@
     selWrap.hidden = view !== 'selection';
 
     if (view === 'scores') {
-      const note = $('deckScoresNote');
-      const onAirSlot = state.stage === 'qualifier' ? state.qualifier.currentSongSlot : state.tournament.currentSongSlot;
-      const trackSelect = $('deckScores').querySelector('[data-track]');
-      const localSlot = trackSelect ? Number(trackSelect.value) : onAirSlot;
-      note.textContent = localSlot !== onAirSlot
-        ? `Reviewing Track ${localSlot + 1} locally (On-air remains Track ${onAirSlot + 1}).`
-        : '';
       StudioScores.mount($('deckScores'), state, postAction, showToast);
+      updateScoreNote();
       return;
     }
 
@@ -1751,11 +1827,7 @@
 
   $('deckScores')?.addEventListener('change', (e) => {
     if (!state || !e.target.matches?.('[data-track]')) return;
-    const onAirSlot = state.stage === 'qualifier' ? state.qualifier.currentSongSlot : state.tournament.currentSongSlot;
-    const localSlot = Number(e.target.value);
-    $('deckScoresNote').textContent = localSlot !== onAirSlot
-      ? `Reviewing Track ${localSlot + 1} locally (On-air remains Track ${onAirSlot + 1}).`
-      : '';
+    updateScoreNote();
   });
 
   window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);

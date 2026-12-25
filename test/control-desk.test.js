@@ -86,15 +86,23 @@ test('workflow productionStep returns clean English cues across Opening, Briefin
   assert.equal(step(q).label, 'Enter Track Scores');
   assert.equal(step(q).scores, true);
   const groups = buildOperatorState(q).derived.linkPlayGroups;
-  for (const p of groups[0].players) {
-    q = applyAction(q, { type: 'record-qualifier-score', playerId: p.id, slot: 0, score: 9800000 });
-  }
-  assert.equal(step(q).label, 'Prepare Track 2');
-  for (const slot of [1, 2]) {
-    q = applyAction(q, { type: 'set-qualifier-group', songSlot: slot });
+  for (const slot of [0, 1, 2]) {
+    if (slot > 0) {
+      assert.equal(step(q).label, 'Prepare Track ' + (slot + 1));
+      for (const scene of ['qualifier-waiting', 'qualifier-match', 'qualifier-processing']) {
+        assert.equal(step(q).scene, scene);
+        q = applyAction(q, { type: 'take-cue', ...step(q) });
+      }
+    }
+    assert.equal(q.qualifier.currentSongSlot, slot);
     for (const p of groups[0].players) {
+      assert.equal(step(q).scores, true);
       q = applyAction(q, { type: 'record-qualifier-score', playerId: p.id, slot, score: 9800000 });
     }
+    assert.equal(step(q).label, 'Show Batch Track Result');
+    assert.equal(step(q).scene, 'qualifier-result');
+    q = applyAction(q, { type: 'take-cue', ...step(q) });
+    assert.equal(q.qualifier.currentSongSlot, slot);
   }
   assert.equal(step(q).label, 'Reveal Batch Standings');
   q = applyAction(q, { type: 'take-cue', scene: 'qualifier-standings', standingsView: 'reveal' });
@@ -125,4 +133,48 @@ test('workflow productionStep returns clean English cues across Opening, Briefin
   gfDone.scores = [[9900000, 9900000, 9900000], [9800000, 9800000, 9800000]];
   gfDone.status = 'completed';
   assert.equal(step(gf).label, 'Show Final Standings');
+});
+
+test('roulette keeps the selection board usable but a replaced board cannot submit', () => {
+  const source = readRepo('public/control/control.js');
+  const pane = source.slice(source.indexOf('  function renderSelectionPane('), source.indexOf('  function updateScoreNote('));
+  const matchId = 'W-R1-M2';
+  let state = createRehearsalDemoState();
+  const send = (type, payload) => {
+    state = applyAction(state, { type, payload });
+    state.revision++;
+    ctx.state = buildOperatorState(state);
+  };
+  const elements = {
+    selectionBar: { querySelector: () => null }, selectionBoard: { set innerHTML(value) { this.firstElementChild = {}; } }, deckSelection: {},
+    voteDesk: { replaceChildren() {} },
+  };
+  let submit;
+  const ctx = {
+    $: id => elements[id], postAction: send,
+    currentMatch: () => ctx.state.tournament.matches.find(m => m.id === matchId),
+    playerById: id => ctx.state.qualifier.players.find(p => p.id === id),
+    StudioSongSelection: {
+      render: () => '',
+      bind(board, match, post) { submit = post; },
+    },
+  };
+  const render = vm.runInNewContext('let selectionSig, lastMatchIdForSelection;\n' + pane + '\nrenderSelectionPane', ctx);
+  send('take-cue', { scene: 'song-selection', matchId });
+  send('draw-match-pool', { matchId });
+  render();
+  const original = submit;
+  for (const action of ['trigger-roulette', 'clear-roulette']) {
+    send(action, {});
+    render();
+    assert.equal(submit, original);
+  }
+  const p1Ban = ctx.currentMatch().songSelection.drawnPool[0];
+  original('ban-pick-action', { matchId, p1Ban });
+  assert.equal(ctx.currentMatch().songSelection.p1Ban, p1Ban);
+  render();
+  assert.notEqual(submit, original);
+  const revision = state.revision;
+  original('ban-pick-action', { matchId, p2Ban: null });
+  assert.equal(state.revision, revision);
 });
