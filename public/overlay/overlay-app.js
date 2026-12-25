@@ -1450,7 +1450,16 @@
     for (const timer of soundTimers) clearTimeout(timer);
     soundTimers.length = 0;
     transition.abort();
+    shutter.className = '';
     closeStream();
+    // A back/forward cache restore can receive the same revision. Treat it
+    // as a fresh mount so stopped timers restart without replaying a shutter.
+    currentState = renderedScene = targetScene = null;
+    renderedHtml = '';
+    bracketCue = resultCue = lastBriefingChapter = null;
+    snapVote = true;
+    clockCalibrated = false;
+    viewport.replaceChildren();
   });
   window.addEventListener('pageshow', () => {
     reconnectStream();
@@ -1458,7 +1467,7 @@
 
   // Embedded previews leave a free HTTP/1.1 connection for the operator's commands.
   if (query.get('preview') === '1' && window.parent !== window) {
-    let inFlight = false;
+    let inFlight = null;
     let requested = false;
     let stopped = false;
     function scheduleNext() {
@@ -1473,24 +1482,31 @@
     async function refresh() {
       if (stopped || document.hidden) return;
       if (inFlight) { requested = true; return; }
-      inFlight = true;
+      const request = new AbortController();
+      inFlight = request;
       clearTimeout(previewTimer);
       try {
-        const response = await fetch('/api/public-state', { signal: AbortSignal.timeout(4000) });
+        const response = await fetch('/api/public-state', { signal: AbortSignal.any([request.signal, AbortSignal.timeout(4000)]) });
         if (!response.ok) throw new Error('State unavailable');
         const st = await response.json();
+        if (inFlight !== request) return;
         if (canvas.classList.contains('is-offline')) snapVote = true;
         if (pinnedScene === 'song-vote' || st.scene === 'song-vote' || st.revision !== currentState?.revision || canvas.classList.contains('is-offline')) applyState(st);
       } catch {
-        canvas.classList.add('is-offline');
+        if (inFlight === request) canvas.classList.add('is-offline');
       } finally {
-        inFlight = false;
-        scheduleNext();
-        requested = false;
+        if (inFlight === request) {
+          inFlight = null;
+          scheduleNext();
+          requested = false;
+        }
       }
     }
     closeStream = () => {
       stopped = true;
+      inFlight?.abort();
+      inFlight = null;
+      requested = false;
       clearTimeout(previewTimer);
     };
     reconnectStream = () => {

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -45,22 +44,29 @@ test('SSE sends named ping events and evicts slow clients exceeding backpressure
   }
   assert.ok(Number.isFinite(sawPing.serverNow));
 
-  // Connect a raw TCP client that stops reading so server writableLength exceeds maxSseBufferBytes.
-  const raw = net.connect(port, '127.0.0.1');
-  t.after(() => raw.destroy());
-  await once(raw, 'connect');
-  raw.write('GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n');
-  raw.pause();
-  await new Promise((r) => setTimeout(r, 80));
-  const healthBefore = await (await fetch(base + '/api/health')).json();
-  assert.ok(healthBefore.clients >= 2);
-  let healthAfter = healthBefore;
-  for (let i = 0; i < 40 && healthAfter.clients > 1; i++) {
-    app.store.mutate((s) => { s.event.title = 'Backpressure test ' + i + ' ' + 'x'.repeat(256); });
-    await new Promise((r) => setTimeout(r, 15));
-    healthAfter = await (await fetch(base + '/api/health')).json();
+  // Keep both HTTP streams real. Only the queued byte count is synthetic:
+  // stopping reads on the client doesn't deterministically fill the kernel buffer.
+  let slow;
+  app.prependListener('request', (req, res) => {
+    if (req.url === '/api/events?slow') slow = res;
+  });
+  const second = await fetch(base + '/api/events?slow', { signal: abort.signal });
+  assert.equal(second.status, 200);
+  const clients = async () => (await (await fetch(base + '/api/health')).json()).clients;
+  assert.equal(await clients(), 2);
+  let queued = 1024;
+  Object.defineProperty(slow, 'writableLength', { get: () => queued });
+  app.store.mutate(s => { s.event.title = 'At limit'; });
+  assert.equal(await clients(), 2);
+  queued++;
+  app.store.mutate(s => { s.event.title = 'Healthy stream still connected'; });
+  assert.ok(slow.destroyed);
+  assert.equal(await clients(), 1);
+  while (!buffer.includes('Healthy stream still connected')) {
+    const { value, done } = await reader.read();
+    assert.equal(done, false, 'Healthy SSE client was evicted');
+    buffer += decoder.decode(value, { stream: true });
   }
-  assert.equal(healthAfter.clients, 1);
   abort.abort();
 });
 
@@ -255,12 +261,31 @@ test('media expiry guard ignores stale cue and pruneUnusedMedia preserves refere
     now: () => Date.now(),
     publicDir: path.resolve('public'),
     orphanGraceMs: 10 * 60 * 1000,
-    keepBackupMedia: 5,
   });
   t.after(() => media.close());
-  await media.pruneUnusedMedia();
+  for (let i = 0; i < 22; i++) store.mutate(s => { s.event.title = 'Round ' + i; });
+  assert.ok(store.listBackups().findIndex(b => b.revision === 1) >= 20);
+  const quarantine = await media.pruneUnusedMedia();
   const remaining = fs.readdirSync(mediaDir).sort();
   assert.deepEqual(remaining, [idLive, idBackup, idFresh]);
+
+  assert.equal(fs.readFileSync(path.join(quarantine, idOrphan), 'utf8'), 'stub');
+
+  // Rebinding a previously unused clip during the asynchronous scan cancels the move.
+  const rebound = '55555555-5555-5555-5555-555555555555.webm';
+  const file = path.join(mediaDir, rebound);
+  fs.writeFileSync(file, 'rebound');
+  fs.utimesSync(file, oldTime, oldTime);
+  const scan = media.pruneUnusedMedia();
+  store.mutate(s => applyAction(s, { type: 'set-media', key: 'intermission', path: '/media/' + rebound, duration: 5 }));
+  await scan;
+  assert.equal(fs.readFileSync(file, 'utf8'), 'rebound');
+
+  const unreadable = path.join(dataDir, 'backups', 'state-000000-1.json');
+  fs.writeFileSync(unreadable, '{');
+  fs.utimesSync(path.join(mediaDir, idFresh), oldTime, oldTime);
+  await assert.rejects(media.pruneUnusedMedia(), SyntaxError);
+  assert.ok(fs.existsSync(path.join(mediaDir, idFresh)));
 
   // Verify stale cue expiry timer cannot delete a replaced cue.
   const cueStore = createTournamentStore({ dataDir: null });
@@ -343,4 +368,39 @@ test('standby recovers copy opacity if a transition aborts before open', () => {
   ctx.StandbyScene.sync(root, { event: { title: 'Test' }, broadcast: {} }, false, { cfg: { reducedMotion: true }, replaced: false, covered: false });
   assert.equal(copyStyle.has('opacity'), false);
   assert.equal(copyStyle.has('transform'), false);
+});
+
+test('restoring the embedded overlay clears a closing shutter and ignores the old preview request', async () => {
+  const src = fs.readFileSync(new URL('../public/overlay/overlay-app.js', import.meta.url), 'utf8');
+  const events = {};
+  const pending = [];
+  const rendered = [];
+  const noop = () => {};
+  const ctx = {
+    window: { parent: {}, addEventListener(name, fn) { events[name] = fn; } },
+    document: { hidden: false, addEventListener: noop },
+    query: new URLSearchParams('preview=1'), AbortController, AbortSignal,
+    fetch: (_, { signal }) => new Promise(resolve => pending.push({ signal, resolve })),
+    setTimeout: noop, clearTimeout: noop, previewTimer: null, countdownTimer: null, rouletteTimer: null,
+    soundTimers: [], stopStandingsMotion: noop, stopWaitingMotion: noop, stopLobbyMotion: noop, stopBriefingMotion: noop,
+    shutter: { className: 'doors' }, transition: { abort: noop },
+    viewport: { replaceChildren: noop }, canvas: { classList: { contains: () => false } },
+    currentState: { revision: 7 }, renderedScene: 'start', targetScene: 'intermission',
+    renderedHtml: 'old', pinnedScene: null, snapVote: false, clockCalibrated: true,
+    bracketCue: null, resultCue: null, lastBriefingChapter: null,
+    applyState(st) { rendered.push(st.scene); },
+  };
+  const start = src.indexOf("  window.addEventListener('pagehide'");
+  const end = src.indexOf('    const WATCHDOG_MS', start);
+  vm.runInNewContext(src.slice(start, end) + '}', ctx);
+  events.pagehide();
+  assert.equal(ctx.shutter.className, '');
+  assert.ok(pending[0].signal.aborted);
+  events.pageshow();
+  assert.equal(pending.length, 2);
+  for (const [index, scene] of [[1, 'intermission'], [0, 'start']]) {
+    pending[index].resolve({ ok: true, json: async () => ({ revision: 7, scene }) });
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(rendered, ['intermission']);
 });
