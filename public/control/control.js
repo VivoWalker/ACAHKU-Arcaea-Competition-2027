@@ -26,12 +26,24 @@
   let editingSongId = null;
   let busy = false;
   let clockOffset = 0;
+  let clockCalibrated = false;
   let standingsTimer = 0;
   let selectionSig = '';
   let drawerSig = '';
   let lastMatchIdForSelection = '';
 
   const serverNow = () => Date.now() + clockOffset;
+
+  function updateClockOffset(nextServerNow) {
+    if (!Number.isFinite(nextServerNow)) return;
+    const sample = nextServerNow - Date.now();
+    if (!clockCalibrated || Math.abs(sample - clockOffset) > 2000) {
+      clockOffset = sample;
+      clockCalibrated = true;
+      return;
+    }
+    clockOffset += (sample - clockOffset) * (sample > clockOffset ? 0.5 : 0.1);
+  }
 
   let briefingPreview = {
     active: false,
@@ -104,7 +116,7 @@
 
   function updateWaitLabels() {
     for (const label of document.querySelectorAll('[data-wait-until]')) {
-      const seconds = Math.max(0, Math.ceil((Number(label.dataset.waitUntil) - Date.now()) / 1000));
+      const seconds = Math.max(0, Math.ceil((Number(label.dataset.waitUntil) - serverNow()) / 1000));
       label.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
     }
     for (const label of document.querySelectorAll('[data-standby-until]')) {
@@ -1686,8 +1698,12 @@
     $('drawerSetup').hidden = openDrawer !== 'setup';
     $('drawerBackdrop').hidden = !openDrawer;
     if (!openDrawer) return;
-    const sig = `${openDrawer}:${setupSubTab}:${state.revision}:${editingSongId || ''}`;
-    if (sig === drawerSig) return;
+    const stableBackups = openDrawer === 'setup' && setupSubTab === 'backups';
+    const sig = stableBackups ? 'setup:backups' : `${openDrawer}:${setupSubTab}:${state.revision}:${editingSongId || ''}`;
+    if (sig === drawerSig) {
+      if (stableBackups) StudioRecovery.bind($('setupBody'), showToast, state);
+      return;
+    }
     drawerSig = sig;
     if (openDrawer === 'obs') renderObsDrawer();
     else if (openDrawer === 'referee') renderRefereeDrawer();
@@ -1786,6 +1802,9 @@
     if (state && next.revision === state.revision) {
       state.vote = next.vote;
       if (!$('deckSelection').hidden && currentMatch()?.isGrandFinal) window.voteDesk($('voteDesk'), state, 'control');
+      if (!briefingPreview.active) {
+        $('livePreviewFrame')?.contentWindow?.postMessage('refresh-program', location.origin);
+      }
       return;
     }
     if (state && next.revision <= state.revision) return;
@@ -1796,7 +1815,7 @@
       drafts.clear();
       selectionSig = '';
     }
-    clockOffset = (next.serverNow || Date.now()) - Date.now();
+    updateClockOffset(next.serverNow);
     state = next;
     if (sceneChanged && !briefingPreview.active) deckOverride = null;
     if (enteringProgramBriefing && briefingPreview.active) {

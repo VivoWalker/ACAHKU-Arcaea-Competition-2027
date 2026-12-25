@@ -10,6 +10,7 @@
   const saving = new Set();
   let localSlot;
   let lastContext;
+  let lastEventId = null;
 
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -169,6 +170,8 @@
   }
 
   function mount(root, state, post, toast, mode = state.stage === 'qualifier' ? 'qualifier' : 'de') {
+    if (lastEventId !== null && lastEventId !== state.eventId) drafts.clear();
+    lastEventId = state.eventId;
     const model = sheet(state, mode);
     const signature = JSON.stringify(model);
     if (root.scoreSignature === signature && root.childElementCount) return;

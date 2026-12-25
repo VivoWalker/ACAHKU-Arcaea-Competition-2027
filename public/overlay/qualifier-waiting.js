@@ -314,6 +314,10 @@
       }
 
       const rowHeight = roll.firstElementChild?.offsetHeight || STANDINGS_ROW_H_FALLBACK;
+      let lastTransform = '';
+      let lastOpacity = '';
+      let lastScrolling = null;
+      let lastFadePx = null;
       const tick = () => {
         scrollFrame = 0;
         scrollTimer = 0;
@@ -321,21 +325,49 @@
         const clock = R.waitingStandingsScroll(startedAt, model.rows.length, ctx.now());
         if (reduced) {
           lastOffset = clock.reducedOffset;
-          roll.style.transform = `translate3d(0,${(-clock.reducedOffset * rowHeight).toFixed(2)}px,0)`;
-          roll.style.opacity = '1';
-          win.classList.remove('is-scrolling');
-          win.style.setProperty('--fade', '0px');
+          const tf = `translate3d(0,${(-clock.reducedOffset * rowHeight).toFixed(2)}px,0)`;
+          if (tf !== lastTransform) {
+            lastTransform = tf;
+            roll.style.transform = tf;
+          }
+          if (lastOpacity !== '1') {
+            lastOpacity = '1';
+            roll.style.opacity = '1';
+          }
+          if (lastScrolling !== false) {
+            lastScrolling = false;
+            win.classList.remove('is-scrolling');
+          }
+          if (lastFadePx !== 0) {
+            lastFadePx = 0;
+            win.style.setProperty('--fade', '0px');
+          }
           const waitMs = Math.max(16, Math.ceil((clock.reducedNextChangeIn ?? 3500) / speed));
           scrollTimer = setTimeout(() => { scrollFrame = requestAnimationFrame(tick); }, waitMs);
           return;
         }
 
         lastOffset = clock.offset;
-        roll.style.transform = `translate3d(0,${(-clock.offset * rowHeight).toFixed(2)}px,0)`;
-        roll.style.opacity = clock.opacity.toFixed(4);
-        const fadePx = clock.maskFade * rowHeight * 0.85;
-        win.classList.toggle('is-scrolling', fadePx > 0.25);
-        win.style.setProperty('--fade', fadePx.toFixed(2) + 'px');
+        const tf = `translate3d(0,${(-clock.offset * rowHeight).toFixed(2)}px,0)`;
+        if (tf !== lastTransform) {
+          lastTransform = tf;
+          roll.style.transform = tf;
+        }
+        const op = clock.opacity.toFixed(4);
+        if (op !== lastOpacity) {
+          lastOpacity = op;
+          roll.style.opacity = op;
+        }
+        const fadePx = Math.round(clock.maskFade * rowHeight * 0.85 * 2) / 2;
+        const isScrolling = fadePx > 0.25;
+        if (isScrolling !== lastScrolling) {
+          lastScrolling = isScrolling;
+          win.classList.toggle('is-scrolling', isScrolling);
+        }
+        if (fadePx !== lastFadePx) {
+          lastFadePx = fadePx;
+          win.style.setProperty('--fade', fadePx + 'px');
+        }
 
         if ((clock.phase === 'hold-start' || clock.phase === 'hold-end') && clock.nextChangeIn > 48) {
           const delay = Math.max(16, Math.floor((clock.nextChangeIn - 32) / speed));
