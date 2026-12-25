@@ -246,10 +246,18 @@
       ? canvasEl.getContext('webgl', { alpha: true, premultipliedAlpha: true })
       : null;
     let program = null;
+    let vs = null;
+    let fs = null;
+    let buf = null;
     let uResLoc = null;
     let uProgLoc = null;
     let ctx2d = null;
     let rafId = null;
+    const onContextLost = (event) => {
+      event.preventDefault();
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      rafId = null;
+    };
 
     if (gl) {
       const vsrc = 'attribute vec2 a_pos; varying vec2 v_uv; void main(){ v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }';
@@ -283,15 +291,15 @@
         return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null;
       }
 
-      const vs = compile(gl.VERTEX_SHADER, vsrc);
-      const fs = compile(gl.FRAGMENT_SHADER, fsrc);
+      vs = compile(gl.VERTEX_SHADER, vsrc);
+      fs = compile(gl.FRAGMENT_SHADER, fsrc);
       if (vs && fs) {
         program = gl.createProgram();
         gl.attachShader(program, vs);
         gl.attachShader(program, fs);
         gl.linkProgram(program);
         gl.useProgram(program);
-        const buf = gl.createBuffer();
+        buf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
         const loc = gl.getAttribLocation(program, 'a_pos');
@@ -299,6 +307,7 @@
         gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
         uResLoc = gl.getUniformLocation(program, 'u_resolution');
         uProgLoc = gl.getUniformLocation(program, 'u_progress');
+        canvasEl.addEventListener?.('webglcontextlost', onContextLost);
       }
     } else if (typeof canvasEl.getContext === 'function') {
       ctx2d = canvasEl.getContext('2d');
@@ -355,7 +364,19 @@
     function destroy() {
       if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
       rafId = null;
-      setProgress(-1.2);
+      canvasEl.removeEventListener?.('webglcontextlost', onContextLost);
+      if (gl) {
+        if (!gl.isContextLost?.()) {
+          setProgress(-1.2);
+          if (buf) gl.deleteBuffer(buf);
+          if (program) gl.deleteProgram(program);
+          if (vs) gl.deleteShader(vs);
+          if (fs) gl.deleteShader(fs);
+        }
+        buf = program = vs = fs = null;
+      } else {
+        setProgress(-1.2);
+      }
     }
 
     return { play, setProgress, destroy, isWebGL: !!gl };

@@ -38,6 +38,10 @@ const MIME_TYPES = new Map([
   ['.woff2', 'font/woff2'],
 ]);
 
+const IMMUTABLE_ASSET_EXTS = new Set([
+  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.woff', '.woff2', '.ttf', '.otf',
+]);
+
 const ROUTE_ALIASES = new Map([
   ['/', 'index.html'],
   ['/overlay', 'overlay.html'],
@@ -130,20 +134,40 @@ export function createApp(options = {}) {
   const pins = options.pins ?? codes;
   const attempts = new Map();
   const now = options.now ?? Date.now;
+  const heartbeatMs = options.heartbeatMs ?? 15_000;
+  const maxSseBufferBytes = options.maxSseBufferBytes ?? 1024 * 1024;
 
   const voting = createPoller(store, publish, { now, simulation:process.env.VOTE_SIMULATION === '1', ...options.voting });
-  const deadline = setInterval(() => {
-    voting.tick().catch(() => console.error('Unable to save voting deadline.'));
-  }, 200).unref();
-  const media = createMediaServer({ store, codes, now, publicDir: PUBLIC_DIR });
+  let voteTimer = null;
+  function syncVoteTicker(s = store.getState()) {
+    const active = ['Open', 'Verifying'].includes(s?.vote?.phase);
+    if (active && !voteTimer) {
+      voteTimer = setInterval(() => {
+        voting.tick().catch(() => console.error('Unable to save voting deadline.'));
+      }, 200);
+      voteTimer.unref?.();
+    } else if (!active && voteTimer) {
+      clearInterval(voteTimer);
+      voteTimer = null;
+    }
+  }
+  syncVoteTicker();
+  const media = createMediaServer({ store, codes, now, publicDir: PUBLIC_DIR, ...options.media });
   const sseClients = new Set();
+  const baseSnapshotCache = new Map();
   let absenceTimer;
 
   function snapshot(state, role) {
-    const output = role === 'control' ? buildOperatorState(state) :
-      buildPublicState(state, { hostMatchId: role === 'host' ? state.tournament.currentMatchId : undefined });
-    output.vote = voting.snapshot(state,role);
-    return output;
+    const hostMatchId = role === 'host' ? state.tournament.currentMatchId : undefined;
+    const cached = baseSnapshotCache.get(role);
+    let base;
+    if (cached && cached.state === state && cached.revision === state.revision && cached.hostMatchId === hostMatchId) {
+      base = cached.base;
+    } else {
+      base = role === 'control' ? buildOperatorState(state) : buildPublicState(state, { hostMatchId });
+      baseSnapshotCache.set(role, { state, revision: state.revision, hostMatchId, base });
+    }
+    return { ...base, vote: voting.snapshot(state, role), serverNow: now() };
   }
 
   function refreshAbsences(at) {
@@ -168,35 +192,55 @@ export function createApp(options = {}) {
     }, Math.min(2_147_483_647, Math.max(retryDelay, earliest - now()))).unref();
   }
 
+  function dropClient(client) {
+    if (!sseClients.delete(client)) return;
+    try {
+      if (!client.res.destroyed && !client.res.writableEnded) client.res.destroy();
+    } catch {
+      // Ignore socket close errors
+    }
+  }
+
+  function writeSse(client, chunk) {
+    if (client.res.destroyed || client.res.writableEnded || client.res.socket?.destroyed ||
+        client.res.writableLength > maxSseBufferBytes) {
+      dropClient(client);
+      return false;
+    }
+    try {
+      client.res.write(chunk);
+      return true;
+    } catch {
+      dropClient(client);
+      return false;
+    }
+  }
+
   function publish(nextState) {
     if (sseClients.size === 0) return;
     const frames = new Map();
     for (const client of sseClients) {
-      try {
-        if (!frames.has(client.role)) {
-          frames.set(client.role, `event: state\ndata: ${JSON.stringify(snapshot(nextState, client.role))}\n\n`);
-        }
-        client.res.write(frames.get(client.role));
-      } catch {
-        // Ignore write failures on closing sockets
+      if (!frames.has(client.role)) {
+        frames.set(client.role, `event: state\ndata: ${JSON.stringify(snapshot(nextState, client.role))}\n\n`);
       }
+      writeSse(client, frames.get(client.role));
     }
   }
   const unsubscribe = store.subscribe(nextState => {
+    baseSnapshotCache.clear();
+    syncVoteTicker(nextState);
     scheduleAbsences(nextState);
     publish(nextState);
   });
   scheduleAbsences(store.getState());
 
   const heartbeatTimer = setInterval(() => {
+    if (sseClients.size === 0) return;
+    const ping = `event: ping\ndata: ${JSON.stringify({ serverNow: now() })}\n\n`;
     for (const client of sseClients) {
-      try {
-        client.res.write(': ping\n\n');
-      } catch {
-        // Ignore
-      }
+      writeSse(client, ping);
     }
-  }, 15000);
+  }, heartbeatMs);
   if (typeof heartbeatTimer.unref === 'function') heartbeatTimer.unref();
 
   const server = createServer(async (request, response) => {
@@ -232,10 +276,18 @@ export function createApp(options = {}) {
       try {
         const body = await readJsonBody(request);
         const address = request.socket.remoteAddress;
-        const failures = (attempts.get(address) || []).filter(at => now() - at < 60_000);
+        const currentAt = now();
+        if (attempts.size > 64) {
+          for (const [ip, list] of attempts) {
+            const active = list.filter(at => currentAt - at < 60_000);
+            if (active.length) attempts.set(ip, active);
+            else attempts.delete(ip);
+          }
+        }
+        const failures = (attempts.get(address) || []).filter(at => currentAt - at < 60_000);
         if (failures.length >= 10) return sendJson(response, 429, { error: 'Too many attempts. Try again in one minute.' });
         if (!codeMatches(pins, role, body?.code)) {
-          attempts.set(address, [...failures, now()]);
+          attempts.set(address, [...failures, currentAt]);
           return sendJson(response, 401, { error: 'Enter the pairing code for this role.' });
         }
         attempts.delete(address);
@@ -293,12 +345,15 @@ export function createApp(options = {}) {
       const client = { res: response, role: staff ? role : 'public' };
       sseClients.add(client);
 
-      const initialPayload = snapshot(store.getState(), client.role);
-      response.write(`event: state\ndata: ${JSON.stringify(initialPayload)}\n\n`);
-
-      request.on('close', () => {
+      const cleanup = () => {
         sseClients.delete(client);
-      });
+      };
+      request.on('close', cleanup);
+      response.on('close', cleanup);
+      response.on('error', cleanup);
+
+      const initialPayload = snapshot(store.getState(), client.role);
+      writeSse(client, `event: state\ndata: ${JSON.stringify(initialPayload)}\n\n`);
       return;
     }
 
@@ -327,6 +382,7 @@ export function createApp(options = {}) {
         const nextState = body.type.startsWith('vote-')
           ? await voting.action(role,body.type,payload)
           : store.mutate((draft) => applyAction(draft, body, { now: at }));
+        syncVoteTicker(nextState);
         sendJson(response, 200, { ok: true, state: snapshot(nextState, role) });
       } catch (err) {
         sendJson(response, 400, { ok: false, error: err?.message || 'Action failed.' });
@@ -357,9 +413,33 @@ export function createApp(options = {}) {
       }
       const ext = path.extname(filePath).toLowerCase();
       const contentType = MIME_TYPES.get(ext) || 'application/octet-stream';
-      const cacheControl = ext === '.html'
+      const isHtml = ext === '.html';
+      const cacheControl = isHtml
         ? 'no-store'
-        : 'public, max-age=0, must-revalidate';
+        : IMMUTABLE_ASSET_EXTS.has(ext)
+          ? 'public, max-age=3600'
+          : 'public, max-age=0, must-revalidate';
+      if (!isHtml) {
+        const etag = `W/"${fileStat.size.toString(16)}-${Math.trunc(fileStat.mtimeMs).toString(16)}"`;
+        const lastModified = fileStat.mtime.toUTCString();
+        if (request.headers['if-none-match'] === etag) {
+          response.writeHead(304, {
+            'Cache-Control': cacheControl,
+            ETag: etag,
+            'Last-Modified': lastModified,
+          }).end();
+          return;
+        }
+        const content = await readFile(filePath);
+        response.writeHead(200, {
+          'Content-Type': contentType,
+          'Cache-Control': cacheControl,
+          ETag: etag,
+          'Last-Modified': lastModified,
+        });
+        response.end(request.method === 'HEAD' ? undefined : content);
+        return;
+      }
       const content = await readFile(filePath);
       response.writeHead(200, {
         'Content-Type': contentType,
@@ -375,10 +455,14 @@ export function createApp(options = {}) {
     }
   });
 
+  server.requestTimeout = 30 * 60 * 1000;
+  server.headersTimeout = 60 * 1000;
+
   const origClose = server.close.bind(server);
   server.close = (cb) => {
     voting.close();
-    clearInterval(deadline);
+    clearInterval(voteTimer);
+    voteTimer = null;
     media.close();
     clearInterval(heartbeatTimer);
     clearTimeout(absenceTimer);
@@ -408,4 +492,18 @@ if (import.meta.main) {
     console.log('Broadcast server listening at http://' + host + ':' + server.address().port);
     for (const [role, code] of Object.entries(access.pins)) console.log(`/${role}/ pairing code: ${code}`);
   });
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}, shutting down broadcast server...`);
+    const force = setTimeout(() => process.exit(0), 5000);
+    force.unref?.();
+    server.close(() => {
+      clearTimeout(force);
+      process.exit(0);
+    });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }

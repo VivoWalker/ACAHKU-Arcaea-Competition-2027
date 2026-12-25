@@ -21,6 +21,7 @@ Environment variables:
 - `HOST` (default `127.0.0.1`): Set to your LAN IP when connecting OBS Studio or tablets (e.g., `/scorekeeper/`, `/host/`) from another device.
 - `PORT` (default `3000`): HTTP server port.
 - `DATA_DIR` (default `./data`): Directory for atomic state persistence (`tournament-state.json`) and rolling backups (`data/backups/`).
+  Keep the entire directory when backing up. JSON snapshots only reference uploads in `media/`. The server never automatically prunes uploads. Check free space before an event. The internal offline maintenance function `pruneUnusedMedia()` checks all retained backups and moves unused files to `media-quarantine/<batch>/`. To recover a clip for an older export, stop the server and copy the file back into `media/` under its original name.
   Snapshots containing the retired trailer scene, cue or media slot are unsupported. If the primary file contains one, startup stops without rolling back. Keep the original directory intact and use a fresh `DATA_DIR` for a new event.
 
 ---

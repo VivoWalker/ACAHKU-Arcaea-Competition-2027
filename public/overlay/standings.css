@@ -31,7 +31,7 @@
 .qs-row small {font:500 25px var(--arc-font-display);color:var(--tone)}
 .qs-cut {
   height:44px;display:flex;align-items:center;gap:18px;background:#faf6ff9c;
-  will-change:transform,opacity;filter:brightness(calc(1 + var(--cut-glow,0) * .24));
+  filter:brightness(calc(1 + var(--cut-glow,0) * .24));
 }
 .qs-cut::before,.qs-cut::after {content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,#a3184a calc(var(--cut-tie,0) * 100%),#714980))}
 .qs-cut::after {transform:rotate(180deg)}
@@ -41,7 +41,7 @@
 .qs-window {height:384px;overflow:hidden}
 .qs-window.is-scrolling {mask-image:linear-gradient(transparent,#000 var(--fade,0px))}
 .qs-roll {will-change:transform}
-.qs-flight {position:absolute;inset:0 0 auto;height:96px;background:#faf7ff;pointer-events:none}
+.qs-flight {position:absolute;inset:0 0 auto;height:96px;background:#faf7ff;pointer-events:none;will-change:transform,opacity}
 .qs-flight .qs-row {position:absolute;inset:0}
 .qs-body p {text-align:center;color:#382143}
 
@@ -81,6 +81,7 @@
   transform-origin:50% 50%;pointer-events:none;will-change:transform,opacity;
 }
 .qs-plate {position:absolute;top:0;left:0}
+.qs-arena .qs-plate {will-change:transform,opacity}
 .qs-row {
   font:400 37px var(--arc-font-score);
   --rail:0;
@@ -109,7 +110,7 @@
     repeat(3,calc(273px * (1 - var(--rail))))
     calc(300px - var(--rail) * 80px)
     calc(161px - var(--rail) * 149px);
-  transform-origin:50% 50%;will-change:transform,opacity;overflow:hidden;box-sizing:border-box;
+  transform-origin:50% 50%;overflow:hidden;box-sizing:border-box;
   border-bottom:1px solid #5c3c6959;
   background-color:color-mix(in srgb,rgba(252,249,255,.97) calc(max(var(--focus),var(--highlight)) * 100%),transparent);
   background-image:linear-gradient(100deg,#fff9,color-mix(in srgb,#ffdaebbf calc(var(--tie-weight) * 100%),var(--c1)) 24%,color-mix(in srgb,#ffdaebbf calc(var(--tie-weight) * 100%),var(--c2)) 83%,color-mix(in srgb,#ffdaebbf calc(var(--tie-weight) * 100%),var(--c3)));
@@ -129,7 +130,6 @@
 }
 .qs-row .qs-rank span {
   grid-area:1/1;display:block;width:100%;text-align:center;font-style:normal;color:#72657c;
-  will-change:transform,opacity;
 }
 .qs-row .qs-rank .rank-new {opacity:0}
 .qs-row .qs-player {

@@ -630,9 +630,12 @@
   }
 
   // Measure at the native canvas size, also after OBS finishes loading the fonts.
-  function fitMatchLabels() {
-    for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
-    const labels = [...viewport.querySelectorAll(
+  function fitMatchLabels(customSelector) {
+    const selector = typeof customSelector === 'string' ? customSelector : null;
+    if (!selector) {
+      for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
+    }
+    const labels = [...viewport.querySelectorAll(selector || (
       '.q-result :is(.title,p,.de-badge span), .awards .title, .arc-topbar > *, ' +
       '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
@@ -641,7 +644,7 @@
       '.gf-reveal :is(.gf-copy > .title,.gf-artist), ' +
       '.selection :is(.title,p,.draw-player span,.draw-status b span,.draw-lock span,.draw-spec > span), ' +
       '.de-lobby .de-badge span, .de-lobby .de-player-name, .de-lobby .de-stage-title, .de-lobby .de-stage-artist, .de-lobby .de-row-title, .de-lobby .de-row-source'
-    )];
+    ))];
     // Measure names at their destination size, never halfway through the CSS transition.
     const probes = labels.map(el => {
       if (!el.matches('.de-player-name')) return el;
@@ -1081,10 +1084,25 @@
   let previewBriefingOverride = null;
   let lastBriefingChapter = null;
   let clockOffset = 0;
+  let clockCalibrated = false;
   let countdownTimer;
   let rouletteTimer;
+  let previewTimer;
+  let closeStream = () => {};
+  let reconnectStream = () => {};
   const transition = M.createTransitionFSM();
   const now = () => Date.now() + clockOffset;
+
+  function updateClockOffset(serverNow) {
+    if (!Number.isFinite(serverNow)) return;
+    const sample = serverNow - Date.now();
+    if (!clockCalibrated || Math.abs(sample - clockOffset) > 2000) {
+      clockOffset = sample;
+      clockCalibrated = true;
+      return;
+    }
+    clockOffset += (sample - clockOffset) * (sample > clockOffset ? 0.5 : 0.1);
+  }
 
   function effectiveStateForRender(st) {
     if (!st || !previewBriefingOverride || query.get('preview') !== '1' || window.parent === window) return st;
@@ -1139,7 +1157,7 @@
     const song = chart(currentState, cards[active].dataset.songId);
     if (hero && song) {
       hero.innerHTML = focusChart(song);
-      fitMatchLabels();
+      fitMatchLabels('.focus-chart :is(.title,p,.draw-spec > span)');
     }
     if (step !== last) rouletteTimer = setTimeout(updateSpin, spinTimes[step + 1] - elapsed);
   }
@@ -1233,7 +1251,12 @@
     snapVote = true;
     const effState = effectiveStateForRender(currentState);
     // Selecting the next match must not replace a running reveal with its final map.
-    if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) return;
+    if (renderedScene === 'bracket' && viewport.querySelector('.bm-running')) {
+      if (transition.getState() !== 'COVERED' && viewport.querySelector('.bm-paused')) {
+        window.BracketMap.resume(viewport);
+      }
+      return;
+    }
     if (renderedScene === 'qualifier-standings' &&
         window.StandingsBoard?.isRevealActive(viewport, currentState, cfg, now)) {
       return;
@@ -1264,6 +1287,7 @@
     const previousMap = bracketCue && viewport.querySelector('.bm-map');
     if (replaced) {
       window.StandbyScene?.stop();
+      window.SongVote?.stop?.(viewport);
       stopStandingsMotion();
       stopWaitingMotion();
       stopLobbyMotion();
@@ -1336,7 +1360,7 @@
       }
     }
     currentState = st;
-    clockOffset = (st.serverNow || Date.now()) - Date.now();
+    updateClockOffset(st.serverNow);
     renderSnapshot(st, previous);
   }
 
@@ -1415,33 +1439,85 @@
   });
   window.addEventListener('pagehide', () => {
     window.StandbyScene?.stop();
+    window.SongVote?.stop?.(viewport);
+    stopStandingsMotion();
+    stopWaitingMotion();
     stopLobbyMotion();
     stopBriefingMotion();
+    clearTimeout(countdownTimer);
+    clearTimeout(rouletteTimer);
+    clearTimeout(previewTimer);
+    for (const timer of soundTimers) clearTimeout(timer);
+    soundTimers.length = 0;
+    transition.abort();
+    shutter.className = '';
+    closeStream();
+    // A back/forward cache restore can receive the same revision. Treat it
+    // as a fresh mount so stopped timers restart without replaying a shutter.
+    currentState = renderedScene = targetScene = null;
+    renderedHtml = '';
+    bracketCue = resultCue = lastBriefingChapter = null;
+    snapVote = true;
+    clockCalibrated = false;
+    viewport.replaceChildren();
+  });
+  window.addEventListener('pageshow', () => {
+    reconnectStream();
   });
 
   // Embedded previews leave a free HTTP/1.1 connection for the operator's commands.
   if (query.get('preview') === '1' && window.parent !== window) {
-    let inFlight = false;
+    let inFlight = null;
     let requested = false;
-    let timer;
+    let stopped = false;
+    function scheduleNext() {
+      clearTimeout(previewTimer);
+      if (stopped || document.hidden) return;
+      const delay = requested ? 0
+        : (canvas.classList.contains('is-offline') || pinnedScene === 'song-vote' || currentState?.scene === 'song-vote')
+          ? 1000
+          : 15000;
+      previewTimer = setTimeout(refresh, delay);
+    }
     async function refresh() {
+      if (stopped || document.hidden) return;
       if (inFlight) { requested = true; return; }
-      inFlight = true;
-      clearTimeout(timer);
+      const request = new AbortController();
+      inFlight = request;
+      clearTimeout(previewTimer);
       try {
-        const response = await fetch('/api/public-state', { signal: AbortSignal.timeout(4000) });
+        const response = await fetch('/api/public-state', { signal: AbortSignal.any([request.signal, AbortSignal.timeout(4000)]) });
         if (!response.ok) throw new Error('State unavailable');
         const st = await response.json();
+        if (inFlight !== request) return;
         if (canvas.classList.contains('is-offline')) snapVote = true;
         if (pinnedScene === 'song-vote' || st.scene === 'song-vote' || st.revision !== currentState?.revision || canvas.classList.contains('is-offline')) applyState(st);
       } catch {
-        canvas.classList.add('is-offline');
+        if (inFlight === request) canvas.classList.add('is-offline');
       } finally {
-        inFlight = false;
-        timer = setTimeout(refresh, requested ? 0 : 1000);
-        requested = false;
+        if (inFlight === request) {
+          inFlight = null;
+          scheduleNext();
+          requested = false;
+        }
       }
     }
+    closeStream = () => {
+      stopped = true;
+      inFlight?.abort();
+      inFlight = null;
+      requested = false;
+      clearTimeout(previewTimer);
+    };
+    reconnectStream = () => {
+      if (!stopped) return;
+      stopped = false;
+      refresh();
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(previewTimer);
+      else refresh();
+    });
     window.addEventListener('message', (event) => {
       if (event.source !== window.parent || event.origin !== location.origin) return;
       if (event.data === 'refresh-program') {
@@ -1459,14 +1535,102 @@
     refresh();
   } else {
     // The stream sends the complete snapshot immediately. Avoid racing it with a stale fetch.
-    const es = new EventSource('/api/events');
-    es.addEventListener('state', (event) => {
-      const next = JSON.parse(event.data);
-      if (next.revision === currentState?.revision && renderedScene !== 'song-vote' &&
-          !canvas.classList.contains('is-offline') && targetScene !== 'song-vote' && next.vote) return;
-      applyState(next);
+    const WATCHDOG_MS = 40_000;
+    let activeEs = null;
+    let reconnectTimer = 0;
+    let watchdogTimer = 0;
+    let reconnectAttempt = 0;
+    let pausedForPageHide = false;
+
+    function clearStreamTimers() {
+      clearTimeout(reconnectTimer);
+      clearTimeout(watchdogTimer);
+      reconnectTimer = 0;
+      watchdogTimer = 0;
+    }
+
+    function teardownStream() {
+      clearStreamTimers();
+      if (activeEs) {
+        activeEs.close?.();
+        activeEs = null;
+      }
+    }
+
+    function scheduleReconnect(delayMs) {
+      if (pausedForPageHide) return;
+      teardownStream();
+      const delay = delayMs !== undefined
+        ? delayMs
+        : Math.min(10_000, 1000 * Math.pow(2, Math.min(reconnectAttempt++, 4)));
+      reconnectTimer = setTimeout(connectStream, delay);
+    }
+
+    function resetWatchdog(es) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = setTimeout(() => {
+        if (activeEs !== es || pausedForPageHide) return;
+        snapVote = true;
+        canvas.classList.add('is-offline');
+        scheduleReconnect(0);
+      }, WATCHDOG_MS);
+      watchdogTimer?.unref?.();
+    }
+
+    function connectStream() {
+      if (pausedForPageHide) return;
+      teardownStream();
+      const es = new EventSource('/api/events');
+      activeEs = es;
+      resetWatchdog(es);
+      es.addEventListener('open', () => {
+        if (activeEs !== es) return;
+        reconnectAttempt = 0;
+        resetWatchdog(es);
+      });
+      es.addEventListener('ping', (event) => {
+        if (activeEs !== es) return;
+        resetWatchdog(es);
+        try {
+          const data = JSON.parse(event.data);
+          updateClockOffset(data?.serverNow);
+        } catch { /* Ignore malformed heartbeat payload. */ }
+      });
+      es.addEventListener('state', (event) => {
+        if (activeEs !== es) return;
+        reconnectAttempt = 0;
+        resetWatchdog(es);
+        const next = JSON.parse(event.data);
+        if (next.revision === currentState?.revision && renderedScene !== 'song-vote' &&
+            !canvas.classList.contains('is-offline') && targetScene !== 'song-vote' && next.vote) return;
+        applyState(next);
+      });
+      es.onerror = () => {
+        if (activeEs !== es) return;
+        snapVote = true;
+        canvas.classList.add('is-offline');
+        if (es.readyState === EventSource.CLOSED) scheduleReconnect();
+      };
+    }
+
+    closeStream = () => {
+      pausedForPageHide = true;
+      teardownStream();
+    };
+    reconnectStream = () => {
+      if (!pausedForPageHide) return;
+      pausedForPageHide = false;
+      reconnectAttempt = 0;
+      connectStream();
+    };
+    window.addEventListener('online', () => {
+      if (pausedForPageHide) return;
+      if (!activeEs || activeEs.readyState === EventSource.CLOSED || canvas.classList.contains('is-offline')) {
+        reconnectAttempt = 0;
+        scheduleReconnect(0);
+      }
     });
-    es.onerror = () => { snapVote = true; canvas.classList.add('is-offline'); };
+    connectStream();
   }
 
   window.ArcaeaOverlay = {

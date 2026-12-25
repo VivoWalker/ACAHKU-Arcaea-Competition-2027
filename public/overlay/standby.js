@@ -253,11 +253,11 @@
     const { cfg = {}, now = Date.now, replaced = false, covered = false } = opts;
 
     activeRoot = rootEl;
+    const copy = rootEl.querySelector('[data-sb="copy"]');
     if (replaced) {
       for (const img of rootEl.querySelectorAll('img')) {
         img.decode?.().catch(() => {});
       }
-      const copy = rootEl.querySelector('[data-sb="copy"]');
       if (copy) {
         if (covered && !cfg.reducedMotion) {
           copy.style.opacity = '0';
@@ -266,6 +266,13 @@
           copy.style.removeProperty('opacity');
           copy.style.removeProperty('transform');
         }
+      }
+    } else if (!covered && copy && copy.style.opacity === '0' && !activeAnims.length) {
+      if (cfg.reducedMotion) {
+        copy.style.removeProperty('opacity');
+        copy.style.removeProperty('transform');
+      } else {
+        enter(viewport, cfg);
       }
     }
 

@@ -100,7 +100,7 @@
   }
 
   function bindSection(root, toast, state) {
-    const revision = Number(root.dataset.revision);
+    const getRevision = () => Number(root.dataset.revision);
     const reviewArea = root.querySelector('[data-review]');
     const status = root.querySelector('[role="status"]');
     function run(fn) {
@@ -122,7 +122,7 @@
     }
     async function preview(command) {
       reviewArea.replaceChildren();
-      command.revision = revision;
+      command.revision = getRevision();
       const review = await request(command);
       const { action } = command;
       const warning = {
@@ -222,13 +222,14 @@
         'start-absence-wait': 'Start the ten-minute wait? Absence at expiry causes automatic DQ.',
       }[command.action];
       if (warning && !window.confirm(warning)) return;
-      await request({ ...command, revision });
+      await request({ ...command, revision: getRevision() });
       toast('Referee record saved.');
     });
   }
 
   function bind(pane, toast, state) {
     for (const root of pane.querySelectorAll('[data-recovery]')) {
+      root.dataset.revision = String(state.revision);
       if (bound.has(root)) continue;
       bound.add(root);
       bindSection(root, toast, state);
