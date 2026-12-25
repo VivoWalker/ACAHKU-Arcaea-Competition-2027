@@ -416,7 +416,50 @@
     }
   }
 
+  function progressItems(st) {
+    const q = st.qualifier;
+    if (st.stage === 'qualifier' && ['qualifier-waiting', 'qualifier-match', 'qualifier-processing', 'qualifier-result'].includes(st.scene)) {
+      const round = st.derived.activeRound;
+      const group = st.derived.linkPlayGroups[q.currentGroupIndex];
+      if (q.drawnAt == null || !group) return [];
+      const players = group.players.filter(p => !p.dq);
+      const songs = ['stage1', 'groupA'].includes(round) ? q.stage1Songs : q.stage2Songs;
+      return songs.map((id, i) => {
+        const saved = players.filter(p => Number.isFinite(p.scores[round][i])).length;
+        return { id, label: 'Track ' + (i + 1), active: i === q.currentSongSlot,
+          detail: players.length ? saved + '/' + players.length + ' scored' : 'No active players' };
+      });
+    }
+    if (st.scene !== 'song-selection') return [];
+    const match = st.tournament.matches.find(m => m.id === st.tournament.currentMatchId);
+    const sel = match?.songSelection;
+    if (match?.isGrandFinal || !sel?.drawnPool?.length || sel.requiresRedraw) return [];
+    // Only the four public decisions belong here. Never read the private host pick.
+    const steps = ['p1Ban', 'p2Ban', 'p1Pick', 'p2Pick'];
+    const done = steps.map((key, i) => Boolean(sel[key] || (i < 2 && sel.banDecided?.[i])));
+    const next = done.indexOf(false);
+    return steps.map((key, i) => ({
+      id: sel[key], label: ['P1 Ban', 'P2 Ban', 'P1 Pick', 'P2 Pick'][i],
+      active: i === next, detail: done[i] ? (sel[key] ? 'Confirmed' : 'Pass') : i === next ? 'Up next' : 'Pending',
+    }));
+  }
+
+  function renderProgress() {
+    const list = $('cueProgress');
+    const items = briefingPreview.active ? [] : progressItems(state);
+    list.hidden = !items.length;
+    list.innerHTML = items.map(({ id, label, active, detail }) => {
+      const title = id && songById(id)?.title;
+      return `<li${active ? ' aria-current="step"' : ''}>
+        <small>${esc(label)}</small>
+        <strong title="${esc(title || detail)}">${esc(title || detail)}</strong>
+        ${title ? '<span>' + esc(detail) + '</span>' : ''}
+      </li>`;
+    }).join('');
+  }
+
   function renderProgramPane() {
+    renderProgress();
     clearTimeout(standingsTimer);
     standingsTimer = 0;
     const isPreview = briefingPreview.active;
@@ -527,7 +570,7 @@
       const rounds = d.plan === 'plan-b' ? ['groupA', 'groupB'] : ['stage1', 'revival'];
       head.innerHTML = `<div class="deck-context-title"><h2>Qualifiers · ${esc(ROUND_LABELS[round] || round)}</h2></div>
         <div class="btn-group">
-          ${rounds.map((r) => `<button type="button" class="btn${round === r ? ' primary' : ''}" data-qround="${r}"${r === 'revival' && !q.stage1Qualified ? ' disabled' : ''} style="min-height:36px;padding:5px 12px;font-size:12px;">${ROUND_LABELS[r]}</button>`).join('')}
+          ${rounds.map((r) => `<button type="button" class="btn${round === r ? ' primary' : ''}" data-qround="${r}"${r === 'revival' && !q.stage1Qualified ? ' disabled' : ''}>${ROUND_LABELS[r]}</button>`).join('')}
         </div>
         <div class="deck-controls-row">
           <div class="stepper">

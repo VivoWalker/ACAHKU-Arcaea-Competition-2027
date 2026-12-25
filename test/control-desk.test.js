@@ -178,3 +178,33 @@ test('roulette keeps the selection board usable but a replaced board cannot subm
   original('ban-pick-action', { matchId, p2Ban: null });
   assert.equal(state.revision, revision);
 });
+
+test('desk progress reflects the current batch and confirmed decisions only', () => {
+  const source = readRepo('public/control/control.js');
+  const progress = vm.runInNewContext(source.slice(source.indexOf('  function progressItems('),
+    source.indexOf('  function renderProgress(')) + '\nprogressItems');
+  let q = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A','B','C','D','E','F'] });
+  q = applyAction(q, { type: 'draw-qualifier-order', useNumbers: true });
+  q = applyAction(q, { type: 'set-scene', scene: 'qualifier-processing' });
+  const [a, b] = buildOperatorState(q).derived.linkPlayGroups[0].players;
+  q = applyAction(q, { type: 'record-qualifier-score', playerId: a.id, slot: 0, score: 0 });
+  q = applyAction(q, { type: 'set-player-dq', playerId: b.id, dq: true, reason: 'Test ruling' });
+  const tracks = progress(buildOperatorState(q));
+  assert.equal(tracks.length, 3);
+  assert.equal(tracks[0].active, true);
+  assert.equal(tracks[0].detail, '1/2 scored');
+  assert.equal(tracks[1].detail, '0/2 scored');
+
+  const matchId = 'W-R1-M2';
+  let de = applyAction(createRehearsalDemoState(), { type: 'take-cue', scene: 'song-selection', matchId });
+  de = applyAction(de, { type: 'draw-match-pool', matchId });
+  const p2Ban = de.tournament.matches[1].songSelection.drawnPool[0];
+  de = applyAction(de, { type: 'ban-pick-action', matchId, p1Ban: null, p2Ban });
+  const decisions = progress(buildOperatorState(de));
+  assert.equal(decisions.length, 4);
+  assert.equal(decisions[0].detail, 'Pass');
+  assert.equal(decisions[1].id, p2Ban);
+  assert.equal(decisions.find(item => item.active).label, 'P1 Pick');
+  assert.ok(decisions.every(item => !item.id || item.id === p2Ban));
+  assert.equal(progress({ ...buildOperatorState(de), scene: 'bracket' }).length, 0);
+});
