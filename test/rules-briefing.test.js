@@ -211,14 +211,14 @@ test('Step sequences, exact labels, chapter mapping, and boundary enforcement', 
   assert.deepEqual([...RulesBriefingData.PLAN_A_SEQUENCE], [
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
-    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F7', 'F8', 'F9',
+    'D1', 'M1', 'M2', 'M3', 'M4', 'M5', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'F1', 'F2', 'G1', 'G2', 'G3', 'G4', 'G5', 'F7', 'F8', 'F9',
   ]);
   assert.deepEqual([...RulesBriefingData.PLAN_B_SEQUENCE], [
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
-    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F7', 'F8', 'F9',
+    'D1', 'M1', 'M2', 'M3', 'M4', 'M5', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'F1', 'F2', 'G1', 'G2', 'G3', 'G4', 'G5', 'F7', 'F8', 'F9',
   ]);
 
   assert.equal(RulesBriefingData.getStep('A4').prompt, 'Others → Revival');
@@ -238,10 +238,13 @@ test('Step sequences, exact labels, chapter mapping, and boundary enforcement', 
   assert.equal(RulesBriefingData.getNextStep('F9', 'plan-a'), null);
 });
 
-test('Finalists proceed directly to totals and old draw snapshots resume before the result', () => {
+test('Finalists play the audience tracks and host reveal before totals and old draw snapshots resume before the result', () => {
   for (const plan of ['plan-a', 'plan-b']) {
-    assert.equal(RulesBriefingData.getNextStep('F2', plan), 'F7');
-    assert.equal(RulesBriefingData.getPreviousStep('F7', plan), 'F2');
+    const steps = ['F2', 'G1', 'G2', 'G3', 'G4', 'G5', 'F7'];
+    for (const [i, step] of steps.slice(1).entries()) {
+      assert.equal(RulesBriefingData.getNextStep(steps[i], plan), step);
+      assert.equal(RulesBriefingData.getPreviousStep(step, plan), steps[i]);
+    }
     for (const stepId of ['F3', 'F4', 'F5', 'F6']) {
       assert.equal(RulesBriefingData.STEPS[stepId], undefined);
       const state = createDefaultArcaeaState({ scene: 'rules-briefing' });
@@ -253,10 +256,13 @@ test('Finalists proceed directly to totals and old draw snapshots resume before 
   }
 });
 
-test('DE skips draft and score cues in both plans and resumes legacy snapshots on the bracket', () => {
+test('DE includes a sample match in both plans and resumes legacy snapshots on the bracket', () => {
   for (const plan of ['plan-a', 'plan-b']) {
-    assert.equal(RulesBriefingData.getNextStep('D1', plan), 'D9');
-    assert.equal(RulesBriefingData.getPreviousStep('D9', plan), 'D1');
+    const steps = ['D1', 'M1', 'M2', 'M3', 'M4', 'M5', 'D9'];
+    for (const [i, step] of steps.slice(1).entries()) {
+      assert.equal(RulesBriefingData.getNextStep(steps[i], plan), step);
+      assert.equal(RulesBriefingData.getPreviousStep(step, plan), steps[i]);
+    }
     for (let i = 2; i <= 8; i++) {
       assert.equal(RulesBriefingData.STEPS['D' + i], undefined);
       const state = createDefaultArcaeaState({ scene: 'rules-briefing' });
@@ -266,6 +272,109 @@ test('DE skips draft and score cues in both plans and resumes legacy snapshots o
       assert.equal(restored.broadcast.briefing.settled, true);
       assert.equal(state.broadcast.briefing.stepId, 'D' + i);
     }
+  }
+});
+
+test('Match walkthrough uses isolated fictional charts, a round-one draw and valid choices', () => {
+  const { EXAMPLES, DEMO_CHARTS, DE_FIXTURE } = RulesBriefingData;
+  for (const example of Object.values(EXAMPLES)) {
+    assert.equal(example.pool.length, 8);
+    assert.equal(new Set([...example.pool,example.third]).size, 9);
+    for (const id of [...example.pool,example.third]) {
+      const song = DEMO_CHARTS[id];
+      assert.equal(song.id, id);
+      assert.match(song.art, /^\/assets\/briefing\//);
+      assert.ok(!EVENT_CHARTS.some(c => c.id === id || c.title === song.title || c.art === song.art));
+      assert.ok(fs.existsSync(path.join(REPO_ROOT, 'public', song.art)));
+    }
+    const indices = [...(example.bans || []),...example.picks];
+    assert.ok(indices.every(i => example.pool[i]));
+    assert.equal(new Set(indices).size, indices.length);
+  }
+  const pool = EXAMPLES.match.pool.map(id => DEMO_CHARTS[id]);
+  assert.ok(pool.every(c => c.level === '10'));
+  assert.equal(pool.filter(c => c.plus).length, 3);
+  const { votes, picks } = EXAMPLES.final;
+  assert.equal(votes.length, 8);
+  assert.deepEqual([...picks], Object.keys(votes).map(Number).sort((a,b) => votes[b]-votes[a]).slice(0,2));
+  for (const match of [DE_FIXTURE.featuredMatch, DE_FIXTURE.grandFinal]) {
+    for (const side of ['p1','p2']) {
+      assert.equal(match[side+'TrackScores'].reduce((a,b) => a+b), match[side+'Total']);
+    }
+  }
+});
+
+test('Match examples seek, hide the host and score in order, and hand off without resetting totals', () => {
+  const { RulesBriefing, BracketMap, board, rafQueue } = loadOverlayBriefingHarness();
+  let now = 0;
+  const ctx = {
+    D: RulesBriefingData, R: ScoreRules, BracketMap, board,
+    cfg: { reducedMotion: false }, now: () => now, esc: String,
+    score: ScoreRules.formatScore, title: String,
+    top: () => '',
+    podium: () => '<div class="award-champion"><span class="award-person"></span><span class="award-label"></span></div>',
+    matchLevel: () => '<span class="match-level"></span>',
+  };
+  for (const prefix of ['M','G']) {
+    const final = prefix === 'G';
+    const match = RulesBriefingData.DE_FIXTURE[final ? 'grandFinal' : 'featuredMatch'];
+    const state = { event: {}, derived: {}, broadcast: { briefing: { plan: 'plan-a', stepId: prefix+'1', seq: 1, startedAt: 0 } } };
+    const root = parseFakeDom('<main>'+RulesBriefing.render(state,ctx)+'</main>');
+    const get = sel => root.querySelector(sel);
+    const all = sel => root.querySelectorAll(sel);
+    assert.equal(root.querySelector('.rb-final-trails'),null);
+    const seek = (step, t = 1) => {
+      const b = state.broadcast.briefing;
+      b.stepId = typeof step === 'string' ? step : prefix + step;
+      b.seq++;
+      now = t * ctx.D.stepDuration(b.stepId);
+      RulesBriefing.sync(root,state,ctx);
+      assert.ok(rafQueue.length <= 1);
+    };
+    const values = () => all('.rb-sum output').map(el => el.textContent);
+    const hidden = () => assert.equal(all('.rb-cover')[2].style.opacity, '0');
+    seek(1);
+    hidden();
+    assert.equal(all('.rb-option').length,8);
+    if (!final) {
+      seek(2);
+      assert.equal(all('.rb-option.is-ban').length,2);
+    }
+    seek(3);
+    hidden();
+    if (final) {
+      assert.deepEqual(values(), [match.p1TrackScores,match.p2TrackScores].map(s => ScoreRules.formatScore(s[0]+s[1])));
+      assert.equal(all('.rb-score-row')[2].style.opacity, '0');
+    } else {
+      assert.equal(all('.rb-option.is-pick').length,2);
+      assert.equal(get('.rb-sum').style.opacity,'0');
+    }
+    seek(4,.39);
+    hidden();
+    assert.ok(+get('.rb-seal').style.opacity > .8);
+    seek(4);
+    assert.equal(all('.rb-cover')[2].style.opacity,'1');
+    seek(5,.51);
+    const midway = values();
+    assert.equal(all('.rb-leading').length,0);
+    seek(5);
+    const total = [match.p1Total,match.p2Total].map(ScoreRules.formatScore);
+    assert.deepEqual(values(),total);
+    assert.equal(get('.rb-leading').textContent, ScoreRules.formatScore(Math.max(match.p1Total,match.p2Total)));
+    seek(final ? 'F7' : 'D9',0);
+    assert.deepEqual(values(),total);
+    assert.equal(get('.rb-example').style.opacity,'1');
+    seek(5,.51);
+    assert.deepEqual(values(),midway);
+    seek(2);
+    hidden();
+    assert.deepEqual(values(),['','']);
+    ctx.cfg.reducedMotion = true;
+    seek(5,0);
+    assert.deepEqual(values(),total);
+    assert.equal(rafQueue.length,0);
+    ctx.cfg.reducedMotion = false;
+    RulesBriefing.stop();
   }
 });
 
@@ -386,7 +495,18 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
   assert.equal(miraA.seed, 3);
   assert.equal(pa.stage1Rows.find((r) => r.id === 'demo-mira').stage1Rank, 3);
 
-  let stA = createDefaultArcaeaState();
+  // Score validation needs the same fictitious note count as the demo.
+  function demoState() {
+    const state = createDefaultArcaeaState();
+    const sample = [...pa.stage1Charts, ...pa.revivalCharts];
+    state.library.push(...sample.map((song,i) => ({
+      ...song, totalNotes: RulesBriefingData.SAMPLE_NOTES, pool: i < 3 ? 'qualifier-s1' : 'qualifier-s2',
+    })));
+    state.qualifier.stage1Songs = pa.stage1Charts.map(c => c.id);
+    state.qualifier.stage2Songs = pa.revivalCharts.map(c => c.id);
+    return state;
+  }
+  let stA = demoState();
   stA = applyAction(stA, { type: 'replace-roster', names: pa.stage1Rows.map((p) => p.name) });
   pa.stage1Rows.forEach((r, idx) => { stA.qualifier.players[idx].checkInNo = r.checkInNo; });
   stA = applyAction(stA, { type: 'draw-qualifier-order', useNumbers: true });
@@ -430,7 +550,7 @@ test('Engine parity: Plan A (20p), Plan B (24p), and 14 DE matches match handoff
   // 2. Plan B 24-player Call Order odd/even split & interleaved A1,B1,A2,B2,A3,B3,A4,B4
   const pb = RulesBriefingData.PLAN_B_FIXTURE;
   assert.equal(pb.totalPlayers, 24);
-  let stB = createDefaultArcaeaState();
+  let stB = demoState();
   stB = applyAction(stB, { type: 'replace-roster', names: pb.callOrderRows.map((p) => p.name) });
   pb.callOrderRows.forEach((r, idx) => { stB.qualifier.players[idx].checkInNo = r.checkInNo; });
   // Simulate drawn order matching exact fixture call order: preserve call order and set drawnAt
@@ -510,7 +630,10 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
   const realSecretTitles = new Set(EVENT_CHARTS.filter((c) => ['host', 'gf-pool', 'reserve'].includes(c.pool)).map((c) => c.title));
 
   for (const song of Object.values(RulesBriefingData.DEMO_CHARTS)) {
-    assert.ok(['qualifier-s1', 'qualifier-s2', 'de-pool'].includes(song.pool), `Unsafe chart pool: ${song.id} (${song.pool})`);
+    assert.match(song.id, /^sample-/);
+    assert.ok(!EVENT_CHARTS.some(c => c.id === song.id || c.title === song.title || c.art === song.art));
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, 'public', song.art)));
+    for (const field of ['artist','totalNotes','bpm','pool','preview']) assert.equal(field in song,false);
     assert.equal(realSecretIds.has(song.id), false);
     assert.equal(realSecretTitles.has(song.title), false);
   }
@@ -591,6 +714,37 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
         assert.equal(html.match(/class="qs-row /g)?.length, 10);
         assert.equal(html.match(/class="qs-cut"/g)?.length, plan === 'plan-a' ? 1 : 2);
       }
+      if (['A6', 'A8', 'B3', 'B6'].includes(stepId)) {
+        const view = parseFakeDom('<main>' + html + '</main>');
+        const rows = view.querySelectorAll('.qs-row');
+        const seek = fraction => RulesBriefing.sync(view, {
+          ...stStep, broadcast: { ...stStep.broadcast, briefing: { ...stStep.broadcast.briefing, settled: false } },
+        }, { ...fakeCtx, cfg: { reducedMotion: false },
+          now: () => 49_000 + fraction * RulesBriefingData.stepDuration(stepId) });
+        seek(.6);
+        const positions = rows.map(row => row.style.transform);
+        RulesBriefing.stop();
+        seek(1);
+        if (stepId === 'B6') {
+          const order = [4,5,0,1,2,7,8,9];
+          order.forEach((index, slot) => {
+            assert.equal(rows[index].style.transform, `translate(535px,${slot * 90}px)`);
+            assert.equal(rows[index].querySelector('small').textContent, 'Seed ' + (slot + 1));
+            assert.equal(rows[index].querySelector('.rank-old').textContent, 'AB'[slot%2] + (1 + Math.floor(slot/2)));
+          });
+        } else if (stepId === 'A8') {
+          assert.match(html, /Stage 1 · 4th/);
+          assert.match(html, /Revival · 1st/);
+          assert.ok(view.querySelectorAll('.rb-origin').every(el => el.style.visibility === 'visible'));
+        } else {
+          const leader = stepId === 'A6' ? 5 : 4;
+          assert.equal(rows[leader].style.transform, 'translate(70px,0px)');
+          assert.notEqual(positions[leader],rows[leader].style.transform);
+        }
+        seek(.6);
+        assert.deepEqual(rows.map(row => row.style.transform),positions);
+        RulesBriefing.stop();
+      }
       if (['A1', 'A3', 'A7', 'B1'].includes(stepId)) {
         const viewport = parseFakeDom('<main>' + html + '</main>');
         RulesBriefing.sync(viewport, stStep, fakeCtx);
@@ -624,10 +778,7 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
       }
       if (stepId === 'F1') {
         const viewport = parseFakeDom('<main>' + html + '</main>');
-        for (const path of viewport.querySelectorAll('.rb-final-trails path')) {
-          path.getTotalLength = () => 1;
-          path.getPointAtLength = () => ({ x: 0, y: 0 });
-        }
+        assert.equal(viewport.querySelector('.rb-final-trails'),null);
         const finalists = () => viewport.querySelectorAll('.rb-side .bm-plate').map(plate =>
           [plate.querySelector('b').textContent, plate.querySelector('span').textContent]);
         const hidden = [['', 'TBD'], ['', 'TBD']];
@@ -640,10 +791,7 @@ test('Zero secret charts, zero Light/Conflict player names, and zero real-event 
       }
       if (stepId === 'F9') {
         const viewport = parseFakeDom('<main>' + html + '</main>');
-        for (const path of viewport.querySelectorAll('.rb-final-trails path')) {
-          path.getTotalLength = () => 1;
-          path.getPointAtLength = () => ({ x: 0, y: 0 });
-        }
+        assert.equal(viewport.querySelector('.rb-final-trails'),null);
         stStep.broadcast.briefing.plan = plan === 'plan-a' ? 'plan-b' : 'plan-a';
         RulesBriefing.sync(viewport, stStep, fakeCtx);
         const rebuilt = viewport.querySelector('.rb-stage').innerHTML;
@@ -863,7 +1011,7 @@ test('RulesBriefing DOM elapsed seek, reduced=1 immediate settle, and chapter-sy
   rbRoot.querySelector = (sel) => {
     if (sel === '.rb-topbar-wrap .arc-topbar strong') return topStrong;
     if (sel === '.rb-topbar-wrap .arc-topbar span') return topSpan;
-    if (sel === '.rb-prompt-text') return promptEl;
+    if (sel === '.rb-caption') return promptEl;
     if (sel === '.rb-stage') return stageEl;
     return null;
   };
@@ -918,7 +1066,7 @@ test('Round 1 DE BracketMap D9 -> D10 -> D11 continuity, mutual exclusion, resee
     BracketMap,
     esc,
     top: (_st, title, right) => `<header class="arc-topbar"><strong>${esc(title)}</strong><span>${esc(right)}</span></header>`,
-    matchLevel: (s) => `<span>${esc(s?.diff || '')} ${esc(s?.level || '')}</span>`,
+    matchLevel: (s) => `<span class="match-level">${esc(s?.diff || '')} ${esc(s?.level || '')}</span>`,
     cfg: { reducedMotion },
     now: () => fakeNow,
   });
@@ -1193,7 +1341,7 @@ test('Round 1 DE D12/D13/D14 anti-leak, Previous, Replay, reload seek, and reduc
     BracketMap,
     esc,
     top: (_st, title, right) => `<header class="arc-topbar"><strong>${esc(title)}</strong><span>${esc(right)}</span></header>`,
-    matchLevel: (s) => `<span>${esc(s?.diff || '')} ${esc(s?.level || '')}</span>`,
+    matchLevel: (s) => `<span class="match-level">${esc(s?.diff || '')} ${esc(s?.level || '')}</span>`,
     cfg: { reducedMotion },
     now: () => fakeNow,
   });

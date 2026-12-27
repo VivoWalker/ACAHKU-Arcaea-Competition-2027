@@ -781,7 +781,8 @@
       </div>
       <div class="briefing-mc-box">
         <small>MC Cue (Off-stage only · Never broadcast)</small>
-        <div><strong>On-screen label:</strong> ${esc(step?.prompt || stepId)}</div>
+        <div><strong>Animation</strong> ${esc(step?.prompt || stepId)} · ${(RulesBriefingData.stepDuration(stepId) / 1000).toFixed(1)} s</div>
+        ${RulesBriefingData.CAPTIONS[stepId] ? `<div><strong>Closing caption</strong> ${esc(RulesBriefingData.CAPTIONS[stepId])}</div>` : ''}
         <div><strong>MC line:</strong> ${esc(step?.mcCue || '')}</div>
       </div>
     </div>`;

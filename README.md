@@ -41,6 +41,17 @@ Environment variables:
 
 ## Live production
 
+### Rules briefing
+
+Use **Local Preview Rehearsal** in Control to try either plan off air. On Program, Host advances one cue at a time. Wait for each animation to settle before pressing **Next**. **Previous** returns to the last frame of the preceding cue. Control can replay a cue. Skipping the briefing goes straight to Qualifiers.
+
+- In Plan A, Stage 1 places 1–4 take seeds 1–4. Revival starts from zero and awards seeds 5–8. In Plan B, alternate group places A1, B1, A2, B2 through A4, B4. Pause on A8 or B6 to explain the seed order.
+- After the draw, follow Nozomi (#17) through the bracket in gold. M1–M5 show the eight-song draw, optional bans, picks, host reveal and three-track total. D9 returns to the bracket.
+- G1–G5 show sample in-person votes, both audience picks, a subtotal, the return to the Spectator Room and the host reveal before the final total. Pause on G3 to explain the return. F7–F9 show the decision, awards and recap.
+- These examples use fictional songs and scores with cropped club posters. The briefing never starts voting or changes match scores. Reduced motion shows the settled frame of each cue.
+
+### Event setup
+
 The three six-digit staff PINs and the session key stay in `DATA_DIR`. Keep that folder private. Optional overrides are `CONTROL_PIN`, `SCOREKEEPER_PIN` and `HOST_PIN`. Use different PINs for each desk.
 
 New events load the 2027 song pool automatically. To update an existing event before drawing or scoring, export a backup and use **Event & library → Apply event preset**. This replaces the chart library, song previews, both qualifier sets and host assignments. Starting the server preserves existing events.

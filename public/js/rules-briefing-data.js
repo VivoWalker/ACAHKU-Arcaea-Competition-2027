@@ -16,141 +16,53 @@
 
   const CHAPTER_BY_ID = Object.freeze(Object.fromEntries(CHAPTERS.map((c) => [c.id, c])));
 
-  // Verified public charts only (qualifier-s1, qualifier-s2, de-pool). Never reference host / gf-pool / reserve.
-  const DEMO_CHARTS = Object.freeze({
-    'q-s1-1': {
-      id: 'q-s1-1', title: 'Vindication', artist: 'Laur', bpm: '174',
-      difficulty: 'FTR', level: '9', plus: false, totalNotes: 1075, pool: 'qualifier-s1',
-      art: '/assets/arcaea/covers/vindication.jpg',
-    },
-    'q-s1-2': {
-      id: 'q-s1-2', title: 'Lost Desire', artist: 'Powerless feat. Sennzai', bpm: '170',
-      difficulty: 'FTR', level: '9', plus: true, totalNotes: 1154, pool: 'qualifier-s1',
-      art: '/assets/arcaea/covers/lostdesire.jpg',
-    },
-    'q-s1-3': {
-      id: 'q-s1-3', title: 'Sheriruth', artist: 'Team Grimoire', bpm: '185',
-      difficulty: 'FTR', level: '10', plus: false, totalNotes: 1151, pool: 'qualifier-s1',
-      art: '/assets/arcaea/covers/sheriruth.jpg',
-    },
-    'q-s2-1': {
-      id: 'q-s2-1', title: 'Antagonism', artist: 'Yooh vs. siromaru', bpm: '160',
-      difficulty: 'FTR', level: '9', plus: true, totalNotes: 1142, pool: 'qualifier-s2',
-      art: '/assets/arcaea/covers/antagonism.jpg',
-    },
-    'q-s2-2': {
-      id: 'q-s2-2', title: 'Swan Song', artist: 'void (Mournfinale)', bpm: '148',
-      difficulty: 'FTR', level: '9', plus: true, totalNotes: 1225, pool: 'qualifier-s2',
-      art: '/assets/arcaea/covers/swansong.jpg',
-    },
-    'q-s2-3': {
-      id: 'q-s2-3', title: 'PRAGMATISM', artist: 'Laur', bpm: '174',
-      difficulty: 'FTR', level: '10', plus: false, totalNotes: 942, pool: 'qualifier-s2',
-      art: '/assets/arcaea/covers/pragmatism.jpg',
-    },
-    'de-1': {
-      id: 'de-1', title: 'PRAGMATISM -RESURRECTION-', artist: 'Laur', bpm: '174',
-      difficulty: 'BYD', level: '11', plus: false, totalNotes: 1502, pool: 'de-pool',
-      art: '/assets/arcaea/covers/pragmatism_3.jpg',
-    },
-    'de-2': {
-      id: 'de-2', title: 'Axium Divergence', artist: 'ak+q', bpm: '170',
-      difficulty: 'BYD', level: '11', plus: false, totalNotes: 1528, pool: 'de-pool',
-      art: '/assets/arcaea/covers/axiumcrisis_3.jpg',
-    },
-    'de-4': {
-      id: 'de-4', title: 'Grievous Lady', artist: 'Team Grimoire vs Laur', bpm: '210',
-      difficulty: 'FTR', level: '11', plus: false, totalNotes: 1450, pool: 'de-pool',
-      art: '/assets/arcaea/covers/grievouslady.jpg',
-    },
-    'de-5': {
-      id: 'de-5', title: 'Ether Strike', artist: 'Akira Complex', bpm: '156',
-      difficulty: 'FTR', level: '10', plus: false, totalNotes: 1170, pool: 'de-pool',
-      art: '/assets/arcaea/covers/etherstrike.jpg',
-    },
-    'de-7': {
-      id: 'de-7', title: 'Fracture Ray', artist: 'Sakuzyo', bpm: '200',
-      difficulty: 'FTR', level: '11', plus: false, totalNotes: 1279, pool: 'de-pool',
-      art: '/assets/arcaea/covers/fractureray.jpg',
-    },
-    'de-8': {
-      id: 'de-8', title: 'Heavensdoor', artist: 'LeaF', bpm: '240',
-      difficulty: 'BYD', level: '10', plus: true, totalNotes: 1534, pool: 'de-pool',
-      art: '/assets/arcaea/covers/heavensdoor_3.jpg',
-    },
-    'de-9': {
-      id: 'de-9', title: 'Ringed Genesis', artist: 'Edelritter', bpm: '160',
-      difficulty: 'FTR', level: '10', plus: true, totalNotes: 1146, pool: 'de-pool',
-      art: '/assets/arcaea/covers/ringedgenesis.jpg',
-    },
-    'de-12': {
-      id: 'de-12', title: '#1f1e33', artist: 'かめりあ(EDP)', bpm: '181',
-      difficulty: 'FTR', level: '11', plus: false, totalNotes: 1576, pool: 'de-pool',
-      art: '/assets/arcaea/covers/ifi.jpg',
-    },
-    'de-15': {
-      id: 'de-15', title: 'World Ender', artist: 'sasakure.UK × TJ.hangneil', bpm: '190-280',
-      difficulty: 'BYD', level: '11', plus: false, totalNotes: 1661, pool: 'de-pool',
-      art: '/assets/arcaea/covers/worldender.jpg',
-    },
-    'de-16': {
-      id: 'de-16', title: 'Testify', artist: 'void (Mournfinale) feat. 星熊南巫', bpm: '178',
-      difficulty: 'FTR', level: '10', plus: true, totalNotes: 1766, pool: 'de-pool',
-      art: '/assets/arcaea/covers/testify.jpg',
-    },
-    'de-22': {
-      id: 'de-22', title: 'ALTER EGO', artist: 'Yuta Imai vs Qlarabelle', bpm: '195',
-      difficulty: 'ETR', level: '11', plus: false, totalNotes: 1644, pool: 'de-pool',
-      art: '/assets/arcaea/covers/alterego.jpg',
-    },
-    'de-25': {
-      id: 'de-25', title: 'Breach of Faith', artist: 'Supire feat.eili', bpm: '172',
-      difficulty: 'BYD', level: '10', plus: true, totalNotes: 1448, pool: 'de-pool',
-      art: '/assets/arcaea/covers/breachoffaith.jpg',
-    },
-    'de-27': {
-      id: 'de-27', title: 'ANDORXOR', artist: 'Sobrem', bpm: '148',
-      difficulty: 'ETR', level: '10', plus: true, totalNotes: 1404, pool: 'de-pool',
-      art: '/assets/arcaea/covers/andorxor.jpg',
-    },
-    'de-28': {
-      id: 'de-28', title: 'Undying Macula', artist: 'Ashrount', bpm: '63',
-      difficulty: 'ETR', level: '11', plus: false, totalNotes: 1461, pool: 'de-pool',
-      art: '/assets/arcaea/covers/undyingmacula.jpg',
-    },
-    'de-32': {
-      id: 'de-32', title: 'DREAD AREA', artist: 'Ashrount vs. 打打だいず', bpm: '205',
-      difficulty: 'INS', level: '11', plus: false, totalNotes: 1663, pool: 'de-pool',
-      art: '/assets/arcaea/covers/dreadarea.jpg',
-    },
-    'de-34': {
-      id: 'de-34', title: 'Vicious [ANTi] Heroism', artist: 'Kobaryo', bpm: '271',
-      difficulty: 'BYD', level: '11', plus: false, totalNotes: 1772, pool: 'de-pool',
-      art: '/assets/arcaea/covers/viciousheroism_3.jpg',
-    },
-    'de-39': {
-      id: 'de-39', title: 'Extradimensional Cosmic Phenomenon', artist: 'TAKIO feat. つぐ', bpm: '180-300',
-      difficulty: 'ETR', level: '11', plus: false, totalNotes: 1726, pool: 'de-pool',
-      art: '/assets/arcaea/covers/extradimensional.jpg',
-    },
-    'de-42': {
-      id: 'de-42', title: 'Welcome, Queen of Fiction.', artist: '打打だいず', bpm: '110-305',
-      difficulty: 'ETR', level: '10', plus: true, totalNotes: 1442, pool: 'de-pool',
-      art: '/assets/arcaea/covers/welcomequeen.jpg',
-    },
-  });
+  // Fictional charts for the on-air explanation. No lookup into the event library.
+  function sample(key, title, poster, difficulty, level, plus = false) {
+    return ['sample-' + key, Object.freeze({
+      id: 'sample-' + key, title, difficulty, level, plus,
+      art: '/assets/briefing/' + poster + '.webp',
+    })];
+  }
+
+  const DEMO_CHARTS = Object.freeze(Object.fromEntries([
+    sample('a1', 'this is the song name', 'workshop', 'FTR', '9'),
+    sample('a2', 'just a warmup', 'summer', 'FTR', '9', true),
+    sample('a3', 'why is it speeding up', 'mic', 'ETR', '10'),
+    sample('b1', 'one more try', 'regday', 'FTR', '9'),
+    sample('b2', 'i blinked', 'quiz', 'ETR', '9', true),
+    sample('b3', 'this time for real', 'festival', 'FTR', '10'),
+    sample('m1', 'no thoughts', 'duo', 'FTR', '10'),
+    sample('m2', 'ban me pls', 'quiz', 'BYD', '10', true),
+    sample('m3', 'hold my tea', 'tea', 'FTR', '10'),
+    sample('m4', 'free PM', 'karaoke', 'ETR', '10'),
+    sample('m5', 'lag was real', 'regday', 'FTR', '10'),
+    sample('m6', 'one far', 'summer', 'FTR', '10', true),
+    sample('m7', 'not this one', 'workshop', 'FTR', '10'),
+    sample('m8', 'lost at 99%', 'festival', 'BYD', '10', true),
+    sample('m9', 'the MC made me play this', 'rhythm', 'ETR', '10', true),
+    sample('g1', 'pick dinner', 'dinner', 'FTR', '11'),
+    sample('g2', 'trust me bro', 'regday', 'BYD', '11'),
+    sample('g3', 'wrong game', 'rhythm', 'ETR', '11'),
+    sample('g4', 'left hand?', 'workshop', 'INS', '11'),
+    sample('g5', 'right hand?', 'mic', 'BYD', '11'),
+    sample('g6', 'both hands!', 'festival', 'INS', '11'),
+    sample('g7', 'help', 'duo', 'ETR', '11'),
+    sample('g8', 'ez (lie)', 'summer', 'BYD', '11'),
+    sample('g9', 'of course i wont tell u the actual secret track', 'tea', 'BYD', '11'),
+  ]));
 
   function calcArcaeaScore(totalNotes, pure, shinyPure, far) {
     return Math.round(10000000 * (pure + 0.5 * far) / totalNotes) + shinyPure;
   }
 
-  function songTripletScores(chartIds, offsets) {
-    return chartIds.map((id, i) => {
-      const n = DEMO_CHARTS[id].totalNotes;
-      const far = offsets[i]?.far ?? 0;
-      const lost = offsets[i]?.lost ?? 0;
+  const SAMPLE_NOTES = 1200;
+  function songTripletScores(offsets) {
+    return offsets.map(offset => {
+      const n = SAMPLE_NOTES;
+      const far = offset?.far ?? 0;
+      const lost = offset?.lost ?? 0;
       const pure = n - far - lost;
-      const shinyLoss = offsets[i]?.shinyLoss ?? 0;
+      const shinyLoss = offset?.shinyLoss ?? 0;
       const shinyPure = Math.max(0, pure - shinyLoss);
       return calcArcaeaScore(n, pure, shinyPure, far);
     });
@@ -197,11 +109,11 @@
     Object.fromEntries([...TOP8_PROFILES, ...EXTRA_PLAYERS].map((p) => [p.id, p])),
   );
 
-  const S1_CHARTS = ['q-s1-1', 'q-s1-2', 'q-s1-3'];
-  const S2_CHARTS = ['q-s2-1', 'q-s2-2', 'q-s2-3'];
+  const S1_CHARTS = ['sample-a1', 'sample-a2', 'sample-a3'];
+  const S2_CHARTS = ['sample-b1', 'sample-b2', 'sample-b3'];
 
-  function makeBalancedTriplet(chartIds, tierStep, bias = 0) {
-    return songTripletScores(chartIds, [0, 1, 2].map((i) => ({
+  function makeBalancedTriplet(tierStep, bias = 0) {
+    return songTripletScores([0, 1, 2].map((i) => ({
       far: tierStep * 2 + (i === 1 ? 1 : 0),
       lost: Math.floor(tierStep / 4) + (i === 2 && tierStep > 5 ? 1 : 0),
       shinyLoss: Math.min(80, tierStep * 3 + bias + i * 2),
@@ -231,11 +143,11 @@
     ];
 
     const s1ScoreMap = Object.fromEntries(stage1Order.map((id, idx) => {
-      const scores = makeBalancedTriplet(S1_CHARTS, idx, idx);
+      const scores = makeBalancedTriplet(idx, idx);
       return [id, { scores, total: sumScores(scores), stage1Rank: idx + 1 }];
     }));
     const s2ScoreMap = Object.fromEntries(revivalOrder.map((id, idx) => {
-      const scores = makeBalancedTriplet(S2_CHARTS, idx, idx);
+      const scores = makeBalancedTriplet(idx, idx);
       return [id, { scores, total: sumScores(scores), revivalRank: idx + 1 }];
     }));
 
@@ -329,11 +241,11 @@
     ];
 
     const aRankMap = Object.fromEntries(groupARankingIds.map((id, idx) => {
-      const scores = makeBalancedTriplet(S1_CHARTS, idx * 2, idx);
+      const scores = makeBalancedTriplet(idx * 2, idx);
       return [id, { rank: idx + 1, scores, total: sumScores(scores) }];
     }));
     const bRankMap = Object.fromEntries(groupBRankingIds.map((id, idx) => {
-      const scores = makeBalancedTriplet(S1_CHARTS, idx * 2 + 1, idx);
+      const scores = makeBalancedTriplet(idx * 2 + 1, idx);
       return [id, { rank: idx + 1, scores, total: sumScores(scores) }];
     }));
 
@@ -373,8 +285,60 @@
     });
   }
 
-  // Exact 14-Match Double Elimination fixture verified against tournament-engine rules.
-  // Digits in parens denote winning seed. Single GF, no bracket reset.
+  // Examples use the club poster set. Neither the live draw nor any secret slot is read.
+  const EXAMPLES = Object.freeze({
+    match: {
+      pool: Array.from({length: 8}, (_, i) => 'sample-m' + (i+1)),
+      bans: [1, 6], picks: [2, 5], third: 'sample-m9',
+    },
+    final: {
+      pool: Array.from({length: 8}, (_, i) => 'sample-g' + (i+1)),
+      votes: [11, 21, 37, 13, 18, 32, 7, 9], picks: [2, 5], third: 'sample-g9',
+    },
+  });
+
+  const CAPTIONS = Object.freeze({
+    O1: 'Eight players advance from Qualifiers to Double Elimination.',
+    O2: 'Everyone starts in Qualifiers.',
+    A1: 'Everyone plays the same three songs.',
+    A2: 'Add the three scores to rank the players.',
+    A3: 'Stage 1 places 1–4 become seeds 1–4, in order.',
+    A4: 'Everyone else gets a second chance.',
+    A5: 'Revival starts at zero with three new songs.',
+    A6: 'Only the three Revival scores count.',
+    A7: 'The top four in Revival take seeds 5 to 8.',
+    A8: 'Seeds 1–4 come from Stage 1. Seeds 5–8 come from Revival.',
+    B1: 'A draw sets the order of play.',
+    B2: 'Odd draws join Group A. Even draws join Group B.',
+    B3: 'Scores are compared within each group.',
+    B4: 'The top four in each group qualify.',
+    B5: 'Players below fourth in either group are out.',
+    B6: 'A1 takes seed 1, B1 takes seed 2, then A2, B2 and so on.',
+    D1: 'Follow Nozomi (#17), the third seed, through the bracket.',
+    D9: 'Nozomi wins and stays in the Winners Bracket.',
+    D10: 'Each round pairs the highest remaining seed with the lowest.',
+    D11: 'First loss  ·  Nozomi moves to the Losers Bracket.',
+    D12: 'Nozomi must win every match to stay in.',
+    D13: 'One more win takes Nozomi to the Losers Final.',
+    D14: 'Second loss  ·  Nozomi finishes third.',
+    F1: 'The runner-up in the Losers Final takes third place.',
+    F2: 'The winners of both brackets meet in the Grand Final.',
+    F7: 'One match decides the title. No bracket reset.',
+    F8: '',
+    F9: '',
+    M1: 'Eight songs are drawn for this match.',
+    M2: 'Each player may ban one song or pass.',
+    M3: 'Each player picks one of the remaining songs.',
+    M4: 'The host’s song completes the set.',
+    M5: 'The higher three-song total wins.',
+    G1: 'Vote in person for up to two different songs.',
+    G2: 'The audience chooses the first two songs.',
+    G3: 'After two songs, both players return to the Spectator Room.',
+    G4: 'The host reveals the final song.',
+    G5: 'All three scores count. There is no bracket reset.',
+  });
+
+  // Fourteen matches including one Grand Final without a bracket reset.
   const DE_FIXTURE = Object.freeze({
     top8: TOP8_PROFILES,
     featuredMatch: {
@@ -571,43 +535,43 @@
     A2: {
       id: 'A2', chapter: 'qualifiers',
       prompt: '3 tracks · Total',
-      durationMs: 1400,
+      durationMs: 2400,
       mcCue: 'All 3 track scores are summed into a Stage 1 Total; the Top 4 cutoff marks automatic advancement.',
     },
     A3: {
       id: 'A3', chapter: 'qualifiers',
       prompt: 'Top 4 → Seeds 1–4',
-      durationMs: 1500,
+      durationMs: 2000,
       mcCue: 'The Stage 1 Top 4 qualify directly as Seeds 1 through 4 and skip Revival.',
     },
     A4: {
       id: 'A4', chapter: 'qualifiers',
       prompt: 'Others → Revival',
-      durationMs: 1500,
+      durationMs: 1700,
       mcCue: 'Everyone ranked 5th and below moves into the Revival Round for one more shot.',
     },
     A5: {
       id: 'A5', chapter: 'qualifiers',
       prompt: 'New tracks · Fresh start',
-      durationMs: 1500,
+      durationMs: 1900,
       mcCue: 'Revival features 3 fresh tracks. Prior Stage 1 scores reset to zero—Rank 5 holds no advantage.',
     },
     A6: {
       id: 'A6', chapter: 'qualifiers',
       prompt: '3 tracks · Total',
-      durationMs: 1600,
+      durationMs: 2600,
       mcCue: 'Revival ranks competitors strictly on the new 3-track total—anyone in Revival can overtake.',
     },
     A7: {
       id: 'A7', chapter: 'qualifiers',
       prompt: 'Top 4 → Seeds 5–8',
-      durationMs: 1500,
+      durationMs: 2200,
       mcCue: 'The Revival Top 4 advance in order to claim Seeds 5 through 8 and complete the Top 8.',
     },
     A8: {
       id: 'A8', chapter: 'qualifiers',
       prompt: 'Out',
-      durationMs: 1300,
+      durationMs: 2400,
       mcCue: 'Players outside the Revival Top 4 are eliminated, finalizing Seeds 1–8 for Double Elimination.',
     },
     // Plan B (> 20 competitors)
@@ -620,13 +584,13 @@
     B2: {
       id: 'B2', chapter: 'qualifiers',
       prompt: 'Odd → A · Even → B',
-      durationMs: 1800,
+      durationMs: 2300,
       mcCue: 'Odd Call Orders (1, 3, 5...) form Group A; Even Call Orders (2, 4, 6...) form Group B.',
     },
     B3: {
       id: 'B3', chapter: 'qualifiers',
       prompt: '3 tracks per group',
-      durationMs: 1500,
+      durationMs: 2600,
       mcCue: 'Both groups play 3 tracks independently. Scores are only compared inside your own group.',
     },
     B4: {
@@ -644,15 +608,40 @@
     B6: {
       id: 'B6', chapter: 'qualifiers',
       prompt: 'Seeds 1–8',
-      durationMs: 1800,
+      durationMs: 3200,
       mcCue: 'Group Top 4s interleave for Top 8 seeding: A1, B1, A2, B2, A3, B3, A4, B4.',
     },
-    // Keep existing cue IDs stable after retiring the draft walkthrough.
+    // M and G distinguish the examples from retired D2–8 and F3–6 snapshots.
     D1: {
       id: 'D1', chapter: 'double-elimination',
       prompt: 'High vs Low',
       durationMs: 1400,
       mcCue: 'Winners Round 1 pairs seeds 1v8, 2v7, 3v6, and 4v5. Let us follow Seed 3 Nozomi (#17) vs Seed 6 Echo.',
+    },
+    M1: {
+      id: 'M1', chapter: 'double-elimination',
+      prompt: 'Eight songs', durationMs: 2100,
+      mcCue: 'Draw eight songs. Nozomi and Echo take turns, starting with Nozomi.',
+    },
+    M2: {
+      id: 'M2', chapter: 'double-elimination',
+      prompt: 'Ban or pass', durationMs: 2650,
+      mcCue: 'Nozomi bans first. Echo goes next. Either player can pass instead.',
+    },
+    M3: {
+      id: 'M3', chapter: 'double-elimination',
+      prompt: 'Player picks', durationMs: 2950,
+      mcCue: 'Nozomi picks Track 1, then Echo picks a different song for Track 2.',
+    },
+    M4: {
+      id: 'M4', chapter: 'double-elimination',
+      prompt: 'Host reveal', durationMs: 2800,
+      mcCue: 'The second pick reveals the host’s secret track. This lineup is an example.',
+    },
+    M5: {
+      id: 'M5', chapter: 'double-elimination',
+      prompt: 'Three-track total', durationMs: 5200,
+      mcCue: 'Add all three scores. Echo wins the middle track, but Nozomi wins the match on total score.',
     },
     D9: {
       id: 'D9', chapter: 'double-elimination',
@@ -703,6 +692,31 @@
       durationMs: 4000,
       mcCue: 'The Winners Champion and Losers Champion converge into the Grand Final.',
     },
+    G1: {
+      id: 'G1', chapter: 'grand-final',
+      prompt: 'In-person vote', durationMs: 2950,
+      mcCue: 'The audience at the venue votes for one or two different songs out of eight. These are sample votes.',
+    },
+    G2: {
+      id: 'G2', chapter: 'grand-final',
+      prompt: 'Audience picks', durationMs: 2500,
+      mcCue: 'After voting closes and the host confirms the result, the two audience choices are announced together.',
+    },
+    G3: {
+      id: 'G3', chapter: 'grand-final',
+      prompt: 'After two songs', durationMs: 3700,
+      mcCue: 'Both finalists play the two audience picks and return to the Spectator Room before the final reveal.',
+    },
+    G4: {
+      id: 'G4', chapter: 'grand-final',
+      prompt: 'Host reveal', durationMs: 2750,
+      mcCue: 'Once both players are back, the host reveals the third track. This is a sample song.',
+    },
+    G5: {
+      id: 'G5', chapter: 'grand-final',
+      prompt: 'Final total', durationMs: 3700,
+      mcCue: 'Add the last score to the two audience tracks. One match decides the title, even if the Losers champion wins.',
+    },
     F7: {
       id: 'F7', chapter: 'grand-final',
       prompt: 'One final · No reset',
@@ -726,15 +740,15 @@
   const PLAN_A_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
-    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F7', 'F8', 'F9',
+    'D1', 'M1', 'M2', 'M3', 'M4', 'M5', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'F1', 'F2', 'G1', 'G2', 'G3', 'G4', 'G5', 'F7', 'F8', 'F9',
   ]);
 
   const PLAN_B_SEQUENCE = Object.freeze([
     'O1', 'O2',
     'B1', 'B2', 'B3', 'B4', 'B5', 'B6',
-    'D1', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
-    'F1', 'F2', 'F7', 'F8', 'F9',
+    'D1', 'M1', 'M2', 'M3', 'M4', 'M5', 'D9', 'D10', 'D11', 'D12', 'D13', 'D14',
+    'F1', 'F2', 'G1', 'G2', 'G3', 'G4', 'G5', 'F7', 'F8', 'F9',
   ]);
 
   function normalizePlan(plan) {
@@ -793,7 +807,7 @@
   return Object.freeze({
     VALID_PLANS,
     CHAPTERS,
-    DEMO_CHARTS,
+    DEMO_CHARTS, EXAMPLES, CAPTIONS, SAMPLE_NOTES,
     TOP8_PROFILES,
     DEMO_BRACKET_FIELDS,
     PLAN_A_FIXTURE,
