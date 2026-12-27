@@ -162,5 +162,17 @@ window.SongVote = (() => {
     refresh();
     if (open) clock=setInterval(refresh,250);
   }
-  return {paint};
+  function stop(root) {
+    clearInterval(clock);
+    clock = null;
+    if (!root) return;
+    for (const row of root.querySelectorAll('.sv-row')) {
+      cancelAnimationFrame(row.frame);
+      row.frame = 0;
+      row.motion?.cancel();
+      row.motion = null;
+    }
+  }
+
+  return { paint, stop };
 })();

@@ -21,6 +21,7 @@ Environment variables:
 - `HOST` (default `127.0.0.1`): Set to your LAN IP when connecting OBS Studio or tablets (e.g., `/scorekeeper/`, `/host/`) from another device.
 - `PORT` (default `3000`): HTTP server port.
 - `DATA_DIR` (default `./data`): Directory for atomic state persistence (`tournament-state.json`) and rolling backups (`data/backups/`).
+  Keep the entire directory when backing up. JSON snapshots only reference uploads in `media/`. The server never automatically prunes uploads. Check free space before an event. The internal offline maintenance function `pruneUnusedMedia()` checks all retained backups and moves unused files to `media-quarantine/<batch>/`. To recover a clip for an older export, stop the server and copy the file back into `media/` under its original name.
   Snapshots containing the retired trailer scene, cue or media slot are unsupported. If the primary file contains one, startup stops without rolling back. Keep the original directory intact and use a fresh `DATA_DIR` for a new event.
 
 ---
@@ -39,6 +40,17 @@ Environment variables:
 ---
 
 ## Live production
+
+### Rules briefing
+
+Use **Local Preview Rehearsal** in Control to try either plan off air. On Program, Host advances one cue at a time. Wait for each animation to settle before pressing **Next**. **Previous** returns to the last frame of the preceding cue. Control can replay a cue. Skipping the briefing goes straight to Qualifiers.
+
+- In Plan A, Stage 1 places 1–4 take seeds 1–4. Revival starts from zero and awards seeds 5–8. In Plan B, alternate group places A1, B1, A2, B2 through A4, B4. Pause on A8 or B6 to explain the seed order.
+- After the draw, follow Nozomi (#17) through the bracket in gold. M1–M5 show the eight-song draw, optional bans, picks, host reveal and three-track total. D9 returns to the bracket.
+- G1–G5 show sample in-person votes, both audience picks, a subtotal, the return to the Spectator Room and the host reveal before the final total. Pause on G3 to explain the return. F7–F9 show the decision, awards and recap.
+- These examples use fictional songs and scores with cropped club posters. The briefing never starts voting or changes match scores. Reduced motion shows the settled frame of each cue.
+
+### Event setup
 
 The three six-digit staff PINs and the session key stay in `DATA_DIR`. Keep that folder private. Optional overrides are `CONTROL_PIN`, `SCOREKEEPER_PIN` and `HOST_PIN`. Use different PINs for each desk.
 

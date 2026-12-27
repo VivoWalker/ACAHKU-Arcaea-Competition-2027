@@ -6,7 +6,43 @@
     let latestRevision = -1;
     let stream;
     let dialog;
+    let reconnectTimer = 0;
+    let watchdogTimer = 0;
+    let generation = 0;
+    let reconnectAttempt = 0;
+    let pausedForPageHide = false;
+    const WATCHDOG_MS = 40_000;
     const endpoint = `/api/state?role=${role}`;
+
+    function clearTimers() {
+      clearTimeout(reconnectTimer);
+      clearTimeout(watchdogTimer);
+      reconnectTimer = 0;
+      watchdogTimer = 0;
+    }
+
+    function scheduleReconnect(delayMs) {
+      if (pausedForPageHide) return;
+      clearTimers();
+      stream?.close?.();
+      stream = null;
+      generation += 1;
+      const delay = delayMs !== undefined
+        ? delayMs
+        : Math.min(10_000, 1500 * Math.pow(1.5, Math.min(reconnectAttempt++, 5)));
+      reconnectTimer = setTimeout(start, delay);
+    }
+
+    function resetWatchdog(gen) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = setTimeout(() => {
+        if (gen !== generation || pausedForPageHide) return;
+        status.textContent = 'Reconnecting';
+        status.classList.add('offline');
+        scheduleReconnect(0);
+      }, WATCHDOG_MS);
+      watchdogTimer?.unref?.();
+    }
 
     function accept(state) {
       if (state.revision < latestRevision) return;
@@ -39,6 +75,7 @@
             message.textContent = '';
             form.reset();
             dialog.close();
+            reconnectAttempt = 0;
             start();
           } catch {
             message.textContent = 'The tournament server is unavailable.';
@@ -51,30 +88,74 @@
     }
 
     async function start() {
-      stream?.close();
+      if (pausedForPageHide) return;
+      clearTimers();
+      stream?.close?.();
+      stream = null;
+      const gen = ++generation;
       try {
         const response = await fetch(endpoint, { cache: 'no-store' });
+        if (gen !== generation) return;
         if (response.status === 401) { pair(); return; }
         if (!response.ok) throw new Error('Staff state unavailable.');
         latestRevision = -1;
-        accept(await response.json());
-        stream = new EventSource(`/api/events?scope=operator&role=${role}`);
-        stream.addEventListener('state', (event) => {
+        const initialState = await response.json();
+        if (gen !== generation) return;
+        accept(initialState);
+        const es = new EventSource(`/api/events?scope=operator&role=${role}`);
+        stream = es;
+        resetWatchdog(gen);
+        es.addEventListener('open', () => {
+          if (gen !== generation) return;
+          reconnectAttempt = 0;
+          resetWatchdog(gen);
+        });
+        es.addEventListener('ping', () => {
+          if (gen !== generation) return;
+          resetWatchdog(gen);
+        });
+        es.addEventListener('state', (event) => {
+          if (gen !== generation) return;
+          reconnectAttempt = 0;
+          resetWatchdog(gen);
           status.textContent = label;
           status.classList.remove('offline');
           accept(JSON.parse(event.data));
         });
-        stream.onerror = () => {
+        es.onerror = () => {
+          if (gen !== generation) return;
           status.textContent = 'Reconnecting';
           status.classList.add('offline');
-          if (stream.readyState === EventSource.CLOSED) setTimeout(start, 1500);
+          if (es.readyState === EventSource.CLOSED) scheduleReconnect();
         };
       } catch {
+        if (gen !== generation) return;
         status.textContent = 'Reconnecting';
         status.classList.add('offline');
-        setTimeout(start, 1500);
+        scheduleReconnect();
       }
     }
+
+    window.addEventListener('pagehide', () => {
+      pausedForPageHide = true;
+      clearTimers();
+      stream?.close?.();
+      stream = null;
+      generation += 1;
+    });
+    window.addEventListener('pageshow', () => {
+      if (!pausedForPageHide) return;
+      pausedForPageHide = false;
+      reconnectAttempt = 0;
+      start();
+    });
+    window.addEventListener('online', () => {
+      if (pausedForPageHide) return;
+      if (!stream || stream.readyState === EventSource.CLOSED || status.classList.contains('offline')) {
+        reconnectAttempt = 0;
+        scheduleReconnect(0);
+      }
+    });
     start();
   }
 

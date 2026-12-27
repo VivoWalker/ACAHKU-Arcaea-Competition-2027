@@ -151,12 +151,36 @@
   const query = new URLSearchParams(location.search);
   const silent = query.get('audio') === '0' || query.get('preview') === '1' || window.parent !== window;
   const canvas = document.getElementById('canvas');
-  let player, signature, currentSongId = null, nextClip, playbackTimer, obsActive = true;
-  let state, scene, clockOffset;
+  let player, signature, currentSongId = null, nextClip, playbackTimer, retryTimer, obsActive = true;
+  let state, scene, clockOffset = 0, clockCalibrated = false;
+  let failedKey = null, failedCount = 0;
+
+  function updateClockOffset(serverNow) {
+    if (!Number.isFinite(serverNow)) return;
+    const sample = serverNow - Date.now();
+    if (!clockCalibrated || Math.abs(sample - clockOffset) > 2000) {
+      clockOffset = sample;
+      clockCalibrated = true;
+      return;
+    }
+    clockOffset += (sample - clockOffset) * (sample > clockOffset ? 0.5 : 0.1);
+  }
+
+  function computeLoopDrift(currentTime, desired, duration, loop) {
+    const raw = Math.abs(currentTime - desired);
+    return loop ? Math.min(raw, Math.max(0, duration - raw)) : raw;
+  }
 
   // The program source owns one mix. Embedded monitors never fetch or play cues.
   const effects = new Map();
+  const effectStatus = new Map();
+  const effectNames = ['shutter_close', 'shutter_open', 'track_clear', 'track_pure',
+    'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const playing = new Set();
+  const failedSounds = new Map();
+  let lastSoundRetryAt = 0;
+  let musicParts = [null, null];
+  let musicLoading = false;
   let context, master, music;
   const musicEnabled = query.get('bgm') !== '0';
   const soundEnabled = !silent && query.get('sfx') !== '0';
@@ -169,7 +193,57 @@
         return response.arrayBuffer();
       })
       .then(bytes => context.decodeAudioData(bytes))
-      .catch(error => { console.warn('Unavailable broadcast sound', path, error); });
+      .catch(error => {
+        console.warn('Unavailable broadcast sound', path, error);
+        return null;
+      });
+  }
+
+  function loadEffect(name) {
+    const p = loadSound('sfx/' + name + '.wav').then((buffer) => {
+      effectStatus.set(name, Boolean(buffer));
+      if (!buffer) failedSounds.set('sfx:' + name, (failedSounds.get('sfx:' + name) || 0) + 1);
+      else failedSounds.delete('sfx:' + name);
+      return buffer;
+    });
+    effects.set(name, p);
+    return p;
+  }
+
+  function loadMusic() {
+    if (!musicEnabled || musicLoading) return music;
+    musicLoading = true;
+    const parts = ['full', 'loop'].map((part, i) => {
+      if (musicParts[i]) return Promise.resolve(musicParts[i]);
+      return loadSound('bgm/result_vs_' + part + '.ogg').then((buffer) => {
+        musicParts[i] = buffer;
+        if (!buffer) failedSounds.set('bgm:' + part, (failedSounds.get('bgm:' + part) || 0) + 1);
+        else failedSounds.delete('bgm:' + part);
+        return buffer;
+      });
+    });
+    music = Promise.all(parts).finally(() => { musicLoading = false; });
+    return music;
+  }
+
+  function retryMissingSounds() {
+    if (!context || !active()) return;
+    const nowMs = Date.now();
+    if (nowMs - lastSoundRetryAt < 10_000) return;
+    let retried = false;
+    if (soundEnabled) {
+      for (const name of effectNames) {
+        if (effectStatus.get(name) === false && (failedSounds.get('sfx:' + name) || 0) < 3) {
+          loadEffect(name);
+          retried = true;
+        }
+      }
+    }
+    if (musicEnabled && !musicLoading && musicParts.some((p, i) => !p && (failedSounds.get('bgm:' + (i ? 'loop' : 'full')) || 0) < 3)) {
+      loadMusic();
+      retried = true;
+    }
+    if (retried) lastSoundRetryAt = nowMs;
   }
 
   function prepareAudio() {
@@ -186,13 +260,10 @@
       return;
     }
     if (soundEnabled) {
-      for (const name of ['shutter_close', 'shutter_open', 'track_clear', 'track_pure',
-        'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear']) {
-        effects.set(name, loadSound('sfx/' + name + '.wav'));
-      }
+      for (const name of effectNames) loadEffect(name);
     }
     if (musicEnabled) {
-      music = Promise.all(['full', 'loop'].map(part => loadSound('bgm/result_vs_' + part + '.ogg')));
+      loadMusic();
     }
   }
 
@@ -284,6 +355,9 @@
   function release() {
     clearTimeout(playbackTimer);
     if (!player) return;
+    player.onerror = null;
+    player.onloadedmetadata = null;
+    player.ontimeupdate = null;
     player.pause();
     player.removeAttribute('src');
     player.load();
@@ -294,6 +368,7 @@
   let musicWanted = false;
   function refresh() {
     clearTimeout(nextClip);
+    clearTimeout(retryTimer);
     if (master) {
       master.gain.value = state?.broadcast.audioVolume ?? 0.25;
       if (!active()) stopCues();
@@ -308,10 +383,15 @@
     const key = clip && localPath.test(clip.path) && (!silent || clip.video)
       ? JSON.stringify([clip.path, clip.startedAt, clip.songId, clip.loop]) : null;
     const level = silent ? 0 : state?.broadcast.audioVolume ?? 0.25;
+    if (key !== failedKey) {
+      failedKey = null;
+      failedCount = 0;
+    }
     if (signature === key) {
       if (player) player.volume = level;
       return;
     }
+    if (key && failedKey === key && failedCount >= 3) return;
     release();
     signature = key;
     if (!key) return;
@@ -326,8 +406,18 @@
     const fail = () => {
       if (player !== el) return;
       release();
+      signature = null;
       if (silent && window.parent !== window) {
         window.parent.postMessage({ type: 'media-error', scene }, location.origin);
+      }
+      if (failedKey !== key) {
+        failedKey = key;
+        failedCount = 1;
+      } else {
+        failedCount += 1;
+      }
+      if (failedCount < 3) {
+        retryTimer = setTimeout(refresh, Math.min(8000, 1500 * failedCount));
       }
     };
     el.onerror = fail;
@@ -335,12 +425,24 @@
       if (player !== el) return;
       const elapsed = clip.video ? (Date.now() + clockOffset - clip.startedAt) / 1000
         : clip.offset + (Date.now() - loadAt) / 1000;
-      if (elapsed > 0.08) el.currentTime = el.loop ? elapsed % el.duration : Math.min(el.duration, elapsed);
-      el.play().catch((error) => {
+      if (elapsed > 0.08 && Number.isFinite(el.duration) && el.duration > 0) {
+        el.currentTime = el.loop ? elapsed % el.duration : Math.min(el.duration, elapsed);
+      }
+      el.play().then(() => {
+        if (player === el && failedKey === key) {
+          failedKey = null;
+          failedCount = 0;
+        }
+      }).catch((error) => {
         if (error.name === 'NotAllowedError' && player === el && !el.muted) {
           // A regular browser may block autoplay. Keep video visible and retry on user input.
           el.muted = true;
-          el.play().catch(fail);
+          el.play().then(() => {
+            if (player === el && failedKey === key) {
+              failedKey = null;
+              failedCount = 0;
+            }
+          }).catch(fail);
         } else fail();
       });
     }
@@ -353,9 +455,10 @@
     // Recover synchronization after a buffering stall without seeking on every state change.
     if (clip.video) el.ontimeupdate = () => {
       if (player !== el || el.seeking || el.paused || el.readyState < 3) return;
+      if (!Number.isFinite(el.duration) || el.duration <= 0) return;
       const elapsed = Math.max(0, (Date.now() + clockOffset - clip.startedAt) / 1000);
       const desired = el.loop ? elapsed % el.duration : Math.min(el.duration, elapsed);
-      if (Math.abs(el.currentTime - desired) > 0.4) el.currentTime = desired;
+      if (computeLoopDrift(el.currentTime, desired, el.duration, el.loop) > 0.4) el.currentTime = desired;
     };
     canvas.append(el);
     el.src = clip.path;
@@ -364,7 +467,8 @@
   function sync(snapshot, sceneId) {
     state = snapshot;
     scene = sceneId;
-    clockOffset = (state.serverNow || Date.now()) - Date.now();
+    updateClockOffset(state.serverNow);
+    retryMissingSounds();
     refresh();
   }
 
@@ -379,13 +483,27 @@
     prepareAudio();
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('obsSourceActiveChanged', (event) => { obsActive = event.detail.active; refresh(); });
-    window.addEventListener('pagehide', () => { clearTimeout(nextClip); stopCues(); release(); signature = null; });
-    window.addEventListener('pageshow', refresh);
+    window.addEventListener('pagehide', () => { clearTimeout(nextClip); clearTimeout(retryTimer); stopCues(); release(); signature = null; });
+    window.addEventListener('pageshow', () => { failedKey = null; failedCount = 0; refresh(); });
     window.addEventListener('pointerdown', () => {
       if (player && !silent) player.muted = false;
       if (context?.state === 'suspended') context.resume().catch(() => {});
     });
-    new MutationObserver(refresh).observe(canvas, { attributes: true, attributeFilter: ['class'] });
+    let wasOffline = canvas.classList.contains('is-offline');
+    new MutationObserver(() => {
+      const offline = canvas.classList.contains('is-offline');
+      if (wasOffline && !offline) {
+        failedKey = null;
+        failedCount = 0;
+        retryMissingSounds();
+      }
+      wasOffline = offline;
+      refresh();
+    }).observe(canvas, { attributes: true, attributeFilter: ['class'] });
   }
-  window.StudioMedia = { render, bind, volume, sync, beginCue, effect, previewSongId: () => currentSongId };
+  window.StudioMedia = {
+    render, bind, volume, sync, beginCue, effect,
+    previewSongId: () => currentSongId,
+    _computeLoopDrift: computeLoopDrift,
+  };
 })();

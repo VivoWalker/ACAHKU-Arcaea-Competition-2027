@@ -1168,15 +1168,16 @@ img { display: block; object-fit: cover; }
 #shutterMount i {
   position:absolute; top:-6px; height:1092px; width:1816px; left:-6px; z-index:1;
   background:url('/assets/arcaea/transitions/shutter_l.png') center -78px/100% 1436px no-repeat;
-  animation:close-left var(--close-time) ease-in-out both; will-change:transform;
+  animation:close-left var(--close-time) ease-in-out both;
 }
+#shutterMount.doors i, #shutterMount.beam i { will-change:transform; }
 #shutterMount i+i {
   left:auto; right:-6px; width:639px; z-index:0;
   background-image:url('/assets/arcaea/transitions/shutter_r.png'); animation-name:close-right;
 }
 #shutterMount.beam i {
   left:-34%; width:168%; background:linear-gradient(90deg,#abeafa,white 40% 60%,#ebd7ff);
-  transform:skewX(-45deg); animation:beam-in var(--close-time) ease-in-out both; will-change:transform;
+  transform:skewX(-45deg); animation:beam-in var(--close-time) ease-in-out both;
 }
 #shutterMount.beam i+i {display:none}
 #shutterMount.beam.open i {animation:beam-out var(--open-time) ease-in-out both}
@@ -1191,3 +1192,5 @@ img { display: block; object-fit: cover; }
 @keyframes pop {from{transform:scale(.84);opacity:0}}
 @keyframes rotate {to{transform:rotate(360deg)}}
 .reduced *, .reduced *::before {animation:none!important}
+.reduced #sceneViewport .standby-scene .sb-drift,
+.reduced #sceneViewport .standby-scene .sb-copy {will-change:auto}

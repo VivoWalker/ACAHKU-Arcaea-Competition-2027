@@ -1630,6 +1630,7 @@
       if (mist._lastOpacity !== mistOpacity) {
         mist._lastOpacity = mistOpacity;
         mist.style.opacity = mistOpacity.toFixed(3);
+        mist.style.visibility = mistOpacity > 0.005 ? 'visible' : 'hidden';
       }
       arenaCut.style.opacity = cut.visible ? cut.opacity.toFixed(3) : '0';
       arenaCut.style.transform = `translate3d(0,${cut.y.toFixed(2)}px,0) scale(${cut.scale.toFixed(4)})`;
@@ -1638,6 +1639,19 @@
       arenaCut.style.setProperty('--cut-tie', cut.tie.toFixed(3));
       arenaCut.style.setProperty('--diamond-scale', cut.diamondScale.toFixed(3));
 
+      const setStyle = (node, prop, cacheKey, val, cache) => {
+        if (cache[cacheKey] !== val) {
+          cache[cacheKey] = val;
+          node.style[prop] = val;
+        }
+      };
+      const setVar = (node, name, cacheKey, val, cache) => {
+        if (cache[cacheKey] !== val) {
+          cache[cacheKey] = val;
+          node.style.setProperty(name, val);
+        }
+      };
+
       for (const [id, ps] of states.entries()) {
         const ref = platesById.get(id);
         if (!ref) continue;
@@ -1645,6 +1659,7 @@
         if (!ps.visible || ps.opacity <= 0.005) {
           if (cache.vis !== false) {
             cache.vis = false;
+            cache.opacity = '0';
             el.style.opacity = '0';
             el.style.visibility = 'hidden';
           }
@@ -1654,25 +1669,33 @@
           cache.vis = true;
           el.style.visibility = 'visible';
         }
-        el.style.opacity = ps.opacity.toFixed(3);
-        el.style.transform = `translate3d(${ps.x.toFixed(2)}px,${ps.y.toFixed(2)}px,0) scale(${ps.scale.toFixed(4)})`;
-        el.style.zIndex = ps.zIndex;
-        el.style.clipPath = ps.clipTop > 0.5 || ps.clipBottom > 0.5
+        setStyle(el, 'opacity', 'opacity', ps.opacity.toFixed(3), cache);
+        setStyle(el, 'transform', 'transform', `translate3d(${ps.x.toFixed(2)}px,${ps.y.toFixed(2)}px,0) scale(${ps.scale.toFixed(4)})`, cache);
+        const zVal = String(ps.zIndex);
+        setStyle(el, 'zIndex', 'zIndex', zVal, cache);
+        const clipVal = ps.clipTop > 0.5 || ps.clipBottom > 0.5
           ? `inset(${ps.clipTop.toFixed(1)}px 0 ${ps.clipBottom.toFixed(1)}px 0)`
           : '';
-        el.classList.toggle('is-rail', ps.isRail);
-        el.classList.toggle('is-focused', ps.isFocused);
-        el.style.setProperty('--rail', ps.rail.toFixed(4));
-        el.style.setProperty('--tall', ps.tall.toFixed(4));
-        el.style.setProperty('--focus', ps.focus.toFixed(3));
-        el.style.setProperty('--highlight', ps.highlight.toFixed(3));
-        el.style.setProperty('--qualified', ps.qualified.toFixed(3));
-        el.style.setProperty('--tied', ps.tied.toFixed(3));
-        el.style.setProperty('--total-glow', ps.totalGlow.toFixed(3));
-        el.style.setProperty('--rank-alpha', ps.rankAlpha.toFixed(3));
-        el.style.setProperty('--badge-alpha', ps.badgeAlpha.toFixed(3));
+        setStyle(el, 'clipPath', 'clipPath', clipVal, cache);
+        if (cache.isRail !== ps.isRail) {
+          cache.isRail = ps.isRail;
+          el.classList.toggle('is-rail', ps.isRail);
+        }
+        if (cache.isFocused !== ps.isFocused) {
+          cache.isFocused = ps.isFocused;
+          el.classList.toggle('is-focused', ps.isFocused);
+        }
+        setVar(el, '--rail', 'rail', ps.rail.toFixed(4), cache);
+        setVar(el, '--tall', 'tall', ps.tall.toFixed(4), cache);
+        setVar(el, '--focus', 'focus', ps.focus.toFixed(3), cache);
+        setVar(el, '--highlight', 'highlight', ps.highlight.toFixed(3), cache);
+        setVar(el, '--qualified', 'qualified', ps.qualified.toFixed(3), cache);
+        setVar(el, '--tied', 'tied', ps.tied.toFixed(3), cache);
+        setVar(el, '--total-glow', 'totalGlow', ps.totalGlow.toFixed(3), cache);
+        setVar(el, '--rank-alpha', 'rankAlpha', ps.rankAlpha.toFixed(3), cache);
+        setVar(el, '--badge-alpha', 'badgeAlpha', ps.badgeAlpha.toFixed(3), cache);
 
-        rankWrap.style.opacity = ps.rankAlpha.toFixed(3);
+        setStyle(rankWrap, 'opacity', 'rankWrapOp', ps.rankAlpha.toFixed(3), cache);
         if (cache.oldRank !== ps.oldRank) {
           cache.oldRank = ps.oldRank;
           rankOld.textContent = ps.oldRank;
@@ -1682,10 +1705,10 @@
           rankNew.textContent = ps.newRank;
         }
         const rc = ps.rankCross;
-        rankOld.style.opacity = (1 - smoothstep(rc / 0.55)).toFixed(3);
-        rankOld.style.transform = `translateY(${(-8 * rc).toFixed(2)}px)`;
-        rankNew.style.opacity = (ps.oldRank ? smoothstep((rc - 0.45) / 0.55) : rc).toFixed(3);
-        rankNew.style.transform = `translateY(${(8 * (1 - rc)).toFixed(2)}px)`;
+        setStyle(rankOld, 'opacity', 'rankOldOp', (1 - smoothstep(rc / 0.55)).toFixed(3), cache);
+        setStyle(rankOld, 'transform', 'rankOldTf', `translateY(${(-8 * rc).toFixed(2)}px)`, cache);
+        setStyle(rankNew, 'opacity', 'rankNewOp', (ps.oldRank ? smoothstep((rc - 0.45) / 0.55) : rc).toFixed(3), cache);
+        setStyle(rankNew, 'transform', 'rankNewTf', `translateY(${(8 * (1 - rc)).toFixed(2)}px)`, cache);
 
         const row = rowById.get(id);
         for (let col = 0; col < 3; col++) {
@@ -1697,8 +1720,11 @@
             cache['sc' + col] = txt;
             cel.textContent = txt;
           }
-          cel.style.opacity = (ps.scoreCellAlphas[col] * Math.max(0, 1 - ps.rail * 2.5)).toFixed(3);
-          cel.style.transform = ps.scoreCellY[col] === 0 && ps.scoreCellScale[col] === 1 ? '' : `translateY(${ps.scoreCellY[col].toFixed(2)}px) scale(${ps.scoreCellScale[col].toFixed(4)})`;
+          setStyle(cel, 'opacity', 'scoreOp' + col, (ps.scoreCellAlphas[col] * Math.max(0, 1 - ps.rail * 2.5)).toFixed(3), cache);
+          const scTf = ps.scoreCellY[col] === 0 && ps.scoreCellScale[col] === 1
+            ? ''
+            : `translateY(${ps.scoreCellY[col].toFixed(2)}px) scale(${ps.scoreCellScale[col].toFixed(4)})`;
+          setStyle(cel, 'transform', 'scoreTf' + col, scTf, cache);
         }
 
         const totalTxt = ps.totalPlaceholder ? '—' : (row?.dq ? 'DQ' : ps.totalValue == null ? '—' : score(ps.totalValue));
@@ -1706,17 +1732,17 @@
           cache.total = totalTxt;
           totalEl.textContent = totalTxt;
         }
-        totalEl.style.opacity = ps.totalAlpha.toFixed(3);
+        setStyle(totalEl, 'opacity', 'totalOp', ps.totalAlpha.toFixed(3), cache);
 
         if (cache.badge !== ps.badgeText) {
           cache.badge = ps.badgeText;
           badgeEl.textContent = ps.badgeText;
         }
-        badgeEl.style.opacity = (ps.badgeAlpha * Math.max(0, 1 - ps.rail * 3)).toFixed(3);
+        setStyle(badgeEl, 'opacity', 'badgeOp', (ps.badgeAlpha * Math.max(0, 1 - ps.rail * 3)).toFixed(3), cache);
 
         if (sweepEl) {
-          sweepEl.style.setProperty('--sweep-alpha', ps.sweepAlpha.toFixed(3));
-          sweepEl.style.setProperty('--sweep-p', ps.sweepP.toFixed(3));
+          setVar(sweepEl, '--sweep-alpha', 'sweepAlpha', ps.sweepAlpha.toFixed(3), cache);
+          setVar(sweepEl, '--sweep-p', 'sweepP', ps.sweepP.toFixed(3), cache);
         }
       }
     }
@@ -1872,6 +1898,9 @@
 
     cancelAnimationFrame(scrollFrame);
     scrollFrame = 0;
+    let lastRollTransform = '';
+    let lastScrolling = null;
+    let lastFadePx = null;
     function frame(time) {
       scrollFrame = 0;
       clearTimeout(scrollTimer);
@@ -1885,10 +1914,22 @@
       let offset = cfg.reducedMotion ? R.standingsReducedOffset(clock) : clock.offset;
       if (seek) offset = from + (offset - from) * smoothstep(Math.min(1, seekAge / 650));
       lastBoard.offset = offset;
-      roll.style.transform = 'translate3d(0,' + (-offset * rowHeight) + 'px,0)';
+      const rollTransform = 'translate3d(0,' + (-offset * rowHeight).toFixed(2) + 'px,0)';
+      if (rollTransform !== lastRollTransform) {
+        lastRollTransform = rollTransform;
+        roll.style.transform = rollTransform;
+      }
       const fade = Math.max(0, Math.min(1, offset * 2, (clock.distance - offset) * 2));
-      roll.parentElement.classList.toggle('is-scrolling', fade > 0);
-      roll.parentElement.style.setProperty('--fade', fade * rowHeight * 0.85 + 'px');
+      const isScrolling = fade > 0;
+      if (isScrolling !== lastScrolling) {
+        lastScrolling = isScrolling;
+        roll.parentElement.classList.toggle('is-scrolling', isScrolling);
+      }
+      const fadePx = Math.round(fade * rowHeight * 0.85 * 2) / 2;
+      if (fadePx !== lastFadePx) {
+        lastFadePx = fadePx;
+        roll.parentElement.style.setProperty('--fade', fadePx + 'px');
+      }
       for (const item of moving) {
         const { el, layer, prior, next, output, prevOutput, current, y, climbing, changedRank, oldRank } = item;
         const progress = smoothstep(Math.min(1, Math.max(0, (age - 1150) / 1450)));
