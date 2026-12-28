@@ -17,11 +17,12 @@ test('event library preserves chart order, separate appearances and playable med
   assert.equal(new Set(library.map(s => s.art)).size, 85);
   assert.deepEqual(library.filter(s => s.pool === 'tiebreak').map(s =>
     [s.id, s.title, s.pack, s.difficulty, s.constant, s.totalNotes, s.eligible]),
-    [['tb-sacrosanct', '⊥⊬', 'Divine Oblivion', 'FTR', 10.7, 1888, true]]);
+    [['de-68', 'Heavenly caress', 'Memory Archive', 'BYD', 10.9, 1717, true],
+     ['tb-sacrosanct', '⊥⊬', 'Divine Oblivion', 'FTR', 10.7, 1888, true]]);
   assert.equal(library.filter(s => s.difficulty === 'INS').length, 4);
   assert.equal(library.filter(s => s.full).length, 3);
-  assert.equal(library.filter(s => s.pool === 'de-pool').length, 68);
-  assert.equal(library.filter(s => s.pool === 'de-pool' && s.eligible !== false).length, 67);
+  assert.equal(library.filter(s => s.pool === 'de-pool').length, 67);
+  assert.equal(library.filter(s => s.pool === 'de-pool' && s.eligible !== false).length, 66);
   assert.equal(charts.get('de-37').eligible, false);
   assert.equal(charts.get('host-11').title, 'Aegleseeker');
   assert.equal(charts.get('host-11').eligible, true);

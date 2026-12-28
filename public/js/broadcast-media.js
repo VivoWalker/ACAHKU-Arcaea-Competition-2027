@@ -455,7 +455,7 @@
     if (scene === 'qualifier-waiting') {
       const q = state.qualifier;
       const second = ['revival', 'groupB'].includes(state.derived.activeRound);
-      const id = (second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot];
+      const id = state.derived.tie?.onAir ? state.derived.tie.songId : (second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot];
       const clip = id && media?.songs?.find(c => c.songId === id);
       if (clip) {
         const offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % clip.duration;

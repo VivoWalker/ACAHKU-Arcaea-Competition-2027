@@ -228,15 +228,27 @@
     updateWaitLabels();
   }
 
-  function tiebreakPicker(id, label) {
-    const charts = state.library.filter((s) => s.eligible !== false);
+  function tiebreakPicker(id) {
+    const d = state.derived;
+    const song = songById(d.nextTieSong);
     return `<form id="${id}" class="inline-form">
-      <label class="field">Tiebreak chart<select required name="songId">
-        <option value="">Choose a chart</option>
-        ${charts.map((s) => `<option value="${esc(s.id)}">${esc(s.title)} · ${esc(s.difficulty)} ${esc(s.level)}${s.plus ? '+' : ''} · ${esc(s.pool)}</option>`).join('')}
-      </select></label>
-      <button type="submit" class="btn warn">${label}</button>
+      <strong>Tiebreak ${d.nextTieNumber} · ${song ? esc(song.title + ' · ' + song.difficulty + ' ' + song.constant) : 'Random unused DE song'}</strong>
+      <button type="submit" class="btn warn">${song ? 'Select Tiebreaker' : 'Draw Tiebreaker'}</button>
     </form>`;
+  }
+
+  async function addTie(event) {
+    event?.preventDefault();
+    const { activeRound, qualifierRankings } = state.derived;
+    const qualifier = state.stage === 'qualifier';
+    const target = qualifier ? { round: activeRound, playerIds: qualifierRankings[activeRound].tiedPlayerIds }
+      : { matchId: currentMatch().id };
+    if (!confirm('Use the next global tiebreak song? Random draws cannot be rerolled.')) return;
+    if (await postAction(qualifier ? 'add-qualifier-tiebreak' : 'add-match-tiebreak',
+        { ...target, auto: true, expectedRevision: state.revision })) {
+      deckOverride = null;
+      renderAll();
+    }
   }
 
   function autoDeckView(st) {
@@ -302,6 +314,18 @@
       } finally {
         busy = false;
       }
+      return;
+    }
+    if (step.completeTie) {
+      setDeckOverride('bracket');
+      $('btnCompleteMatch')?.click();
+      return;
+    }
+    if (step.addTie) return addTie();
+    if (step.confirmTie) {
+      if (hasUnsavedScoreDraft()) return showToast('Save your score entries first.', true);
+      setDeckOverride('scores');
+      $('deckScores').querySelector('[data-confirm-tie]')?.click();
       return;
     }
     if (step.scores) {
@@ -429,6 +453,9 @@
   }
 
   function progressItems(st) {
+    const tie = st.derived?.tie;
+    if (tie?.onAir) return [{ id: tie.songId, label: 'Tiebreak ' + tie.number, active: true,
+      detail: tie.scores.filter(Number.isFinite).length + '/' + tie.ids.length + ' scored' }];
     const q = st.qualifier;
     if (st.stage === 'qualifier' && ['qualifier-waiting', 'qualifier-match', 'qualifier-processing', 'qualifier-result'].includes(st.scene)) {
       const round = st.derived.activeRound;
@@ -559,6 +586,22 @@
     const m = currentMatch();
     const qualifier = state.stage === 'qualifier';
 
+    const tie = d.tie;
+    if (tie && (tie.onAir || !tie.confirmed)) {
+      const song = songById(tie.songId);
+      const players = tie.groups[tie.index].map(id => playerById(id));
+      head.innerHTML = `<div class="deck-context-title"><h2>Tiebreak ${tie.number} · ${esc(song?.title)}</h2>
+        ${tie.number <= 2 && !tie.confirmed && !tie.scores.some(Number.isFinite) ?
+          '<button class="btn" id="cancelTie">Cancel Tiebreak</button>' : ''}</div>
+        <div class="deck-note">${tie.groups.length > 1 ? 'Group ' + (tie.index + 1) + ' · ' : ''}
+        ${players.map(p => esc('#' + p.checkInNo + ' ' + p.name)).join(' · ')} ·
+        ${tie.confirmed ? 'Confirmed' : tie.scores.filter(Number.isFinite).length + ' / ' + tie.ids.length + ' saved'}</div>`;
+      head.querySelector('#cancelTie')?.addEventListener('click', () => {
+        if (confirm('Cancel this unscored tiebreak and restore its slot?'))
+          postAction('cancel-tiebreak', { tieId: tie.id, expectedRevision: state.revision });
+      });
+      return;
+    }
     if (['opening', 'briefing', 'standby'].includes(view)) {
       const title = view === 'opening' ? 'Opening Standby' : view === 'briefing' ? 'Rules Briefing' : 'Intermission';
       head.innerHTML = `<div class="deck-context-title"><h2>${title}</h2></div>
@@ -1071,18 +1114,16 @@
           <label class="field">Check-In #<input name="checkInNo" type="number" min="1" value="${Math.max(0, ...players.map((p) => p.checkInNo)) + 1}" required></label>
           <label class="field">Player Name<input name="name" placeholder="Arcaea_Player" required></label>
           <label class="field">UID<input name="uid" placeholder="123 456 789"></label>
-          <label class="field">PTT<input name="ptt" type="number" step="0.01" min="0" max="13.5" value="12.20"></label>
           <button type="submit" class="btn primary">Add player</button>
         </form>
       </details>` : ''}
       ${players.length ? `<div class="deck-card">
         <h3>Registered players</h3>
         <div class="table-wrap"><table class="studio-table">
-          <thead><tr><th>#</th><th>Player</th><th>PTT</th><th>Actions</th></tr></thead>
+          <thead><tr><th>#</th><th>Player</th><th>Actions</th></tr></thead>
           <tbody>${players.map((p) => `<tr>
             <td>${rosterLocked ? p.checkInNo : `<button type="button" class="btn number-field" data-number="${esc(p.id)}" aria-label="Edit number for ${esc(p.name)}">#${p.checkInNo}</button>`}</td>
             <td><strong>${esc(p.name)}</strong>${p.uid ? ` <small>${esc(p.uid)}</small>` : ''}</td>
-            <td>${Number(p.ptt).toFixed(2)}</td>
             <td>${!rosterLocked ? `<button type="button" class="btn danger" data-del-player="${esc(p.id)}">Remove</button>` : '<span style="color:var(--studio-muted);">Locked</span>'}</td>
           </tr>`).join('')}</tbody>
         </table></div>
@@ -1123,7 +1164,6 @@
         checkInNo: Number(fd.get('checkInNo')),
         name: fd.get('name'),
         uid: fd.get('uid'),
-        ptt: Number(fd.get('ptt')),
       })) showToast('Player added to Qualifier roster.');
     });
     container.querySelectorAll('[data-del-player]').forEach((b) => {
@@ -1158,7 +1198,7 @@
             <div class="player-num">#${p.checkInNo}</div>
             <div class="player-info">
               <strong>${esc(p.name)}</strong>
-              <small>PTT ${Number(p.ptt || 0).toFixed(2)}${p.dq ? ' · Disqualified' : ''}</small>
+              ${p.dq ? '<small>Disqualified</small>' : ''}
             </div>
             <div class="player-scores">
               ${[0, 1, 2].map((i) => `<span class="score-chip${i === slot ? ' is-active' : ''}">T${i + 1}: ${rowScores[i] == null ? '—' : R.formatScore(rowScores[i])}</span>`).join('')}
@@ -1189,15 +1229,15 @@
     const players = q.players || [];
     const called = new Set((d.linkPlayGroups?.[q.currentGroupIndex]?.players || []).map((p) => p.id));
     const meta = computeStandingsMeta();
-    const hasOpenTie = q.tiebreaks.some((tb) => tb.round === round && !tb.confirmed);
+    const hasOpenTie = q.tiebreaks.some((tb) => tb.round === round && !tb.confirmed && !tb.voided);
 
     container.innerHTML = `<div class="deck-section">
       <div class="deck-card">
         <div class="deck-card-head">
           <h3>${esc(ROUND_LABELS[round] || round)} Standings · Top 4 Advance</h3>
           <div class="actions">
-            ${players.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 Advancement</button>' : ''}
-            ${players.length && !q.seededTop8.length && (q.stage1Qualified || d.plan === 'plan-b') ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Bracket</button>' : ''}
+            ${players.length && !rank.tiedPlayerIds?.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 Advancement</button>' : ''}
+            ${players.length && !q.seededTop8.length && (d.canLockAfterRevival || d.plan === 'plan-b' && !d.qualifierRankings.groupA?.hasCutoffTie && !d.qualifierRankings.groupB?.hasCutoffTie) ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Bracket</button>' : ''}
           </div>
         </div>
         <div class="actions">
@@ -1214,16 +1254,16 @@
       </div>
 
       ${rank.tiedPlayerIds?.length ? `<div class="badge-warn">
-        <strong>Tied competitors:</strong> ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
-        ${hasOpenTie ? '<span>Tiebreak in progress — record scores in Scores view.</span>' : tiebreakPicker('qualifierTie', 'Add Qualifier Tiebreaker')}
+        <strong>Top 4 cutoff tie:</strong> ${rank.tiedPlayerIds.map((id) => { const p = playerById(id); return esc(`#${p.checkInNo} ${p.name}`); }).join(' · ')}
+        ${hasOpenTie ? '<span>Tiebreak selected · Follow Next Recommended.</span>' : rank.rows.some(r => !r.dq && r.songsPlayed < 3) ? 'Finish all groups first.' : tiebreakPicker('qualifierTie')}
       </div>` : ''}
 
       ${players.length && !q.seededTop8.length && !(round === 'stage1' && q.stage1Qualified) && (rank.tiedPlayerIds?.length || rank.rows.filter((r) => !r.dq).length < 4) ? `
-        <form id="qualifierRuling" class="deck-card inline-form" style="margin:0;">
+        <details><summary>Manual ACA ruling</summary><form id="qualifierRuling" class="deck-card inline-form" style="margin:0;">
           ${rank.tiedPlayerIds?.length ? '<label class="field">Tied check-in # in approved order<input name="order" required placeholder="4, 7"></label>' : ''}
           <label class="field">ACA ruling<input name="reason" maxlength="500" required></label>
           <button class="btn">Record ruling</button>
-        </form>` : ''}
+        </form></details>` : ''}
       ${q.adjudications?.[round]?.reason ? `<p class="deck-note" style="margin:0;">ACA ruling · ${esc(q.adjudications[round].reason)}</p>` : ''}
 
       <div class="table-wrap"><table class="studio-table">
@@ -1231,11 +1271,11 @@
         <tbody>${rank.rows.map((r) => `<tr>
           <td>${r.rank}</td>
           <td>#${r.checkInNo}</td>
-          <td><strong>${esc(r.name)}</strong> <small>PTT ${Number(r.ptt).toFixed(2)}</small></td>
+          <td><strong>${esc(r.name)}</strong></td>
           <td>${esc(r.group)}</td>
           <td>${r.songsPlayed}/3</td>
           <td style="font-family:var(--studio-score);font-size:15px;">${R.formatScore(r.total)}</td>
-          <td>${r.dq ? '<span style="color:var(--studio-rose);">DQ</span>' : (r.advances ? '<span style="color:var(--studio-emerald);">ADV</span>' : 'ACTIVE')}</td>
+          <td>${rank.tiedPlayerIds?.includes(r.playerId) ? 'TIEBREAK' : r.dq ? '<span style="color:var(--studio-rose);">DQ</span>' : (r.advances ? '<span style="color:var(--studio-emerald);">ADV</span>' : 'ACTIVE')}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap;">
             ${attendanceButtons(playerById(r.playerId), !q.seededTop8.length && called.has(r.playerId))}
             ${!r.dq || !q.seededTop8.length ? `<button type="button" class="btn" data-toggle-dq="${esc(r.playerId)}" data-dq="${r.dq ? '0' : '1'}">${r.dq ? 'Restore' : 'DQ'}</button>` : ''}
@@ -1247,7 +1287,7 @@
     bindStandingsControls(container, meta);
     bindAttendance(container);
     const tie = container.querySelector('#qualifierTie');
-    if (tie) tie.onsubmit = saveForm('add-qualifier-tiebreak', { round, playerIds: rank.tiedPlayerIds });
+    if (tie) tie.onsubmit = addTie;
     container.querySelector('#btnConfirmStage1')?.addEventListener('click', () =>
       confirm('Confirm Stage 1 and lock its results?') && postAction('confirm-qualifier-stage1'));
     container.querySelector('#btnLockTop8')?.addEventListener('click', async () => {
@@ -1308,7 +1348,7 @@
         <div class="actions">
           ${m.status !== 'completed' && p1 && p2 ? `<button type="button" class="btn" id="btnCallMatch"${m.called ? ' disabled' : ''}>${m.called ? 'Called' : 'Call match'}</button>` : ''}
           ${m.isGrandFinal && p1 && p2 && m.status !== 'completed' && !m.songs.some(Boolean) ? '<button type="button" class="btn warn" data-manual-count>Manual count →</button>' : ''}
-          <button type="button" class="btn primary" data-live-match${!p1 || !p2 || m.status === 'completed' ? ' disabled' : ''}>Call &amp; Show Selection →</button>
+          <button type="button" class="btn primary" data-live-match${m.tiebreaks.length || !p1 || !p2 || m.status === 'completed' ? ' disabled' : ''}>Call &amp; Show Selection →</button>
         </div>
       </div>
       <div class="actions">${attendanceButtons(p1, m.called && m.status !== 'completed')}${attendanceButtons(p2, m.called && m.status !== 'completed')}</div>
@@ -1317,18 +1357,20 @@
         <tbody>${m.songs.map((id, i) => `<tr>
           <td>${i + 1} · ${esc(i === 2 && !m.songSelection.hostRevealed ? 'Secret (Hidden)' : (songById(id)?.title || 'Pending'))}</td>
           ${m.scores.map((row) => `<td style="font-family:var(--studio-score);">${row[i] == null ? '—' : R.formatScore(row[i])}</td>`).join('')}
-        </tr>`).join('')}</tbody>
+        </tr>`).join('')}
+        ${m.tiebreaks.map(tb => `<tr><td>Tiebreak ${tb.number || ''} · ${esc(songById(tb.songId)?.title)}</td>
+          ${tb.scores.map(value => `<td>${value == null ? 'Pending' : R.formatScore(value)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table></div>
-      ${ev.tiebreakRequired && m.status !== 'completed' ? `<form class="inline-form" id="matchRuling" style="margin:0;">
+      ${ev.tiebreakRequired && m.status !== 'completed' ? `<details><summary>Manual ACA ruling</summary><form class="inline-form" id="matchRuling" style="margin:0;">
         <label class="field">Advancing competitor<select name="winnerId" required><option value="">Choose a competitor</option>
           ${[p1, p2].filter(Boolean).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
         <label class="field">ACA ruling<input name="reason" required maxlength="500"></label>
         <button class="btn">Confirm tie ruling</button>
-      </form>` : ''}
+      </form></details>` : ''}
       ${m.decisionReason ? `<p class="deck-note" style="margin:0;">ACA ruling · ${esc(m.decisionReason)}</p>` : ''}
-      ${ev.tiebreakRequired && m.status !== 'completed' && !hasOpenTie ? tiebreakPicker('matchTie', 'Add Match Tiebreaker') : ''}
+      ${ev.tiebreakRequired && m.status !== 'completed' && !hasOpenTie ? tiebreakPicker('matchTie') : ''}
       <div class="actions">
-        <button type="button" class="btn success" id="btnCompleteMatch"${m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
+        <button type="button" class="btn success" id="btnCompleteMatch"${ev.tiebreakRequired || m.status === 'completed' ? ' disabled' : ''}>Complete Match &amp; Advance Bracket</button>
       </div>
       <details id="forfeitDetails">
         <summary>Walkover / Forfeit</summary>
@@ -1379,7 +1421,7 @@
       if (await postAction('complete-match', { matchId: m.id, ...input })) showToast('ACA ruling saved and bracket advanced.');
     });
     const tie = container.querySelector('#matchTie');
-    if (tie) tie.onsubmit = saveForm('add-match-tiebreak', { matchId: m.id });
+    if (tie) tie.onsubmit = addTie;
     container.querySelector('#btnCompleteMatch').onclick = async () => {
       if (!confirm('Confirm this result and advance the bracket?')) return;
       if (await postAction('complete-match', { matchId: m.id, expectedRevision: state.revision })) {
@@ -1428,7 +1470,7 @@
       <div class="players-grid">
         ${[[p1, ev.p1Total, 0], [p2, ev.p2Total, 1]].map(([p, total, idx]) => `<div class="player-row">
           <div class="player-num">${p ? `#${p.checkInNo}` : `P${idx + 1}`}</div>
-          <div class="player-info"><strong>${esc(p?.name || 'TBD')}</strong><small>Player ${idx + 1}${p ? ` · PTT ${Number(p.ptt || 0).toFixed(2)}` : ''}</small></div>
+          <div class="player-info"><strong>${esc(p?.name || 'TBD')}</strong><small>Player ${idx + 1}</small></div>
           <div class="player-scores"><span class="score-chip is-active">${R.formatScore(total)}</span></div>
           <div class="player-actions-row">${attendanceButtons(p, m.called && m.status !== 'completed')}</div>
         </div>`).join('')}
@@ -1502,6 +1544,10 @@
     const onAirSlot = state.stage === 'qualifier' ? state.qualifier.currentSongSlot : state.tournament.currentSongSlot;
     const trackSelect = $('deckScores').querySelector('[data-track]');
     const localSlot = trackSelect ? Number(trackSelect.value) : onAirSlot;
+    if (localSlot >= 3) {
+      note.textContent = trackSelect.selectedOptions[0].textContent;
+      return;
+    }
     note.textContent = localSlot !== onAirSlot
       ? `Reviewing Track ${localSlot + 1} locally (On-air remains Track ${onAirSlot + 1}).`
       : '';
@@ -1528,6 +1574,23 @@
 
     if (view === 'selection') {
       renderSelectionPane();
+      return;
+    }
+
+    const tie = state.derived.tie;
+    if (tie?.onAir && ['qualifier-live', 'match-live', 'standings', 'bracket'].includes(view) && !deckOverride) {
+      const song = songById(tie.songId);
+      dyn.innerHTML = `<div class="deck-section"><div class="deck-card">
+        <h3>${esc(song.title)} · ${esc(song.difficulty)} ${esc(song.constant)}</h3>
+        <table class="studio-table"><thead><tr><th>Group</th><th>Player</th><th>Score</th></tr></thead>
+        <tbody>${tie.ids.map((id, i) => {
+          const p = playerById(id);
+          const group = tie.groups.findIndex(ids => ids.includes(id));
+          return `<tr><td>${group + 1}${group === tie.index ? ' · Current' : ''}</td>
+            <td>#${esc(p.checkInNo)} ${esc(p.name)}</td>
+            <td>${Number.isFinite(tie.scores[i]) ? R.formatScore(tie.scores[i]) : 'Pending'}</td></tr>`;
+        }).join('')}</tbody></table>
+      </div></div>`;
       return;
     }
 

@@ -198,3 +198,26 @@ test('legacy qualifier migration keeps the final trio together and defaults fres
   Object.assign(q, { currentGroupIndex: 0, currentSongSlot: 0, players: [] });
   assert.equal(validateImport(state).qualifier.batchSize, 3);
 });
+
+test('legacy ratings disappear from imports, role snapshots and subsequent saves', t => {
+  const dataDir = temporaryDirectory(t);
+  const file = path.join(dataDir, 'tournament-state.json');
+  const legacy = createRehearsalDemoState();
+  const clean = structuredClone(legacy.qualifier.players);
+  const check = snapshot => assert.doesNotMatch(JSON.stringify(snapshot), /"(ptt|potential)":/i);
+  check(legacy);
+  Object.assign(legacy.qualifier.players[0], {ptt:12.34, PTT:12.34, potential:12.34});
+  check(buildOperatorState(legacy));
+  check(buildPublicState(legacy));
+  check(buildPublicState(legacy, {hostMatchId:'GF'}));
+  check(validateImport(legacy));
+  assert.equal(legacy.qualifier.players[0].ptt,12.34);
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  const store = createTournamentStore({dataDir});
+  assert.deepEqual(store.getState().qualifier.players,clean);
+  store.mutate(state => {state.qualifier.players[0].ptt = 12.34;}, {checkpoint:true});
+  check(JSON.parse(fs.readFileSync(file,'utf8')));
+  for (const {id} of store.listBackups()) {
+    check(JSON.parse(fs.readFileSync(path.join(dataDir,'backups',id),'utf8')));
+  }
+});

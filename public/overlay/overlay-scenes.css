@@ -663,9 +663,6 @@ img { display: block; object-fit: cover; }
 }
 .de-lobby .de-player-name.is-fitted {transition:none}
 .de-lobby.is-scored .de-player-name {font-size:48px}
-#sceneViewport .de-lobby .de-player-ptt {margin-top:6px;font:400 28px/1.2 var(--arc-font-ui);color:#86e2f7}
-#sceneViewport .de-lobby .de-player.side-1 .de-player-ptt {color:#e4c8f6}
-#sceneViewport .de-lobby .de-player-ptt[hidden] {display:none}
 .de-vs-slot {position:relative;height:100%}
 .de-lobby .de-vs-slot .link-vs {top:50%;color:#fff}
 .de-score {text-align:center}
@@ -1194,3 +1191,20 @@ img { display: block; object-fit: cover; }
 .reduced *, .reduced *::before {animation:none!important}
 .reduced #sceneViewport .standby-scene .sb-drift,
 .reduced #sceneViewport .standby-scene .sb-copy {will-change:auto}
+
+/* Tiebreaks reuse the standard track result lanes and player badges. */
+#sceneViewport .tb-board {background: #faf6ffeb; padding: 36px 0}
+.tb-board .tb-status {display:block; margin-top:30px; font:500 46px var(--arc-font-ui)}
+.tb-board .won {color:#246c84}
+.tb-board .tb-many {display:grid; grid-template-columns:repeat(2,1fr); overflow:auto}
+.tb-board .tb-many article {display:flex; align-items:center; max-width:none; justify-content:space-evenly}
+.tb-board .tb-many .qr-player {height:62px; width:340px}
+.tb-board .tb-many .title,.tb-board .tb-many .tb-status {font-size:25px;margin:0}
+.tb-board .tb-many .qr-score {font-size:36px;padding:0 12px}
+.tb-board .tb-many .de-badge {zoom:.62}
+#sceneViewport .tiebreak-feature .tb-player .title {font-size:40px}
+
+#sceneViewport .tb-board .qr-lanes p {color:#534464; font:500 30px/1.4 var(--arc-font-ui)}
+.tb-board .qr-lanes article {min-width:0}
+.tb-board .qr-player > div:last-child {min-width:0}
+#sceneViewport .tb-board .qr-player .title {display:block; max-width:100%}

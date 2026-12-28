@@ -22,7 +22,6 @@
   const match = (st, id = st.tournament.currentMatchId) => st.tournament.matches.find((m) => m.id === id) || st.tournament.matches[0];
   const title = (text) => `<strong class="title">${esc(text)}</strong>`;
   const art = (s) => `<img class="jacket" alt="" src="${esc(s?.art || '/assets/placeholders/jacket-conflict.svg')}">`;
-  const ptt = (p) => p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2);
   const difficultyNames = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
   const songAt = (st, m, i) => i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]);
   const checkIn = p => p?.checkInNo == null ? '—' : '#' + p.checkInNo;
@@ -50,8 +49,8 @@
   ]);
 
   function scoreCheck(st, qualifier) {
-    const section = qualifier ? 'Qualifiers' : 'Double Elimination';
-    const detail = qualifier ? st.derived.linkPlayGroups[st.qualifier.currentGroupIndex]?.label : match(st).title;
+    const section = qualifier ? 'Qualifiers' : st.derived?.tie?.onAir ? match(st).title : 'Double Elimination';
+    const detail = st.derived?.tie?.onAir ? 'Tiebreak ' + st.derived?.tie.number : qualifier ? st.derived.linkPlayGroups[st.qualifier.currentGroupIndex]?.label : match(st).title;
     const message = st.broadcast.processingMessage?.trim() || '';
     const custom = !DEFAULT_PROCESSING_MESSAGES.has(message);
     return `<div class="score-check">
@@ -68,15 +67,14 @@
     const song = chart(st, tb?.songId);
     const competitors = (qualifier ? tb?.playerIds || [] : m.players).map((id) => player(st, id)).filter(Boolean);
     const duel = !qualifier && competitors.length === 2;
-    const section = qualifier ? 'Qualifiers · ' + rounds[round] : 'Tiebreak';
-    const detail = qualifier ? 'Tiebreak' : m.title;
+    const section = qualifier ? 'Qualifiers · ' + rounds[round] : m.title;
+    const detail = tb?.number ? 'Tiebreak ' + tb.number : 'Tiebreak';
     const playersHtml = competitors.map((p, i) => {
       const side = duel ? ' side-' + i : '';
-      const potential = ptt(p);
       return `${duel && i === 1 ? '<span class="tb-vs">VS</span>' : ''}
         <div class="tb-player${side}">
           <div class="de-badge${side}"><span>${esc(checkIn(p))}</span></div>
-          <div class="tb-info">${title(p.name)}${potential ? '<p>' + esc(potential) + '</p>' : ''}</div>
+          <div class="tb-info">${title(p.name)}</div>
         </div>`;
     }).join('');
     return `${top(st, section, detail)}
@@ -95,6 +93,11 @@
   function qualifierInfo(st) {
     const q = st.qualifier;
     const round = st.derived.activeRound;
+    const tie = st.derived?.tie;
+    if (tie?.onAir && st.scene === 'qualifier-match') {
+      const players = tie.groups[tie.index].map(id => player(st, id));
+      return { group: { label: 'Tiebreak ' + tie.number, players }, round, songs: [chart(st, tie.songId)], slot: 0 };
+    }
     const group = st.derived.linkPlayGroups[q.currentGroupIndex] || { label: 'Link Play', players: [] };
     const ids = ['revival', 'groupB'].includes(round) ? q.stage2Songs : q.stage1Songs;
     return { group, round, songs: ids.map(id => chart(st, id)), slot: q.currentSongSlot };
@@ -189,7 +192,7 @@
         return `<article>
           <div class="qr-player">
             <div class="de-badge side-${i}"><span>${esc(checkIn(p))}</span></div>
-            <div>${title(p.name)}<p>${ptt(p)}</p></div>
+            <div>${title(p.name)}</div>
           </div>
           ${p.dq ? '<div class="qr-score">DQ</div>' : `
             <div class="qr-score">${score(value)}</div>
@@ -307,10 +310,8 @@
     const { m, slot, players, totals, showScores, songs, activeSong } = lobbyModel(st);
     const badge = (p, i) => `<div class="de-badge side-${i}"><span>${esc(checkIn(p))}</span></div>`;
     const info = (p, i) => {
-      const pText = ptt(p);
       return `<div class="de-player side-${i}">
         <strong class="title de-player-name">${esc(p?.name || 'TBD')}</strong>
-        <p class="de-player-ptt"${pText ? '' : ' hidden'}>${esc(pText)}</p>
       </div>`;
     };
     const scoreBox = (i) => `<div class="de-score side-${i}" aria-hidden="${showScores ? 'false' : 'true'}">
@@ -453,12 +454,6 @@
       const p = model.players[i];
       if (setText(root.querySelector(`.de-badge.side-${i} span`), checkIn(p))) needsFit = true;
       if (setText(root.querySelector(`.de-player.side-${i} .de-player-name`), p?.name || 'TBD')) needsFit = true;
-      const pttEl = root.querySelector(`.de-player.side-${i} .de-player-ptt`);
-      if (pttEl) {
-        const pText = ptt(p);
-        pttEl.hidden = !pText;
-        if (pttEl.textContent !== pText) pttEl.textContent = pText;
-      }
     });
 
     if (model.showScores !== lobbyState.showScores) {
@@ -613,6 +608,7 @@
   }
 
   function matchHeader(st, label, slot) {
+    if (st.derived?.tie?.onAir) return top(st, st.stage === 'qualifier' ? 'Qualifiers · ' + rounds[st.derived.activeRound] : label, 'Tiebreak ' + st.derived?.tie.number);
     return top(st, label, '', slot);
   }
 
@@ -698,7 +694,8 @@
 
   function gameplay(st) {
     const m = match(st);
-    const slot = st.tournament.currentSongSlot;
+    const tie = st.derived?.tie;
+    const slot = tie?.onAir ? 0 : st.tournament.currentSongSlot;
     const players = m.players.map(id => player(st, id));
     const numbers = players.map(checkIn);
     const totals = m.scores.map((row, i) =>
@@ -717,7 +714,7 @@
       <div class="link-vs">VS</div>
       ${ready ? `<div class="link-gap ${diff < 0 ? 'right-lead' : ''}">
         <b>${diff ? esc(leader) : 'Tie'}</b><output>+${gap}</output></div>` : ''}
-      ${matchTrack(songAt(st, m, slot), slot)}
+      ${matchTrack(tie?.onAir ? chart(st, tie.songId) : songAt(st, m, slot), slot)}
     </div>`;
   }
 
@@ -958,7 +955,7 @@
             return `<article class="result${won ? ' leading' : provisionalLead ? ' provisional-leading' : ''}">
               <div class="total-player">
                 <b><span>${esc(checkIn(p))}</span></b>
-                <div>${title(p?.name || 'TBD')}<p>${ptt(p)}</p></div>
+                <div>${title(p?.name || 'TBD')}</div>
               </div>
               <div class="result-line">
                 <div class="number">${score(m.scores[i].some(Number.isFinite) ? values[i] : null)}</div>
@@ -1050,7 +1047,51 @@
       </section>`;
   }
 
+  function tieBoard(st, tie, qualifier, result) {
+    const song = chart(st, tie.songId);
+    const rank = st.derived.qualifierRankings[st.derived.activeRound];
+    const ids = result ? tie.ids : tie.groups[tie.index];
+    const summary = st.scene === 'result' && !qualifier;
+    const section = qualifier ? 'Qualifiers · ' + rounds[st.derived.activeRound] : match(st).title;
+    const group = tie.groups.length > 1 && !result ? ' · Group ' + (tie.index + 1) : '';
+    const best = Math.max(...tie.scores);
+    const tied = tie.scores.every(n => n === best);
+    const cards = ids.map((id, i) => {
+      const p = player(st, id);
+      const value = tie.scores[tie.ids.indexOf(id)];
+      const again = qualifier ? rank.tiedPlayerIds.includes(id) : tied;
+      const won = qualifier ? rank.rows.find(r => r.playerId === id)?.advances : value === best;
+      const lost = !qualifier ? 'Defeat' : st.derived.activeRound === 'stage1' ? 'Revival' : 'Eliminated';
+      const label = again ? 'Tied · Play Again' : won ? (qualifier ? 'Qualified' : 'Winner') : lost;
+      return `<article>
+        <div class="qr-player"><div class="de-badge side-${i % 3}"><span>${esc(checkIn(p))}</span></div>
+          <div>${title(p?.name)}</div></div>
+        ${result ? `<div class="qr-score">${score(value)}</div>
+          <strong class="tb-status ${!again && won ? 'won' : ''}">${label}</strong>
+          ${!qualifier ? `<p>${R.formatScoreDiff(value - tie.scores[1-i])}</p>` : ''}
+          ${summary ? `<p>Tracks 1–3 · ${score(match(st).scores[i].reduce((a,b) => a+b, 0))}</p>` : ''}` : ''}
+      </article>`;
+    }).join('');
+    return top(st, section, 'Tiebreak ' + tie.number + ' · ' + (result ? 'Result' : 'Ready') + group) +
+      `<section class="q-result tb-board"><div class="qr-song">
+        ${art(song)}<div>${matchLevel(song)}${title(song.title)}<p>${esc(song.artist)}</p></div></div>
+        <div class="qr-lanes${ids.length > 3 ? ' tb-many' : ''}">${cards}</div></section>`;
+  }
+
   function sceneHtml(st, scene) {
+    const tie = st.derived?.tie;
+    if (tie?.onAir && scene === st.scene) {
+      const qualifier = scene.startsWith('qualifier-');
+      if (scene.endsWith('-waiting')) return tieBoard(st, tie, qualifier, false);
+      if (scene === 'qualifier-result' || scene === 'song-result') return tieBoard(st, tie, qualifier, true);
+      if (scene.endsWith('-processing')) return scoreCheck(st, qualifier);
+    }
+    if (scene === 'result') {
+      const m = match(st);
+      const tb = m.tiebreaks.at(-1);
+      if (tb?.confirmed && st.derived.matchEvaluations[m.id].reason === 'tiebreak')
+        return tieBoard(st, { ...tb, ids: m.players, groups: [m.players], number: tb.number || m.tiebreaks.length }, false, true);
+    }
     switch (scene) {
       case 'rules-briefing': return rulesBriefing(st);
       case 'intermission': return standby(st, true);
@@ -1297,9 +1338,9 @@
       if (renderedScene !== 'rules-briefing') animateSelection();
       renderedHtml = html;
     }
-    if (renderedScene === 'qualifier-waiting') window.QualifierWaiting.mount(viewport, waitingContext());
+    if (renderedScene === 'qualifier-waiting' && viewport.querySelector('.qw')) window.QualifierWaiting.mount(viewport, waitingContext());
     else stopWaitingMotion();
-    if (renderedScene === 'double-elimination-waiting') {
+    if (renderedScene === 'double-elimination-waiting' && viewport.querySelector('.de-lobby')) {
       if (replaced) initLobbyState(currentState);
     } else {
       stopLobbyMotion();

@@ -37,7 +37,7 @@
 
   function playerLine(player, score) {
     return `<div class="host-player">
-      <small>${player ? '#' + esc(player.checkInNo) : '—'}${player ? ` · PTT ${Number(player.ptt).toFixed(2)}` : ''}</small>
+      <small>${player ? '#' + esc(player.checkInNo) : '—'}</small>
       <strong>${esc(player?.name || 'TBD')}</strong>
       <span>${player ? R.formatScore(score) : '—'}</span>
     </div>`;

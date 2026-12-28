@@ -62,9 +62,9 @@ test('tiebreak requires a real tie, a free chart and no pending tiebreak', () =>
   assert.throws(()=>add(s,'host-11'),/eligible|reserved/i);
   assert.throws(()=>add(s,'gf-2'),/eligible|reserved/i);
   assert.ok(!buildOperatorState(s).derived.nonReservedChartIds.includes('host-11'));
-  const next=add(s,'reserve-1');
+  const next=add(s,'tb-sacrosanct');
   assert.throws(()=>add(next,'de-1'),/pending|confirm/i);
-  assert.throws(()=>pick(next,{matchId:'W-R1-M2',hostPick:'reserve-1'}),/tiebreak/i);
+  assert.throws(()=>pick(next,{matchId:'W-R1-M2',hostPick:'tb-sacrosanct'}),/tiebreak/i);
   assert.throws(()=>applyAction(s,{type:'add-qualifier-tiebreak',songId:'host-11',playerIds:['a','b']}),/eligible|reserved/i);
 });
 

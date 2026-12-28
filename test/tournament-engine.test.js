@@ -25,7 +25,6 @@ function seedPlayers(state, count) {
         id: `pl-${i}`,
         checkInNo: i,
         name: `Player_${String(i).padStart(2, '0')}`,
-        ptt: 12.0 + i * 0.02,
         group: i % 2 === 1 ? 'A' : 'B',
       },
     });
@@ -114,6 +113,55 @@ test('Qualifier Plan A (<=20): Stage 1 Top 4 advance, Revival has zero carryover
   assert.equal(top8.seededTop8[4].seed, 5);
 });
 
+test('Plan A orders seed ties by display name and permits confirmation without a playoff', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 10);
+  const names = ['Zoe','alex','Adam','Ben','Dan','Charlie','Fox','Eve','Ivy','Hal'];
+  state.qualifier.players.forEach((p,i) => {
+    p.name = names[i];
+    p.scores.stage1 = Array(3).fill(i < 4 ? 9800000 : 9500000);
+    p.scores.revival = Array(3).fill(i < 8 ? 9900000 : 9200000);
+  });
+  const rank = rankQualifierRound(state, 'stage1');
+  assert.deepEqual(rank.tiedPlayerIds, []);
+  assert.deepEqual(rank.rows.slice(0,4).map(r=>r.name), ['Adam','alex','Ben','Zoe']);
+  assert.throws(() => applyAction(state, {type:'add-qualifier-tiebreak',round:'stage1',
+    songId:'tb-sacrosanct',playerIds:['pl-1','pl-2','pl-3','pl-4']}), /currently tied/);
+  state = applyAction(state, {type:'confirm-qualifier-stage1'});
+  assert.deepEqual(state.qualifier.stage1Qualified,['pl-3','pl-2','pl-4','pl-1']);
+  assert.deepEqual(computeQualifierTop8(state).warnings,[]);
+  state = applyAction(state, {type:'lock-qualifier-top8'});
+  assert.deepEqual(state.qualifier.seededTop8.map(s=>s.playerId),
+    ['pl-3','pl-2','pl-4','pl-1','pl-6','pl-5','pl-8','pl-7']);
+});
+
+test('only the full cutoff group plays off, even alongside another tie', () => {
+  let state = seedPlayers(createDefaultArcaeaState(), 7);
+  state.qualifier.players.forEach((p,i) => {
+    p.scores.stage1 = Array(3).fill(i < 2 ? 9800000 : i < 6 ? 9600000 : 9100000);
+  });
+  const ids = ['pl-3','pl-4','pl-5','pl-6'];
+  assert.deepEqual(rankQualifierRound(state,'stage1').tiedPlayerIds,ids);
+  assert.throws(() => applyAction(state,{type:'confirm-qualifier-stage1'}),/tie affecting qualification/);
+  state = applyAction(state,{type:'add-qualifier-tiebreak',round:'stage1',playerIds:ids,songId:'tb-sacrosanct'});
+  state = applyAction(state,{type:'record-qualifier-tiebreak-score',tiebreakId:state.qualifier.tiebreaks[0].id,
+    scores:{'pl-3':9900000,'pl-4':9500000,'pl-5':9500000,'pl-6':9200000},confirmed:true});
+  const rank = rankQualifierRound(state,'stage1');
+  assert.deepEqual(rank.tiedPlayerIds,['pl-4','pl-5']);
+  const reveal = ScoreRules.buildStandingsStages({previous:rank.rows.map(r=>r.playerId),snapshot:rank});
+  assert.deepEqual([...reveal.stages[0].tiedPlayerIds],rank.tiedPlayerIds);
+});
+
+test('Plan B alphabetizes within each group and keeps alternating seeds', () => {
+  let state = seedPlayers(createDefaultArcaeaState(),22);
+  state.qualifier.players.forEach((p,i) => {
+    p.name = ['Zulu','Zed','Alice','Bob'][i] || p.name;
+    p.scores[p.group === 'A' ? 'groupA' : 'groupB'] = Array(3).fill(i < 4 ? 9900000 : 9600000-i);
+  });
+  state = applyAction(state,{type:'lock-qualifier-top8'});
+  assert.deepEqual(state.qualifier.seededTop8.map(s=>s.playerId),
+    ['pl-3','pl-4','pl-1','pl-2','pl-5','pl-6','pl-7','pl-8']);
+});
+
 test('Qualifier cutoff tie detection and tiebreaker resolution', () => {
   let state = seedPlayers(createDefaultArcaeaState(), 6);
   // Make pl-4 and pl-5 tie at 4th place in Stage 1
@@ -135,7 +183,7 @@ test('Qualifier cutoff tie detection and tiebreaker resolution', () => {
   assert.equal(tiedRank.hasCutoffTie, true);
   assert.deepEqual(tiedRank.tiedPlayerIds, ['pl-4', 'pl-5']);
 
-  state = applyAction(state, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: 'reserve-1', playerIds: ['pl-4', 'pl-5'] });
+  state = applyAction(state, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: 'tb-sacrosanct', playerIds: ['pl-4', 'pl-5'] });
   const tbId = state.qualifier.tiebreaks[0].id;
   state = applyAction(state, {
     type: 'record-qualifier-tiebreak-score',
@@ -275,7 +323,7 @@ test('14-Match Double Elimination: dynamic seed re-pairing on upsets, tiebreaks,
   }
   assert.throws(() => applyAction(state, { type: 'complete-match', matchId: 'GF' }), /tiebreak/i);
 
-  state = applyAction(state, { type: 'add-match-tiebreak', matchId: 'GF', songId: 'de-2' });
+  state = applyAction(state, { type: 'add-match-tiebreak', matchId: 'GF', songId: 'tb-sacrosanct' });
   state = applyAction(state, {
     type: 'record-match-tiebreak-score',
     matchId: 'GF',

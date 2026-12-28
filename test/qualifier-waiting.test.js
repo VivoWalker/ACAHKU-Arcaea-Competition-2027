@@ -295,7 +295,9 @@ test('QualifierWaiting.render enforces no PTT, no score gap, no truncation, song
 
   // Resolve cutoff tie via tiebreak
   const tiedIds = tiePub.derived.qualifierRankings.stage1.tiedPlayerIds;
-  tieState = applyAction(tieState, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: tieState.library[0].id, playerIds: tiedIds });
+  assert.throws(() => applyAction(tieState, { type: 'add-qualifier-tiebreak', round: 'stage1', auto: true, playerIds: tiedIds }), /Finish/);
+  for (let i = 6; i < 8; i++) tieState = completePlayer(tieState, i, 29000000 - i);
+  tieState = applyAction(tieState, { type: 'add-qualifier-tiebreak', round: 'stage1', songId: 'tb-sacrosanct', playerIds: tiedIds });
   const tbId = tieState.qualifier.tiebreaks[0].id;
   tieState = applyAction(tieState, {
     type: 'record-qualifier-tiebreak-score',

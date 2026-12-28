@@ -29,10 +29,11 @@ test('role PINs survive restarts and changing a PIN rotates only that session', 
 });
 
 test('a roster paste retains player metadata, locks manual order and respects Plan B', () => {
-  let s = applyAction(createDefaultArcaeaState(), { type:'upsert-player', name:'A', ptt:11.57 });
+  let s = applyAction(createDefaultArcaeaState(), { type:'upsert-player', name:'A', uid:'123 456 789', ptt:11.57 });
   const names = ['B','A','C','D','E','F','G','H'];
   s = applyAction(s, { type:'replace-roster', names });
-  assert.equal(s.qualifier.players[1].ptt, 11.57);
+  assert.equal(s.qualifier.players[1].uid, '123 456 789');
+  assert.equal(Object.hasOwn(s.qualifier.players[1], 'ptt'), false);
   assert.equal(s.qualifier.players[1].checkInNo, 1);
   assert.equal(s.qualifier.players[0].checkInNo, 2);
   assert.throws(() => applyAction(s, { type:'replace-roster', names:['A','A'] }), /distinct/);
@@ -143,7 +144,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
 test('only control may confirm tiebreak scores and both results are required', () => {
   const tied = createRehearsalDemoState();
   tied.tournament.matches[0].scores = [[1,2,3],[3,2,1]];
-  let s = applyAction(tied, { type:'add-match-tiebreak', songId:'de-2' });
+  let s = applyAction(tied, { type:'add-match-tiebreak', songId:'tb-sacrosanct' });
   const tb = s.tournament.matches[0].tiebreaks[0];
   const action = { type:'record-match-tiebreak-score', tiebreakId:tb.id, confirmed:true };
   assert.equal(mayAct(s,'scorekeeper',action),false);
@@ -371,4 +372,42 @@ test('P2 preview starts once on video completion or skip, never after cancellati
   const timer = setTimeout(() => done.reject(Error('Media cue did not finish')), 1000);
   try { await done.promise; } finally { clearTimeout(timer); media.close(); }
   assert.deepEqual(preview(finished), { ids: [pick.p2Pick], startedAt: 5000 });
+});
+
+test('Plan A goes straight from confirmed Stage 1 to Revival batch 1 and gates seeding', () => {
+  let state = applyAction(createDefaultArcaeaState(), {
+    type:'replace-roster', names:Array.from({length:15}, (_,i) => 'Player '+(i+1)),
+  });
+  state = applyAction(state, {type:'draw-qualifier-order',useNumbers:true});
+  state.stage = 'qualifier';
+  state.scene = 'qualifier-standings';
+  state.qualifier.currentGroupIndex = 4;
+  state.qualifier.currentSongSlot = 2;
+  state.qualifier.players.forEach((p,i) => { p.scores.stage1 = Array(3).fill(9700000-i); });
+  assert.equal(step(state).label,'Review Standings & Advance');
+  assert.throws(() => applyAction(state,{type:'take-cue',scene:'qualifier-waiting',startRevival:true}),/confirmation/);
+  state = applyAction(state,{type:'confirm-qualifier-stage1'});
+  const start = step(state);
+  assert.equal(start.label,'Start Revival Round');
+  const ready = () => buildOperatorState(state).derived.canLockAfterRevival;
+  assert.equal(ready(),false);
+  state = advance(state);
+  assert.equal(state.scene,'qualifier-waiting');
+  assert.equal(state.qualifier.activeRound,'revival');
+  assert.equal(state.qualifier.currentGroupIndex,0);
+  assert.equal(state.qualifier.currentSongSlot,0);
+  assert.equal(step(state).label,'Start Match');
+  assert.throws(() => applyAction(state,{type:'take-cue',payload:start}),/only start once/);
+  const {linkPlayGroups} = buildOperatorState(state).derived;
+  const players = linkPlayGroups.flatMap(group => group.players);
+  assert.equal(players.length,11);
+  assert.ok(players.every(p => !state.qualifier.stage1Qualified.includes(p.id)));
+  const remaining = state.qualifier.players.filter(p=>!state.qualifier.stage1Qualified.includes(p.id));
+  remaining.forEach((p,i) => { p.scores.revival = Array(3).fill(9700000-i); });
+  remaining[4].scores.revival = [...remaining[3].scores.revival];
+  assert.equal(ready(),false);
+  remaining[4].scores.revival[0]--;
+  assert.equal(ready(),true);
+  remaining[4].scores.revival[0] = null;
+  assert.equal(ready(),false);
 });

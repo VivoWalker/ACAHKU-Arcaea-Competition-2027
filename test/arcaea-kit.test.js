@@ -130,6 +130,7 @@ test('ArcaeaComponents: renders UI markup cleanly and escapes XSS payloads', () 
     winner: true,
     judgements: { pure: 1279, shinyPure: 1271, far: 0, lost: 0 },
   });
+  assert.doesNotMatch(resHtml, /ptt|12\.74|12\.50/i);
   assert.match(resHtml, /class="res-card winner"/);
   assert.match(resHtml, /10&#39;001&#39;271|10'001'271/);
 });
@@ -158,6 +159,7 @@ test('Tournament Schema, ASSET_MAP integrity, and sample-media licensing guard',
   });
   assert.equal(payload.schemaVersion, Schema.SCHEMA_VERSION);
   assert.equal(payload.scoreboard.p1.name, 'Alice');
+  assert.doesNotMatch(JSON.stringify(payload), /ptt|potential/i);
   assert.equal(payload.scoreboard.diffFormatted, "+00'011'234");
 
   const mapPath = path.join(REPO_ROOT, 'public', 'assets', 'arcaea', 'ASSET_MAP.json');

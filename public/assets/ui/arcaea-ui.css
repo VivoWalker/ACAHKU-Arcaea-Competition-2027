@@ -258,37 +258,7 @@ body.bg-checker .arc-scene-bg {
 .arc-topbar .tb-hex.magenta { background-image: url('../arcaea/topbar/top_button_max.png'); }
 .arc-topbar .tb-hex.plum { background-image: url('../arcaea/topbar/top_button_special.png'); }
 
-/* Potential Diamond Badge (119x119 -> span translateY(-20%) sits cleanly above bottom stars) */
-.arc-ptt-badge {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: url('../arcaea/player/rating_6.png') center / contain no-repeat;
-}
-.arc-ptt-badge.rating-0 { background-image: url('../arcaea/player/rating_0.png'); }
-.arc-ptt-badge.rating-1 { background-image: url('../arcaea/player/rating_1.png'); }
-.arc-ptt-badge.rating-2 { background-image: url('../arcaea/player/rating_2.png'); }
-.arc-ptt-badge.rating-3 { background-image: url('../arcaea/player/rating_3.png'); }
-.arc-ptt-badge.rating-4 { background-image: url('../arcaea/player/rating_4.png'); }
-.arc-ptt-badge.rating-5 { background-image: url('../arcaea/player/rating_5.png'); }
-.arc-ptt-badge.rating-6 { background-image: url('../arcaea/player/rating_6.png'); }
 
-.arc-ptt-badge span {
-  font-family: var(--arc-font-display);
-  font-weight: 600;
-  color: #ffffff;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  transform: translateY(-20%);
-  text-shadow:
-    -1px -1px 0 #1c0c24,
-     1px -1px 0 #1c0c24,
-    -1px  1px 0 #1c0c24,
-     1px  1px 0 #1c0c24,
-     0    2px 4px rgba(0, 0, 0, 0.85);
-}
 
 /* ============================================================================
  * 2. Live Match Scoreboard & OBS Capture Slots
@@ -395,20 +365,7 @@ body.bg-checker .arc-scene-bg {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-.partner-emblem .arc-ptt-badge {
-  position: absolute;
-  right: -14px;
-  bottom: -6px;
-  z-index: 4;
-  width: 46px;
-  height: 46px;
-  font-size: 12px;
-}
 
-.player-bar.p2 .partner-emblem .arc-ptt-badge {
-  right: auto;
-  left: -14px;
-}
 
 .p-name {
   font-family: var(--arc-font-score);
@@ -776,14 +733,6 @@ body.bg-checker .arc-scene-bg {
   object-fit: contain;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
-.res-p-char .arc-ptt-badge {
-  position: absolute;
-  right: -16px;
-  bottom: -10px;
-  width: 44px;
-  height: 44px;
-  font-size: 11px;
-}
 
 .res-player {
   font-family: var(--arc-font-score);
@@ -1015,14 +964,6 @@ body.bg-checker .arc-scene-bg {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-.ptt-seal {
-  position: absolute;
-  right: -12px;
-  bottom: -8px;
-  width: 62px;
-  height: 62px;
-  font-size: 15px;
-}
 
 .p-alias {
   font-family: var(--arc-font-score);
@@ -1251,36 +1192,8 @@ body.bg-checker .arc-scene-bg {
   filter: drop-shadow(0 0 18px rgba(48, 181, 223, 0.58));
 }
 
-.rating-up-badge {
-  position: relative;
-  width: 164px;
-  height: 164px;
-  background: url('../arcaea/results/rating_up.png') center / contain no-repeat;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
-}
-.rating-up-badge.keep { background-image: url('../arcaea/results/rating_keep.png'); }
-.rating-up-badge.down { background-image: url('../arcaea/results/rating_down.png'); }
 
-.ptt-word {
-  width: 82px;
-  height: 18px;
-  margin-top: -8px;
-  background: url('../arcaea/results/potentialtext.png') center / contain no-repeat;
-}
 
-.ptt-delta-val {
-  font-family: var(--arc-font-display);
-  font-size: 24px;
-  font-weight: 600;
-  color: #9cf2ff;
-  line-height: 1;
-  text-shadow: -1px -1px 0 #1b1128, 1px -1px 0 #1b1128, -1px 1px 0 #1b1128, 1px 1px 0 #1b1128, 0 2px 6px rgba(0, 0, 0, 0.85);
-}
 
 /* ============================================================================
  * 6. Match Countdown & TransitionShutter FSM

@@ -22,7 +22,8 @@
 
   function apertures(state, scope) {
     const group = state.derived?.linkPlayGroups?.[state.qualifier?.currentGroupIndex];
-    const areas = windows(scope, group?.players.length);
+    const tie = state.derived?.tie;
+    const areas = windows(scope, tie?.onAir ? tie.groups[tie.index].length : group?.players.length);
     const mask = areas.map(({ i, x, y, w, h }) =>
       `<rect data-aperture-window="capture-${i + 1}" x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`).join('');
     const frames = state.broadcast?.showCaptureFrames === false ? '' : areas.map(({ i, x, y, w, h }) =>
