@@ -1406,13 +1406,13 @@
           onCloseStart: () => {
             beginAudio();
             shutter.className = beam ? 'beam' : 'doors';
-            if (!beam && !muteSfx && scene === eff.scene) window.StudioMedia.effect('shutter_close');
+            if (!muteSfx && scene === eff.scene) window.StudioMedia.effect(beam ? 'item_click' : 'shutter_close');
           },
           onCovered: renderLatest,
           onOpenStart: () => {
             shutter.classList.add('open');
             beginAudio(true);
-            if (!beam && !muteSfx && scene === effectiveStateForRender(currentState).scene) window.StudioMedia.effect('shutter_open');
+            if (!muteSfx && scene === effectiveStateForRender(currentState).scene) window.StudioMedia.effect(beam ? 'menu_in_short' : 'shutter_open');
             resultCue = null;
             revealResults();
           },

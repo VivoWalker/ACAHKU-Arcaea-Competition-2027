@@ -116,3 +116,29 @@ test('score sheets and awards use distinct themes and discard obsolete decodes',
   assert.equal(nodes.length,2);
   assert.match(nodes[1].buffer.path,/course_success/);
 });
+
+test('all registered scenes except gameplay have a local looping fallback', async () => {
+  const window = {};
+  vm.runInNewContext(String(read('js/scenes.js')), {window});
+  for (const scene of Object.values(window.StudioScenes).flatMap(Object.keys)) {
+    const {nodes,sync} = desk('?sfx=0');
+    sync(scene,{qualifier:{stage1Songs:[]},derived:{}});
+    await flush();
+    assert.equal(nodes.filter(n=>n.loop).length,scene.endsWith('-match') ? 0 : 1,scene);
+  }
+});
+
+test('briefing clicks only once per step and the mixer rejects overlapping bursts', async () => {
+  const {nodes,sync,media} = desk();
+  const step = stepId => sync('rules-briefing',{broadcast:{briefing:{stepId}}});
+  step('A1');
+  await flush();
+  step('A1');
+  await flush();
+  assert.equal(nodes.length,1);
+  step('A2');
+  await flush();
+  await Promise.all(['item_click','story_transition','song_confirm'].map(name=>media.effect(name)));
+  assert.equal(nodes.length,2);
+  assert.match(nodes[1].buffer.path,/item_click/);
+});

@@ -174,7 +174,7 @@
   // The program source owns one mix. Embedded monitors never fetch or play cues.
   const effects = new Map();
   const effectStatus = new Map();
-  const effectNames = ['beyond_progress_display', 'course_complete', '2_mp_readyscreen', '3_mp_player_ready', 'song_confirm',
+  const effectNames = ['story_transition', 'beyond_progress_display', 'course_complete', '2_mp_readyscreen', '3_mp_player_ready', 'song_confirm',
     'item_cancel', 'item_click', '8_mp_notification', 'menu_in_short', 'shutter_close', 'shutter_open', 'track_clear', 'track_pure',
     'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const playing = new Set();
@@ -182,6 +182,9 @@
   let lastSoundRetryAt = 0;
   // Only the Program source owns the mix. A profile is [loop, entry cue].
   const profiles = {
+    'rules-briefing': ['story', 'story_transition'],
+    'intermission': ['story', 'menu_in_short'],
+    'grand-final-video': ['title_core', 'story_transition'],
     'qualifier-processing': ['mainmenu_vs', '8_mp_notification'],
     'double-elimination-processing': ['mainmenu_vs', '8_mp_notification'],
     'qualifier-result': ['result_core', '6_mp_player_score'],
@@ -306,7 +309,7 @@
   }
 
   async function effect(name, level = .46) {
-    if (blocked || !effects.has(name) || !active() || context.state !== 'running' || !master.gain.value) return;
+    if (blocked || player?.tagName === 'VIDEO' || !effects.has(name) || !active() || context.state !== 'running' || !master.gain.value) return;
     const token = generation;
     const start = context.currentTime;
     const buffer = await effects.get(name);
@@ -331,7 +334,7 @@
       stopBed(true);
       return;
     }
-    if (bed?.theme === theme && (!bed.retryAt || Date.now() < bed.retryAt)) return;
+    if (bed && bed.theme === theme && (!bed.retryAt || Date.now() < bed.retryAt)) return;
     const attempts = bed?.theme === theme ? bed.attempts + 1 : 1;
     stopBed(immediate);
     if (!theme) return;
@@ -412,6 +415,7 @@
   function release() {
     clearTimeout(playbackTimer);
     if (!player) return;
+    player.onended = null;
     player.onerror = null;
     player.onloadedmetadata = null;
     player.ontimeupdate = null;
@@ -477,6 +481,11 @@
       }
     };
     el.onerror = fail;
+    if (clip.video && !clip.loop) el.onended = () => {
+      if (player !== el) return;
+      const remaining = clip.startedAt + clip.duration * 1000 - Date.now() - clockOffset;
+      nextClip = setTimeout(refresh, Math.max(0, remaining) + 10);
+    };
     function play() {
       if (player !== el) return;
       const elapsed = clip.video ? (Date.now() + clockOffset - clip.startedAt) / 1000
@@ -521,6 +530,12 @@
   }
 
   function changeSound(before, after, id) {
+    if (id === 'rules-briefing') {
+      const step = after.broadcast.briefing?.stepId;
+      if (step && step !== before.broadcast.briefing?.stepId) {
+        return ['A8','B6','D14','F8'].includes(step) ? 'grade_appear' : 'item_click';
+      }
+    }
     if ((id === 'bracket' || id === 'qualifier-standings') &&
         after.broadcast.cueSeq !== before.broadcast.cueSeq) return 'beyond_progress_display';
     if (id === 'song-vote' && before.vote?.phase !== after.vote?.phase) {
