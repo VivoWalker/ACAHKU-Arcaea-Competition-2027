@@ -24,8 +24,11 @@ function desk(search = '') {
   }
   const window = { AudioContext, addEventListener(k, fn) { events[k] = fn; } };
   window.parent = window;
-  const canvas = {classList:{contains:()=>false}};
-  const document = {getElementById:()=>canvas, addEventListener() {}};
+  const canvas = {classList:{contains:()=>false}, append() {}};
+  const document = {
+    getElementById:()=>canvas, addEventListener() {},
+    createElement: tag => ({tagName:tag.toUpperCase(),pause(){},removeAttribute(){},load(){},remove(){}}),
+  };
   vm.runInNewContext(String(read('js/broadcast-media.js')), { window, document, location:{search},
     AudioContext, URLSearchParams, clearTimeout, setTimeout, console,
     MutationObserver: class { observe() {} },
@@ -171,4 +174,18 @@ test('winner stinger has priority on a direct result cut', async () => {
   await flush();
   assert.equal(nodes.length,1);
   assert.match(nodes[0].buffer.path,/winner_appear/);
+});
+
+test('video takes exclusive audio even when replacing custom music within the same scene', async () => {
+  const {nodes,sync,media} = desk();
+  const scene = 'grand-final-video';
+  sync(scene,{broadcast:{media:{bgm:{path:'/assets/bgm/story_loop.ogg'}}}});
+  await flush();
+  await media.effect('course_complete');
+  assert.equal(nodes.length,1);
+  assert.equal(nodes[0].stopAt,undefined);
+  sync(scene,{broadcast:{mediaCue:{scene,path:'/assets/finale/reveal.mp4',startedAt:Date.now(),duration:20}}});
+  await media.effect('shutter_open');
+  assert.equal(nodes[0].stopAt,0);
+  assert.equal(nodes.length,1);
 });

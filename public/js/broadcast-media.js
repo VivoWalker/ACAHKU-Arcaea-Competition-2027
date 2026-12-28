@@ -444,7 +444,7 @@
     const clip = currentClip(Date.now() + clockOffset);
     if (master) {
       master.gain.value = state?.broadcast.audioVolume ?? .25;
-      if (blocked || !active() || !master.gain.value) stopCues();
+      if (blocked || !active() || !master.gain.value || clip?.video) stopCues();
       else mix(clip ? null : profiles[scene]?.[0], Boolean(clip));
     }
     const song = clip?.songId ?? null;
@@ -581,7 +581,7 @@
     const cue = !state || reduced || query.get('reduced') === '1' ? null :
       sceneId !== scene ? entrySound(snapshot,sceneId) : changeSound(state, snapshot, sceneId);
     guard(sceneId,snapshot.scene);
-    if (sceneId !== scene || (snapshot.broadcast.mediaCue?.scene === sceneId && !player)) {
+    if (sceneId !== scene) {
       generation++;
       for (const node of playing) node.stop();
       playing.clear();
