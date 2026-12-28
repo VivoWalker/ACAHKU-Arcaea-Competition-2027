@@ -346,9 +346,10 @@
     const start = context.currentTime;
     const buffer = await effects.get(name);
     const now = context.currentTime;
-    const grade = name === 'grade_appear' && scene === 'song-result';
+    const trackResult = scene === 'song-result' || scene === 'qualifier-result';
+    const grade = name === 'grade_appear' && trackResult;
     // At high rehearsal speeds the gap can arrive before the opening tail ends.
-    if (token === generation && scene === 'song-result' && name === '6_mp_player_score') {
+    if (token === generation && trackResult && name === '6_mp_player_score') {
       for (const node of playing) {
         if (node.cueName !== 'shutter_open') continue;
         node.stop();
@@ -655,7 +656,9 @@
     retryMissingSounds();
     refresh();
     // A scene accent replaces the generic opening sound on the same frame.
-    const sound = cue || opening;
+    // Live qualifier results play the score accent at the gap reveal instead.
+    const timed = sceneId === 'qualifier-result' && Number.isFinite(snapshot.broadcast.qualifierResultAt);
+    const sound = timed ? opening : cue || opening;
     if (sound && player?.tagName !== 'VIDEO') effect(sound);
   }
 

@@ -259,3 +259,22 @@ test('draw, winner, batch, result, lobby and briefing replay fire once per chang
     if (expected.includes('winner')) assert.equal(nodes[0].stopAt,undefined);
   }
 });
+
+test('timed qualifier results leave the score cue to the reveal and preserve the grade over PM', async () => {
+  const { nodes, sync, media, clock } = desk('?bgm=0');
+  sync('qualifier-processing');
+  await flush();
+  const result = () => sync('qualifier-result', { broadcast: { qualifierResultAt: 1200 }, qualifier: {} });
+  result();
+  await flush();
+  assert.equal(nodes.length, 0);
+  for (const [ms, name] of [[500, 'track_pure'], [1580, '6_mp_player_score'], [2500, 'grade_appear']]) {
+    clock.currentTime = ms / 1000;
+    await media.effect(name);
+    result();
+    await flush();
+  }
+  assert.deepEqual(nodes.map(n => n.cueName), ['track_pure', '6_mp_player_score', 'grade_appear']);
+  sync('qualifier-match');
+  assert.ok(nodes.every(n => n.stopAt === 0));
+});

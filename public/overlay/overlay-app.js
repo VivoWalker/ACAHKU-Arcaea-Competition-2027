@@ -179,7 +179,10 @@
     if (!group.players.length || group.players.some(p => !p.dq && !Number.isFinite(p.scores[round][slot]))) {
       return header + '<section class="score-check"><p>Waiting for scores</p></section>';
     }
-    return header + `<section class="q-result">
+    const scores = group.players.filter(p => !p.dq).map(p => p.scores[round][slot]);
+    const best = Math.max(...scores);
+    const shared = scores.filter(v => v === best).length > 1;
+    return header + `<section class="q-result qr-track">
       <div class="qr-song">
         ${art(song)}
         <div>${matchLevel(song)}${title(song?.title || 'Pending track')}<p>${esc(song?.artist)}</p></div>
@@ -189,13 +192,19 @@
         const j = p.judgements?.[round]?.[slot];
         const grade = p.dq ? null : R.computeGrade(value);
         const details = j && j.judgementsRecorded !== false;
+        const clear = details || j?.gaugeFailed ? R.computeClearType(j, j) : null;
+        const gap = value === best ? (shared ? 'Tied Lead' : 'Group Lead') : R.formatScoreDiff(value - best);
         return `<article>
           <div class="qr-player">
             <div class="de-badge side-${i}"><span>${esc(checkIn(p))}</span></div>
             <div>${title(p.name)}</div>
           </div>
           ${p.dq ? '<div class="qr-score">DQ</div>' : `
+            <div class="clear" data-clear="${clear?.code || ''}">${clear && !['HC','EC'].includes(clear.code)
+              ? `<img src="/assets/arcaea/results/${clear.bannerAsset}" alt="${clear.label}">`
+              : clear?.label || ''}</div>
             <div class="qr-score">${score(value)}</div>
+            <div class="qr-gap">${scores.length > 1 ? gap : ''}</div>
             <div class="grade"><img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}"></div>
             <div class="qr-counts">${['pure','far','lost'].map(key => `
               <div><small>${key.toUpperCase()}</small><b>${details && j[key] != null ? esc(j[key]) : '—'}</b></div>`).join('')}
@@ -1204,18 +1213,29 @@
   }
 
   const resultTiming = { clear: 500, gap: 1580, grade: 2500 };
+  const isTrackResult = scene => scene === 'song-result' || scene === 'qualifier-result';
+  function resultKey(st, scene) {
+    return JSON.stringify(scene === 'qualifier-result'
+      ? [scene, st.derived?.activeRound, st.qualifier.currentGroupIndex, st.qualifier.currentSongSlot, st.broadcast.tieId]
+      : [scene, st.tournament.currentMatchId, st.tournament.currentSongSlot, st.broadcast.tieId]);
+  }
+  function resultElapsed() {
+    const start = currentState.broadcast.qualifierResultAt;
+    return targetScene === 'qualifier-result' && Number.isFinite(start) ? Math.max(0, now() - start) : 0;
+  }
   const soundTimers = [];
   function beginAudio(opening = false) {
     for (const timer of soundTimers) clearTimeout(timer);
     soundTimers.length = 0;
     const live = targetScene === currentState.scene;
-    const track = opening && live && targetScene === 'song-result';
+    const track = opening && live && isTrackResult(targetScene);
     window.StudioMedia.beginCue(currentState.broadcast.audioVolume);
     if (!opening || !live || cfg.reducedMotion) return;
     if (track) {
       // Read the current results at each cue so a correction never replays earlier sounds.
       function at(delay, play) {
-        soundTimers.push(setTimeout(play, delay / cfg.speed));
+        const remaining = delay / cfg.speed - resultElapsed();
+        if (remaining >= 0) soundTimers.push(setTimeout(play, remaining));
       }
       at(resultTiming.clear, () => {
         const codes = [...viewport.querySelectorAll('[data-clear]')].map(el => el.dataset.clear);
@@ -1224,7 +1244,8 @@
         else if (codes.some(code => code && code !== 'TL')) window.StudioMedia.effect('track_clear', 0.25);
       });
       at(resultTiming.gap, () => {
-        if (viewport.querySelectorAll('.grade img').length === 2) window.StudioMedia.effect('6_mp_player_score');
+        if (viewport.querySelector('.qr-track .grade img, .tb-status') || viewport.querySelectorAll('.grade img').length === 2)
+          window.StudioMedia.effect('6_mp_player_score');
       });
       at(resultTiming.grade, () => {
         if (viewport.querySelector('.grade img')) window.StudioMedia.effect('grade_appear');
@@ -1241,11 +1262,10 @@
     if (renderedScene === 'start' || renderedScene === 'intermission') {
       window.StandbyScene?.enter(viewport, cfg);
     }
-    if (cfg.reducedMotion || renderedScene !== 'song-result') return;
-    const { currentMatchId, currentSongSlot } = currentState.tournament;
-    const key = JSON.stringify([currentMatchId, currentSongSlot]);
+    if (cfg.reducedMotion || !isTrackResult(renderedScene)) return;
+    const key = resultKey(currentState, renderedScene);
     const time = document.timeline.currentTime ?? performance.now();
-    if (resultCue?.key !== key) resultCue = { key, start: time };
+    if (resultCue?.key !== key) resultCue = { key, start: time - resultElapsed() };
 
     function reveal(selector, delay, duration, frames) {
       if ((time - resultCue.start) * cfg.speed >= delay + duration) return;
@@ -1267,12 +1287,12 @@
     reveal('.leading .result-gap b', resultTiming.gap, 360, [
       { backgroundColor: '#463650' }, { backgroundColor: '#863e71' },
     ]);
-    reveal('.result-gap span', resultTiming.gap, 360, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('.result-gap span, .qr-gap, .tb-status, .tb-status ~ p', resultTiming.gap, 360, [{ opacity: 0 }, { opacity: 1 }]);
     reveal('.grade img', resultTiming.grade, 420, [
       { opacity: 0, scale: 1.42 },
       { opacity: 1, scale: 1 },
     ]);
-    reveal('[data-judgement] > div', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('[data-judgement] > div, .qr-counts b', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
   }
 
   let snapVote = true;
@@ -1372,7 +1392,7 @@
   }
 
   function renderLatest() {
-    if (targetScene !== 'song-result') resultCue = null;
+    if (!isTrackResult(targetScene)) resultCue = null;
     renderedScene = targetScene;
     canvas.dataset.scene = renderedScene;
     paint();
@@ -1469,9 +1489,10 @@
         return;
       }
     }
-    const newTrack = scene === 'song-result' && (previous?.tournament.currentSongSlot !== st.tournament.currentSongSlot
-      || previous?.tournament.currentMatchId !== st.tournament.currentMatchId);
-    if (changed || manual || (newTrack && !['CLOSING', 'COVERED'].includes(transition.getState()))) beginAudio(true);
+    const newTrack = previous && isTrackResult(scene) && resultKey(previous, scene) !== resultKey(st, scene);
+    if (changed || manual || (newTrack && !['CLOSING', 'COVERED'].includes(transition.getState()))) {
+      beginAudio(Boolean(previous) || scene !== 'qualifier-result');
+    }
     // A score/volume update mid-transition must never restart or supersede the cue.
     if (transition.getState() !== 'CLOSING') renderLatest();
   }

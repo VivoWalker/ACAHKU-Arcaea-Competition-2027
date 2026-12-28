@@ -1208,3 +1208,13 @@ img { display: block; object-fit: cover; }
 .tb-board .qr-lanes article {min-width:0}
 .tb-board .qr-player > div:last-child {min-width:0}
 #sceneViewport .tb-board .qr-player .title {display:block; max-width:100%}
+
+/* Keep score and judgement labels stationary while the result cues land. */
+.qr-track .qr-player {height:94px}
+.qr-track .clear {height:58px; font:500 32px var(--arc-font-ui)}
+.qr-track .clear img {height:56px}
+.qr-track .qr-score {margin:6px 0; font-size:84px}
+.qr-track .qr-gap {height:42px; color:#713968; font:500 32px/42px var(--arc-font-ui)}
+.qr-track .grade {height:104px}
+.qr-track .qr-counts {margin-top:6px; padding-top:12px}
+.qr-track .qr-lanes article {min-width:0}

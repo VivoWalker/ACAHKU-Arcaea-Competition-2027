@@ -411,3 +411,22 @@ test('Plan A goes straight from confirmed Stage 1 to Revival batch 1 and gates s
   remaining[4].scores.revival[0] = null;
   assert.equal(ready(),false);
 });
+
+test('qualifier result clock starts at opening and survives a correction', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A','B','C','D','E','F','G','H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  s.scene = 'qualifier-processing';
+  s.broadcast.transition = 'shutter';
+  const group = buildOperatorState(s).derived.linkPlayGroups[0];
+  for (const p of group.players) {
+    s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot: 0, score: 9800000 });
+  }
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-result' }, { now: 1000 });
+  assert.equal(s.broadcast.qualifierResultAt, 1920);
+  s = applyAction(s, { type: 'record-qualifier-score', playerId: group.players[0].id, slot: 0, score: 9900000 }, { now: 3000 });
+  assert.equal(s.broadcast.qualifierResultAt, 1920);
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 0, songSlot: 1 }, { now: 4000 });
+  assert.equal(s.broadcast.qualifierResultAt, 4000);
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-match' });
+  assert.equal(s.broadcast.qualifierResultAt, undefined);
+});
