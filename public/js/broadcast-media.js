@@ -174,15 +174,20 @@
   // The program source owns one mix. Embedded monitors never fetch or play cues.
   const effects = new Map();
   const effectStatus = new Map();
-  const effectNames = ['shutter_close', 'shutter_open', 'track_clear', 'track_pure',
+  const effectNames = ['menu_in_short', 'shutter_close', 'shutter_open', 'track_clear', 'track_pure',
     'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const playing = new Set();
   const failedSounds = new Map();
   let lastSoundRetryAt = 0;
-  let musicParts = [null, null];
-  let musicLoading = false;
-  let context, master, music;
-  const musicEnabled = query.get('bgm') !== '0';
+  // Only the Program source owns the mix. A profile is [loop, entry cue].
+  const profiles = {
+    start: ['title_core', 'menu_in_short'],
+    'song-result': ['result_vs'],
+  };
+  let context, master;
+  const musicEnabled = !silent && query.get('bgm') !== '0';
+  let blocked = true;
+  const gameplay = id => id?.endsWith('-match');
   const soundEnabled = !silent && query.get('sfx') !== '0';
   const active = () => obsActive && !document.hidden && !canvas.classList.contains('is-offline');
 
@@ -210,22 +215,6 @@
     return p;
   }
 
-  function loadMusic() {
-    if (!musicEnabled || musicLoading) return music;
-    musicLoading = true;
-    const parts = ['full', 'loop'].map((part, i) => {
-      if (musicParts[i]) return Promise.resolve(musicParts[i]);
-      return loadSound('bgm/result_vs_' + part + '.ogg').then((buffer) => {
-        musicParts[i] = buffer;
-        if (!buffer) failedSounds.set('bgm:' + part, (failedSounds.get('bgm:' + part) || 0) + 1);
-        else failedSounds.delete('bgm:' + part);
-        return buffer;
-      });
-    });
-    music = Promise.all(parts).finally(() => { musicLoading = false; });
-    return music;
-  }
-
   function retryMissingSounds() {
     if (!context || !active()) return;
     const nowMs = Date.now();
@@ -238,10 +227,6 @@
           retried = true;
         }
       }
-    }
-    if (musicEnabled && !musicLoading && musicParts.some((p, i) => !p && (failedSounds.get('bgm:' + (i ? 'loop' : 'full')) || 0) < 3)) {
-      loadMusic();
-      retried = true;
     }
     if (retried) lastSoundRetryAt = nowMs;
   }
@@ -262,55 +247,107 @@
     if (soundEnabled) {
       for (const name of effectNames) loadEffect(name);
     }
-    if (musicEnabled) {
-      loadMusic();
-    }
-  }
-
-  function source(buffer, level, loop = false) {
-    const node = context.createBufferSource();
-    const gain = context.createGain();
-    node.buffer = buffer;
-    node.loop = loop;
-    gain.gain.value = level;
-    node.connect(gain).connect(master);
-    playing.add(node);
-    node.onended = () => playing.delete(node);
-    return node;
   }
 
   let generation = 0;
-  let resultMusic = false;
+  let bed = null;
+  const tails = new Set();
+  let lastEffect = -Infinity;
+  function stopBed(immediate) {
+    const old = bed;
+    bed = null;
+    if (old?.bus) {
+      const now = context.currentTime;
+      old.bus.gain.cancelAndHoldAtTime(now);
+      old.bus.gain.linearRampToValueAtTime(0, now + .32);
+      for (const node of old.nodes) {
+        tails.add(node);
+        node.stop(now + .32);
+      }
+    }
+    if (immediate) {
+      for (const node of tails) node.stop();
+      tails.clear();
+    }
+  }
+
   function stopCues() {
     generation++;
     for (const node of playing) node.stop();
     playing.clear();
-    resultMusic = false;
+    stopBed(true);
+    lastEffect = -Infinity;
   }
 
-  async function effect(name, level = 0.65) {
-    if (!effects.has(name) || !active() || context.state !== 'running') return;
+  function guard(target, program) {
+    blocked = target !== program || gameplay(target) || gameplay(program);
+    if (!blocked) return;
+    stopCues();
+    release();
+    signature = null;
+    clearTimeout(nextClip);
+    clearTimeout(retryTimer);
+  }
+
+  async function effect(name, level = .46) {
+    if (blocked || !effects.has(name) || !active() || context.state !== 'running' || !master.gain.value) return;
     const token = generation;
     const start = context.currentTime;
     const buffer = await effects.get(name);
-    if (!buffer || token !== generation || context.currentTime - start > 0.15) return;
-    source(buffer, level).start();
+    const now = context.currentTime;
+    if (!buffer || token !== generation || blocked || !active() || now-start > .15 ||
+        now-lastEffect < .095 || playing.size >= 2) return;
+    lastEffect = now;
+    const node = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = Math.min(.34,level);
+    node.buffer = buffer;
+    node.connect(gain).connect(master);
+    playing.add(node);
+    node.onended = () => playing.delete(node);
+    node.start();
   }
 
-  async function startMusic() {
-    if (!music || resultMusic || context.state !== 'running') return;
-    resultMusic = true;
-    const token = generation;
-    const [full, loop] = await music;
-    if (token !== generation || !loop) return;
-    // Schedule on the audio clock so the intro never repeats or waits for an ended event.
-    const start = context.currentTime + 0.02;
-    if (full) source(full, 0.23).start(start);
-    source(loop, 0.23, true).start(start + (full?.duration || 0));
+  // Keep one decoded theme plus the short outgoing fade. Ignore late loads.
+  async function mix(theme, immediate) {
+    if (!musicEnabled || !context || context.state !== 'running') return;
+    if (bed?.theme === theme && (!bed.retryAt || Date.now() < bed.retryAt)) return;
+    const attempts = bed?.theme === theme ? bed.attempts + 1 : 1;
+    stopBed(immediate);
+    if (!theme) return;
+    const next = bed = { theme, attempts, nodes: [] };
+    const [loop, intro] = await Promise.all([
+      loadSound('bgm/' + theme + '_loop.ogg'),
+      theme === 'result_vs' ? loadSound('bgm/result_vs_full.ogg') : null,
+    ]);
+    if (bed !== next || blocked || !active()) return;
+    if (!loop) {
+      next.retryAt = attempts < 3 ? Date.now()+10000 : Infinity;
+      return;
+    }
+    const start = context.currentTime + .02;
+    const bus = next.bus = context.createGain();
+    bus.connect(master);
+    bus.gain.setValueAtTime(0,start);
+    bus.gain.linearRampToValueAtTime(.19,start+.42);
+    function schedule(buffer, time, repeat) {
+      const node = context.createBufferSource();
+      node.buffer = buffer;
+      node.loop = repeat;
+      node.connect(bus);
+      next.nodes.push(node);
+      node.onended = () => {
+        tails.delete(node);
+        next.nodes = next.nodes.filter(n => n !== node);
+      };
+      node.start(time);
+    }
+    if (intro) schedule(intro,start,false);
+    schedule(loop,start+(intro?.duration || 0),true);
   }
 
   function currentClip(now) {
-    if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline') || scene === 'rules-briefing') return;
+    if (blocked || !state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline') || scene === 'rules-briefing') return;
     const { mediaCue, media, previewStartedAt } = state.broadcast;
     if (mediaCue?.scene === scene) {
       const time = Math.max(0, (now - mediaCue.startedAt) / 1000);
@@ -348,7 +385,7 @@
         return { ...clip, offset, loop: true, startedAt: previewStartedAt };
       }
     }
-    if (scene === 'song-result' && music) return;
+    if (scene === 'song-result' && context) return;
     if (media?.bgm && musicEnabled) return { ...media.bgm, loop: true, offset: 0 };
   }
 
@@ -365,16 +402,15 @@
     player = null;
   }
 
-  let musicWanted = false;
   function refresh() {
     clearTimeout(nextClip);
     clearTimeout(retryTimer);
-    if (master) {
-      master.gain.value = state?.broadcast.audioVolume ?? 0.25;
-      if (!active()) stopCues();
-      else if (musicWanted) startMusic();
-    }
     const clip = currentClip(Date.now() + clockOffset);
+    if (master) {
+      master.gain.value = state?.broadcast.audioVolume ?? .25;
+      if (blocked || !active() || !master.gain.value) stopCues();
+      else mix(clip ? null : profiles[scene]?.[0], Boolean(clip));
+    }
     const song = clip?.songId ?? null;
     if (song !== currentSongId) {
       currentSongId = song;
@@ -465,6 +501,8 @@
   }
 
   function sync(snapshot, sceneId) {
+    guard(sceneId,snapshot.scene);
+    if (sceneId !== scene) generation++;
     state = snapshot;
     scene = sceneId;
     updateClockOffset(state.serverNow);
@@ -472,11 +510,8 @@
     refresh();
   }
 
-  function beginCue(volume, result = false) {
-    musicWanted = result;
-    stopCues();
-    if (master) master.gain.value = volume ?? 0.25;
-    if (result && active()) startMusic();
+  function beginCue(volume) {
+    if (master) master.gain.value = volume ?? .25;
   }
 
   if (canvas) {
@@ -502,7 +537,7 @@
     }).observe(canvas, { attributes: true, attributeFilter: ['class'] });
   }
   window.StudioMedia = {
-    render, bind, volume, sync, beginCue, effect,
+    render, bind, volume, guard, sync, beginCue, effect,
     previewSongId: () => currentSongId,
     _computeLoopDrift: computeLoopDrift,
   };

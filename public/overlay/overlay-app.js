@@ -1369,6 +1369,7 @@
     const eff = effectiveStateForRender(st);
     const prevEff = previous ? effectiveStateForRender(previous) : null;
     const scene = pinnedScene || eff.scene || 'start';
+    window.StudioMedia.guard?.(scene,eff.scene);
     const changed = scene !== targetScene;
     const nextBriefingChap = scene === 'rules-briefing'
       ? (window.RulesBriefingData?.getChapter(eff.broadcast?.briefing?.stepId || 'O1')?.id || 'overview')
