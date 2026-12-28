@@ -142,3 +142,33 @@ test('briefing clicks only once per step and the mixer rejects overlapping burst
   assert.equal(nodes.length,2);
   assert.match(nodes[1].buffer.path,/item_click/);
 });
+
+test('missing profiles and pinned non-Program views cannot start a bed', async () => {
+  const {nodes,sync,media} = desk();
+  sync('unknown');
+  sync('unknown');
+  await flush();
+  media.sync({scene:'qualifier-match',broadcast:{}},'start');
+  await flush();
+  assert.deepEqual(nodes,[]);
+});
+
+test('late effects are discarded when the source enters a match', async () => {
+  const {nodes,sync,media} = desk('?bgm=0');
+  sync('start');
+  await flush();
+  const pending = media.effect('song_confirm');
+  media.guard('double-elimination-match','double-elimination-match');
+  await pending;
+  assert.equal(nodes.length,0);
+});
+
+test('winner stinger has priority on a direct result cut', async () => {
+  const {nodes,sync} = desk('?bgm=0');
+  sync('double-elimination-match');
+  await flush();
+  sync('result',{tournament:{currentMatchId:'GF'},derived:{matchEvaluations:{GF:{winner:'p1'}}}});
+  await flush();
+  assert.equal(nodes.length,1);
+  assert.match(nodes[0].buffer.path,/winner_appear/);
+});

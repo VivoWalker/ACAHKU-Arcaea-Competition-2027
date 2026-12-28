@@ -275,6 +275,7 @@
   function stopBed(immediate) {
     const old = bed;
     bed = null;
+    clearTimeout(old?.retryTimer);
     if (old?.bus) {
       const now = context.currentTime;
       old.bus.gain.cancelAndHoldAtTime(now);
@@ -308,7 +309,7 @@
     clearTimeout(retryTimer);
   }
 
-  async function effect(name, level = .46) {
+  async function effect(name, level = .34) {
     if (blocked || player?.tagName === 'VIDEO' || !effects.has(name) || !active() || context.state !== 'running' || !master.gain.value) return;
     const token = generation;
     const start = context.currentTime;
@@ -319,25 +320,32 @@
     lastEffect = now;
     const node = context.createBufferSource();
     const gain = context.createGain();
-    gain.gain.value = Math.min(.34,level);
+    const accent = name === 'course_complete' ? .17 : name === 'song_confirm' ? .22 : .34;
+    gain.gain.value = Math.min(accent,level);
     node.buffer = buffer;
     node.connect(gain).connect(master);
     playing.add(node);
     node.onended = () => playing.delete(node);
+    // Long stingers must leave room for the next interaction.
+    if (buffer.duration > 3 && name !== 'course_complete') {
+      gain.gain.setValueAtTime(gain.gain.value,now+2.3);
+      gain.gain.linearRampToValueAtTime(0,now+2.9);
+    }
     node.start();
+    if (buffer.duration > 3 && name !== 'course_complete') node.stop(now+2.9);
   }
 
   // Keep one decoded theme plus the short outgoing fade. Ignore late loads.
   async function mix(theme, immediate) {
     if (!musicEnabled || !context) return;
-    if (context.state !== 'running') {
-      stopBed(true);
+    if (!theme || context.state !== 'running') {
+      stopBed(immediate || context.state !== 'running');
       return;
     }
-    if (bed && bed.theme === theme && (!bed.retryAt || Date.now() < bed.retryAt)) return;
-    const attempts = bed?.theme === theme ? bed.attempts + 1 : 1;
+    const same = bed && bed.theme === theme;
+    if (same && (!bed.retryAt || Date.now() < bed.retryAt)) return;
+    const attempts = same ? bed.attempts + 1 : 1;
     stopBed(immediate);
-    if (!theme) return;
     const next = bed = { theme, attempts, nodes: [] };
     const [loop, intro] = await Promise.all([
       loadSound('bgm/' + theme + '_loop.ogg'),
@@ -346,13 +354,17 @@
     if (bed !== next || blocked || !active()) return;
     if (!loop) {
       next.retryAt = attempts < 3 ? Date.now()+10000 : Infinity;
+      if (attempts < 3) next.retryTimer = setTimeout(refresh,10010);
       return;
     }
     const start = context.currentTime + .02;
     const bus = next.bus = context.createGain();
     bus.connect(master);
     bus.gain.setValueAtTime(0,start);
-    bus.gain.linearRampToValueAtTime(.19,start+.42);
+    // Match the louder opening and the quieter score loop to the menu bed.
+    const level = theme === 'title_core' ? .145 : theme === 'result_core' ? .22 :
+      theme === 'story' ? .12 : .18;
+    bus.gain.linearRampToValueAtTime(level,start+.42);
     function schedule(buffer, time, repeat) {
       const node = context.createBufferSource();
       node.buffer = buffer;
@@ -529,6 +541,14 @@
     el.src = clip.path;
   }
 
+  function entrySound(snapshot, id) {
+    if (id === 'result' || id === 'grand-final-totals') {
+      const matchId = id === 'result' ? snapshot.tournament.currentMatchId : 'GF';
+      if (snapshot.derived?.matchEvaluations?.[matchId]?.winner) return '6.2_winner_appear';
+    }
+    return profiles[id]?.[1];
+  }
+
   function changeSound(before, after, id) {
     if (id === 'rules-briefing') {
       const step = after.broadcast.briefing?.stepId;
@@ -559,9 +579,14 @@
 
   function sync(snapshot, sceneId, reduced = false) {
     const cue = !state || reduced || query.get('reduced') === '1' ? null :
-      sceneId !== scene ? profiles[sceneId]?.[1] : changeSound(state, snapshot, sceneId);
+      sceneId !== scene ? entrySound(snapshot,sceneId) : changeSound(state, snapshot, sceneId);
     guard(sceneId,snapshot.scene);
-    if (sceneId !== scene) generation++;
+    if (sceneId !== scene || (snapshot.broadcast.mediaCue?.scene === sceneId && !player)) {
+      generation++;
+      for (const node of playing) node.stop();
+      playing.clear();
+      lastEffect = -Infinity;
+    }
     state = snapshot;
     scene = sceneId;
     updateClockOffset(state.serverNow);

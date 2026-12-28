@@ -1188,9 +1188,6 @@
       at(resultTiming.grade, () => {
         if (viewport.querySelector('.grade img')) window.StudioMedia.effect('grade_appear');
       });
-    } else if (targetScene === 'result' || targetScene === 'grand-final-totals') {
-      const m = match(currentState, targetScene === 'result' ? undefined : 'GF');
-      if (m && currentState.derived.matchEvaluations[m.id]?.winner) window.StudioMedia.effect('6.2_winner_appear');
     }
   }
 
