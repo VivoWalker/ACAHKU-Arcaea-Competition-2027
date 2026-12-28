@@ -1336,8 +1336,12 @@
     canvas.dataset.scene = renderedScene;
     paint();
     updateCountdown();
-    // Paint under cover, but hold entry audio through any intervening SSE refreshes.
-    if (transition.getState() !== 'COVERED') syncAudio();
+    // Server-timed video must load under cover (670 ms start vs 920 ms opening).
+    // Defer only the Program mix, including on intervening SSE refreshes.
+    const cue = currentState.broadcast.mediaCue;
+    const video = cue?.scene === renderedScene &&
+      (renderedScene === 'intermission' || now() < cue.startedAt + cue.duration * 1000);
+    if (transition.getState() !== 'COVERED' || video) syncAudio();
   }
 
   function syncAudio(opening) {
