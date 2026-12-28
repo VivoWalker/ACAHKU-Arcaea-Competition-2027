@@ -223,6 +223,22 @@
       });
   }
 
+  // Share in-flight decodes and retain only the three most recent music files.
+  const musicCache = new Map();
+  function musicFile(path) {
+    let pending = musicCache.get(path);
+    if (!pending) {
+      pending = loadSound(path).then(buffer => {
+        if (!buffer && musicCache.get(path) === pending) musicCache.delete(path);
+        return buffer;
+      });
+    }
+    musicCache.delete(path);
+    musicCache.set(path,pending);
+    if (musicCache.size > 3) musicCache.delete(musicCache.keys().next().value);
+    return pending;
+  }
+
   function loadEffect(name) {
     const p = loadSound('sfx/' + name + '.wav').then((buffer) => {
       effectStatus.set(name, Boolean(buffer));
@@ -278,7 +294,13 @@
     clearTimeout(old?.retryTimer);
     if (old?.bus) {
       const now = context.currentTime;
-      old.bus.gain.cancelAndHoldAtTime(now);
+      const gain = old.bus.gain;
+      if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+      else {
+        const level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level,now);
+      }
       old.bus.gain.linearRampToValueAtTime(0, now + .32);
       for (const node of old.nodes) {
         tails.add(node);
@@ -299,6 +321,15 @@
     lastEffect = -Infinity;
   }
 
+  function warm(snapshot, target) {
+    if (blocked || !context || !musicEnabled || !active() || snapshot.broadcast.audioVolume === 0 ||
+        snapshot.broadcast.mediaCue?.scene === target || snapshot.broadcast.media?.bgm) return;
+    const theme = profiles[target]?.[0];
+    if (!theme || theme === bed?.theme) return;
+    musicFile('bgm/' + theme + '_loop.ogg');
+    if (theme === 'result_vs') musicFile('bgm/result_vs_full.ogg');
+  }
+
   function guard(target, program) {
     blocked = target !== program || gameplay(target) || gameplay(program);
     if (!blocked) return;
@@ -315,27 +346,38 @@
     const start = context.currentTime;
     const buffer = await effects.get(name);
     const now = context.currentTime;
+    const grade = name === 'grade_appear' && scene === 'song-result';
+    // At high rehearsal speeds the gap can arrive before the opening tail ends.
+    if (token === generation && scene === 'song-result' && name === '6_mp_player_score') {
+      for (const node of playing) {
+        if (node.cueName !== 'shutter_open') continue;
+        node.stop();
+        playing.delete(node);
+      }
+    }
     if (!buffer || token !== generation || blocked || !active() || now-start > .15 ||
-        now-lastEffect < .095 || playing.size >= 2) return;
+        now-lastEffect < .095 || playing.size >= (grade ? 3 : 2)) return;
     lastEffect = now;
     const node = context.createBufferSource();
     const gain = context.createGain();
-    const accent = name === 'course_complete' ? .17 : name === 'song_confirm' ? .22 : .34;
+    const accent = grade ? .15 : name === 'course_complete' ? .17 : name === 'song_confirm' ? .22 : .34;
     gain.gain.value = Math.min(accent,level);
     node.buffer = buffer;
     node.connect(gain).connect(master);
+    node.cueName = name;
     playing.add(node);
     node.onended = () => playing.delete(node);
-    // Long stingers must leave room for the next interaction.
-    if (buffer.duration > 3 && name !== 'course_complete') {
+    // Let result and winner tails ring out. Shorten only repeatable UI cues.
+    const shorten = buffer.duration > 3 && ['song_confirm','beyond_progress_display','2_mp_readyscreen'].includes(name);
+    if (shorten) {
       gain.gain.setValueAtTime(gain.gain.value,now+2.3);
       gain.gain.linearRampToValueAtTime(0,now+2.9);
     }
     node.start();
-    if (buffer.duration > 3 && name !== 'course_complete') node.stop(now+2.9);
+    if (shorten) node.stop(now+2.9);
   }
 
-  // Keep one decoded theme plus the short outgoing fade. Ignore late loads.
+  // Only the current theme may start after its decode completes.
   async function mix(theme, immediate) {
     if (!musicEnabled || !context) return;
     if (!theme || context.state !== 'running') {
@@ -348,8 +390,8 @@
     stopBed(immediate);
     const next = bed = { theme, attempts, nodes: [] };
     const [loop, intro] = await Promise.all([
-      loadSound('bgm/' + theme + '_loop.ogg'),
-      theme === 'result_vs' ? loadSound('bgm/result_vs_full.ogg') : null,
+      musicFile('bgm/' + theme + '_loop.ogg'),
+      theme === 'result_vs' ? musicFile('bgm/result_vs_full.ogg') : null,
     ]);
     if (bed !== next || blocked || !active()) return;
     if (!loop) {
@@ -552,7 +594,8 @@
   function changeSound(before, after, id) {
     if (id === 'rules-briefing') {
       const step = after.broadcast.briefing?.stepId;
-      if (step && step !== before.broadcast.briefing?.stepId) {
+      if (step && (step !== before.broadcast.briefing?.stepId ||
+          after.broadcast.briefing.seq !== before.broadcast.briefing?.seq)) {
         return ['A8','B6','D14','F8'].includes(step) ? 'grade_appear' : 'item_click';
       }
     }
@@ -561,30 +604,49 @@
     if (id === 'song-vote' && before.vote?.phase !== after.vote?.phase) {
       return after.vote?.phase === 'Confirmed' ? 'song_confirm' : '8_mp_notification';
     }
-    if (id === 'qualifier-waiting' && before.qualifier?.currentSongSlot !== after.qualifier?.currentSongSlot) {
-      return '3_mp_player_ready';
+    if (id === 'qualifier-waiting' || id === 'qualifier-result') {
+      if (before.qualifier?.currentSongSlot !== after.qualifier?.currentSongSlot ||
+          before.qualifier?.currentGroupIndex !== after.qualifier?.currentGroupIndex ||
+          before.derived?.activeRound !== after.derived?.activeRound) {
+        return id === 'qualifier-waiting' ? '3_mp_player_ready' : profiles[id][1];
+      }
+    }
+    if (id === 'result' || id === 'grand-final-totals') {
+      const key = id === 'result' ? after.tournament.currentMatchId : 'GF';
+      const winner = s => s.derived?.matchEvaluations?.[key]?.winner;
+      if (id === 'result' && before.tournament.currentMatchId !== key) return entrySound(after,id);
+      if (winner(after) && !winner(before)) return '6.2_winner_appear';
+      if (before.tournament.currentSongSlot !== after.tournament.currentSongSlot) return profiles[id][1];
     }
     if (['song-selection', 'grand-final-announcement', 'double-elimination-waiting'].includes(id)) {
       const match = s => s.tournament.matches.find(m =>
         m.id === (id === 'grand-final-announcement' ? 'GF' : s.tournament.currentMatchId));
       const prev = match(before), next = match(after);
-      if (!next || !prev || prev.id !== next.id) return profiles[id][1];
+      if (prev?.id !== next?.id) return profiles[id][1];
+      if (!next) return;
       const a = prev.songSelection, b = next.songSelection;
       if ((!a.hostRevealed && b.hostRevealed) ||
           next.songs.slice(0,2).some((song,i) => song && song !== prev.songs[i])) return 'song_confirm';
+      if (id === 'double-elimination-waiting' &&
+          before.tournament.currentSongSlot !== after.tournament.currentSongSlot) return '3_mp_player_ready';
+      if ((b.drawStartedAt && a.drawStartedAt !== b.drawStartedAt) ||
+          (b.drawnPool?.length && b.drawnPool.some((song,i) => song !== a.drawnPool?.[i]))) return 'item_click';
       if (b.banDecided?.some((done,i) => done && !a.banDecided?.[i])) return 'item_cancel';
       if (after.broadcast.roulette?.active && !before.broadcast.roulette?.active) return 'item_click';
     }
   }
 
-  function sync(snapshot, sceneId, reduced = false) {
+  function sync(snapshot, sceneId, reduced = false, opening = null) {
     const cue = !state || reduced || query.get('reduced') === '1' ? null :
       sceneId !== scene ? entrySound(snapshot,sceneId) : changeSound(state, snapshot, sceneId);
     guard(sceneId,snapshot.scene);
     if (sceneId !== scene) {
       generation++;
-      for (const node of playing) node.stop();
-      playing.clear();
+      for (const node of playing) {
+        if (opening && node.cueName === 'shutter_close') continue;
+        node.stop();
+        playing.delete(node);
+      }
       lastEffect = -Infinity;
     }
     state = snapshot;
@@ -592,7 +654,9 @@
     updateClockOffset(state.serverNow);
     retryMissingSounds();
     refresh();
-    if (cue && player?.tagName !== 'VIDEO') effect(cue);
+    // A scene accent replaces the generic opening sound on the same frame.
+    const sound = cue || opening;
+    if (sound && player?.tagName !== 'VIDEO') effect(sound);
   }
 
   function beginCue(volume) {
@@ -622,7 +686,7 @@
     }).observe(canvas, { attributes: true, attributeFilter: ['class'] });
   }
   window.StudioMedia = {
-    render, bind, volume, guard, sync, beginCue, effect,
+    render, bind, volume, guard, warm, sync, beginCue, effect,
     previewSongId: () => currentSongId,
     _computeLoopDrift: computeLoopDrift,
   };

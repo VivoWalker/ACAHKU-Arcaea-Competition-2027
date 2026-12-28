@@ -7,12 +7,14 @@ const read = path => fs.readFileSync(new URL('../public/'+path,import.meta.url))
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function desk(search = '') {
-  const nodes = [], events = {};
+  const nodes = [], events = {}, loads = [];
+  let clock;
   class AudioContext {
+    constructor() { clock = this; }
     state = 'running';
     currentTime = 1;
     createGain() {
-      return { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelAndHoldAtTime() {} },
+      return { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} },
         connect() {} };
     }
     createBufferSource() {
@@ -20,7 +22,13 @@ function desk(search = '') {
         stop(time) { this.stopAt = time ?? 0; } };
       return node;
     }
-    decodeAudioData(path) { return {path, duration: 2}; }
+    decodeAudioData(path) {
+      loads.push(path);
+      if (!path.endsWith('.wav')) return {path, duration: 2};
+      const bytes = read(path.slice(1));
+      const duration = bytes.readUInt32LE(bytes.indexOf('data') + 4) / bytes.readUInt32LE(28);
+      return {path, duration};
+    }
   }
   const window = { AudioContext, addEventListener(k, fn) { events[k] = fn; } };
   window.parent = window;
@@ -36,7 +44,7 @@ function desk(search = '') {
   });
   const media = window.StudioMedia;
   const sync = (scene, extra={}) => media.sync({scene, tournament:{matches:[]}, broadcast:{roulette:{}},...extra},scene);
-  return {nodes, sync, media, events, document};
+  return {nodes, sync, media, events, document, clock, loads};
 }
 
 test('Program guards gameplay before transition, even with a late decode or media cue', async () => {
@@ -188,4 +196,66 @@ test('video takes exclusive audio even when replacing custom music within the sa
   await media.effect('shutter_open');
   assert.equal(nodes[0].stopAt,0);
   assert.equal(nodes.length,1);
+});
+
+test('opening preserves shutter tail and chooses one entry cue, repeated themes reuse decodes', async () => {
+  const {nodes,media,sync,clock,loads} = desk();
+  sync('start');
+  await flush();
+  await media.effect('shutter_close');
+  const close = nodes.at(-1);
+  media.warm({broadcast:{}},'bracket');
+  await flush();
+  assert.equal(nodes.at(-1),close);
+  assert.ok(close.buffer.duration > .92);
+  clock.currentTime += .92;
+  media.sync({scene:'bracket',broadcast:{}},'bracket',false,'shutter_open');
+  await flush();
+  assert.equal(close.stopAt,undefined);
+  assert.equal(nodes.filter(n=>!n.loop).length,2);
+  clock.currentTime += 1;
+  media.sync({scene:'start',broadcast:{}},'start',false,'menu_in_short');
+  await flush();
+  assert.equal(nodes.filter(n=>n.cueName==='menu_in_short').length,1);
+  assert.equal(loads.filter(p=>p.includes('title_core')).length,1);
+});
+
+test('accelerated grade and PM can overlap without pruning natural tails', async () => {
+  const {nodes,media,sync,clock} = desk('?bgm=0');
+  sync('song-result');
+  await flush();
+  clock.currentTime = 0;
+  await media.effect('shutter_open');
+  for (const [ms,name] of [[500,'track_pure'],[1580,'6_mp_player_score'],[2500,'grade_appear']]) {
+    clock.currentTime = ms / 1500;
+    await media.effect(name);
+  }
+  assert.equal(nodes.length,4);
+  assert.equal(nodes[0].stopAt,0);
+  assert.ok(nodes[1].buffer.duration > 4);
+  assert.ok(nodes.slice(1).every(n=>n.stopAt===undefined));
+});
+
+test('draw, winner, batch, result, lobby and briefing replay fire once per change', async () => {
+  for (const [scene,expected] of [['song-selection','item_click'],['result','6.2_winner_appear'],
+    ['grand-final-totals','6.2_winner_appear'],['qualifier-waiting','3_mp_player_ready'],
+    ['qualifier-result','6_mp_player_score'],['double-elimination-waiting','3_mp_player_ready'],
+    ['rules-briefing','item_click']]) {
+    const {nodes,sync,clock} = desk('?bgm=0');
+    const step = seq => sync(scene, {
+      tournament:{currentMatchId:'GF',currentSongSlot:seq,matches:[{id:'GF',songs:[],songSelection:{drawStartedAt:seq}}]},
+      broadcast:{briefing:{stepId:'A1',seq}},
+      derived:{matchEvaluations:{GF:{winner:seq ? 'player' : null}}},
+      qualifier:{stage1Songs:[],currentGroupIndex:seq,currentSongSlot:0},
+    });
+    step(0);
+    await flush();
+    step(1);
+    await flush();
+    clock.currentTime += 2;
+    step(1);
+    await flush();
+    assert.deepEqual(nodes.map(n=>n.cueName),[expected],scene);
+    if (expected.includes('winner')) assert.equal(nodes[0].stopAt,undefined);
+  }
 });

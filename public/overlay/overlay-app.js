@@ -1169,7 +1169,7 @@
     soundTimers.length = 0;
     const live = targetScene === currentState.scene;
     const track = opening && live && targetScene === 'song-result';
-    window.StudioMedia.beginCue(currentState.broadcast.audioVolume, track);
+    window.StudioMedia.beginCue(currentState.broadcast.audioVolume);
     if (!opening || !live || cfg.reducedMotion) return;
     if (track) {
       // Read the current results at each cue so a correction never replays earlier sounds.
@@ -1336,8 +1336,13 @@
     canvas.dataset.scene = renderedScene;
     paint();
     updateCountdown();
+    // Paint under cover, but hold entry audio through any intervening SSE refreshes.
+    if (transition.getState() !== 'COVERED') syncAudio();
+  }
+
+  function syncAudio(opening) {
     const effState = effectiveStateForRender(currentState);
-    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene, cfg.reducedMotion);
+    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene, cfg.reducedMotion, opening);
   }
 
   function applyState(st) {
@@ -1402,6 +1407,7 @@
           closeMs: closeMs + 40, holdMs: beam ? 160 : 320, openMs,
           onCloseStart: () => {
             beginAudio();
+            window.StudioMedia.warm?.(eff,scene);
             shutter.className = beam ? 'beam' : 'doors';
             if (!muteSfx && scene === eff.scene) window.StudioMedia.effect(beam ? 'item_click' : 'shutter_close');
           },
@@ -1409,7 +1415,7 @@
           onOpenStart: () => {
             shutter.classList.add('open');
             beginAudio(true);
-            if (!muteSfx && scene === effectiveStateForRender(currentState).scene) window.StudioMedia.effect(beam ? 'menu_in_short' : 'shutter_open');
+            syncAudio(muteSfx ? null : beam ? 'menu_in_short' : 'shutter_open');
             resultCue = null;
             revealResults();
           },
