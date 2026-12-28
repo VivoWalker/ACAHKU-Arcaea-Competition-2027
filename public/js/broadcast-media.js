@@ -174,13 +174,21 @@
   // The program source owns one mix. Embedded monitors never fetch or play cues.
   const effects = new Map();
   const effectStatus = new Map();
-  const effectNames = ['menu_in_short', 'shutter_close', 'shutter_open', 'track_clear', 'track_pure',
+  const effectNames = ['2_mp_readyscreen', '3_mp_player_ready', 'song_confirm',
+    'item_cancel', 'item_click', '8_mp_notification', 'menu_in_short', 'shutter_close', 'shutter_open', 'track_clear', 'track_pure',
     'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const playing = new Set();
   const failedSounds = new Map();
   let lastSoundRetryAt = 0;
   // Only the Program source owns the mix. A profile is [loop, entry cue].
   const profiles = {
+    'qualifier-waiting': ['mainmenu_vs', '2_mp_readyscreen'],
+    'double-elimination-waiting': ['mainmenu_vs', '3_mp_player_ready'],
+    'song-selection': ['mainmenu_vs', 'menu_in_short'],
+    'grand-final-announcement': ['course', '2_mp_readyscreen'],
+    'song-vote': ['course', '8_mp_notification'],
+    'qualifier-tiebreak-announcement': ['course', 'song_confirm'],
+    'double-elimination-tiebreak-announcement': ['course', 'song_confirm'],
     start: ['title_core', 'menu_in_short'],
     'song-result': ['result_vs'],
   };
@@ -500,7 +508,29 @@
     el.src = clip.path;
   }
 
-  function sync(snapshot, sceneId) {
+  function changeSound(before, after, id) {
+    if (id === 'song-vote' && before.vote?.phase !== after.vote?.phase) {
+      return after.vote?.phase === 'Confirmed' ? 'song_confirm' : '8_mp_notification';
+    }
+    if (id === 'qualifier-waiting' && before.qualifier?.currentSongSlot !== after.qualifier?.currentSongSlot) {
+      return '3_mp_player_ready';
+    }
+    if (['song-selection', 'grand-final-announcement', 'double-elimination-waiting'].includes(id)) {
+      const match = s => s.tournament.matches.find(m =>
+        m.id === (id === 'grand-final-announcement' ? 'GF' : s.tournament.currentMatchId));
+      const prev = match(before), next = match(after);
+      if (!next || !prev || prev.id !== next.id) return profiles[id][1];
+      const a = prev.songSelection, b = next.songSelection;
+      if ((!a.hostRevealed && b.hostRevealed) ||
+          next.songs.slice(0,2).some((song,i) => song && song !== prev.songs[i])) return 'song_confirm';
+      if (b.banDecided?.some((done,i) => done && !a.banDecided?.[i])) return 'item_cancel';
+      if (after.broadcast.roulette?.active && !before.broadcast.roulette?.active) return 'item_click';
+    }
+  }
+
+  function sync(snapshot, sceneId, reduced = false) {
+    const cue = !state || reduced || query.get('reduced') === '1' ? null :
+      sceneId !== scene ? profiles[sceneId]?.[1] : changeSound(state, snapshot, sceneId);
     guard(sceneId,snapshot.scene);
     if (sceneId !== scene) generation++;
     state = snapshot;
@@ -508,6 +538,7 @@
     updateClockOffset(state.serverNow);
     retryMissingSounds();
     refresh();
+    if (cue && player?.tagName !== 'VIDEO') effect(cue);
   }
 
   function beginCue(volume) {

@@ -60,3 +60,28 @@ test('Silent monitors, disabled buses and live volume zero stay quiet', async ()
     assert.equal(nodes.length,0);
   }
 });
+
+test('vote cues follow phases only and shared themes continue across scenes', async () => {
+  const {nodes,sync} = desk();
+  sync('song-vote',{vote:{phase:'Open'}});
+  await flush();
+  sync('song-vote',{vote:{phase:'Open', ballots:20}});
+  await flush();
+  assert.equal(nodes.length,1);
+  sync('song-vote',{vote:{phase:'Confirmed'}});
+  await flush();
+  assert.match(nodes.at(-1).buffer.path,/song_confirm/);
+  sync('grand-final-announcement');
+  await flush();
+  assert.equal(nodes.filter(n=>n.loop).length,1);
+});
+
+test('reduced motion skips interactive effects, retaining music', async () => {
+  const {nodes,sync} = desk('?reduced=1');
+  sync('song-selection');
+  await flush();
+  sync('song-vote');
+  await flush();
+  assert.ok(nodes.every(n=>n.loop));
+  assert.equal(nodes[0].stopAt,1.32);
+});

@@ -1340,7 +1340,7 @@
     paint();
     updateCountdown();
     const effState = effectiveStateForRender(currentState);
-    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene);
+    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene, cfg.reducedMotion);
   }
 
   function applyState(st) {
@@ -1431,6 +1431,7 @@
   viewport.addEventListener('click', (event) => {
     const card = event.target.closest('button[data-song-id]');
     if (card) {
+      if (!cfg.reducedMotion && selectedSongId !== card.dataset.songId) window.StudioMedia.effect('item_click');
       selectedSongId = card.dataset.songId;
       paint();
     }
