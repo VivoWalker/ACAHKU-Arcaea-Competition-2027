@@ -174,7 +174,7 @@
   // The program source owns one mix. Embedded monitors never fetch or play cues.
   const effects = new Map();
   const effectStatus = new Map();
-  const effectNames = ['2_mp_readyscreen', '3_mp_player_ready', 'song_confirm',
+  const effectNames = ['beyond_progress_display', 'course_complete', '2_mp_readyscreen', '3_mp_player_ready', 'song_confirm',
     'item_cancel', 'item_click', '8_mp_notification', 'menu_in_short', 'shutter_close', 'shutter_open', 'track_clear', 'track_pure',
     'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const playing = new Set();
@@ -182,6 +182,14 @@
   let lastSoundRetryAt = 0;
   // Only the Program source owns the mix. A profile is [loop, entry cue].
   const profiles = {
+    'qualifier-processing': ['mainmenu_vs', '8_mp_notification'],
+    'double-elimination-processing': ['mainmenu_vs', '8_mp_notification'],
+    'qualifier-result': ['result_core', '6_mp_player_score'],
+    'qualifier-standings': ['result_core', 'beyond_progress_display'],
+    'bracket': ['course', 'beyond_progress_display'],
+    'result': ['result_core', 'grade_appear'],
+    'grand-final-totals': ['result_core', '6_mp_player_score'],
+    'final-standings': ['course_success', 'course_complete'],
     'qualifier-waiting': ['mainmenu_vs', '2_mp_readyscreen'],
     'double-elimination-waiting': ['mainmenu_vs', '3_mp_player_ready'],
     'song-selection': ['mainmenu_vs', 'menu_in_short'],
@@ -318,7 +326,11 @@
 
   // Keep one decoded theme plus the short outgoing fade. Ignore late loads.
   async function mix(theme, immediate) {
-    if (!musicEnabled || !context || context.state !== 'running') return;
+    if (!musicEnabled || !context) return;
+    if (context.state !== 'running') {
+      stopBed(true);
+      return;
+    }
     if (bed?.theme === theme && (!bed.retryAt || Date.now() < bed.retryAt)) return;
     const attempts = bed?.theme === theme ? bed.attempts + 1 : 1;
     stopBed(immediate);
@@ -509,6 +521,8 @@
   }
 
   function changeSound(before, after, id) {
+    if ((id === 'bracket' || id === 'qualifier-standings') &&
+        after.broadcast.cueSeq !== before.broadcast.cueSeq) return 'beyond_progress_display';
     if (id === 'song-vote' && before.vote?.phase !== after.vote?.phase) {
       return after.vote?.phase === 'Confirmed' ? 'song_confirm' : '8_mp_notification';
     }

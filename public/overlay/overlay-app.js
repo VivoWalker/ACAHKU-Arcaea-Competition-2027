@@ -1179,7 +1179,7 @@
       at(resultTiming.clear, () => {
         const codes = [...viewport.querySelectorAll('[data-clear]')].map(el => el.dataset.clear);
         if (codes.includes('PM')) window.StudioMedia.effect('track_pure', 0.32);
-        else if (codes.every(code => code === 'TL')) window.StudioMedia.effect('track_fail', 0.22);
+        else if (codes.length && codes.every(code => code === 'TL')) window.StudioMedia.effect('track_fail', 0.22);
         else if (codes.some(code => code && code !== 'TL')) window.StudioMedia.effect('track_clear', 0.25);
       });
       at(resultTiming.gap, () => {
@@ -1190,7 +1190,7 @@
       });
     } else if (targetScene === 'result' || targetScene === 'grand-final-totals') {
       const m = match(currentState, targetScene === 'result' ? undefined : 'GF');
-      if (currentState.derived.matchEvaluations[m.id]?.winner) window.StudioMedia.effect('6.2_winner_appear');
+      if (m && currentState.derived.matchEvaluations[m.id]?.winner) window.StudioMedia.effect('6.2_winner_appear');
     }
   }
 

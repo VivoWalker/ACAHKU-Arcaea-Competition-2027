@@ -85,3 +85,34 @@ test('reduced motion skips interactive effects, retaining music', async () => {
   assert.ok(nodes.every(n=>n.loop));
   assert.equal(nodes[0].stopAt,1.32);
 });
+
+test('result intro meets the loop on the same clock, duplicate updates never stack', async () => {
+  const {nodes,sync,events} = desk();
+  sync('song-result');
+  await flush();
+  sync('song-result');
+  await flush();
+  assert.equal(nodes.length,2);
+  assert.equal(nodes[0].time+nodes[0].buffer.duration,nodes[1].time);
+  assert.ok(nodes[1].loop);
+  events.obsSourceActiveChanged({detail:{active:false}});
+  assert.ok(nodes.every(n=>n.stopAt===0));
+  events.obsSourceActiveChanged({detail:{active:true}});
+  await flush();
+  assert.equal(nodes.length,4);
+});
+
+test('score sheets and awards use distinct themes and discard obsolete decodes', async () => {
+  const {nodes,sync} = desk('?sfx=0');
+  sync('qualifier-processing');
+  sync('qualifier-result');
+  await flush();
+  assert.equal(nodes.length,1);
+  assert.match(nodes[0].buffer.path,/result_core/);
+  sync('qualifier-standings');
+  sync('bracket');
+  sync('final-standings');
+  await flush();
+  assert.equal(nodes.length,2);
+  assert.match(nodes[1].buffer.path,/course_success/);
+});
