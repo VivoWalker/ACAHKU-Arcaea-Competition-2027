@@ -1169,7 +1169,7 @@
     soundTimers.length = 0;
     const live = targetScene === currentState.scene;
     const track = opening && live && targetScene === 'song-result';
-    window.StudioMedia.beginCue(currentState.broadcast.audioVolume, track);
+    window.StudioMedia.beginCue(currentState.broadcast.audioVolume);
     if (!opening || !live || cfg.reducedMotion) return;
     if (track) {
       // Read the current results at each cue so a correction never replays earlier sounds.
@@ -1179,7 +1179,7 @@
       at(resultTiming.clear, () => {
         const codes = [...viewport.querySelectorAll('[data-clear]')].map(el => el.dataset.clear);
         if (codes.includes('PM')) window.StudioMedia.effect('track_pure', 0.32);
-        else if (codes.every(code => code === 'TL')) window.StudioMedia.effect('track_fail', 0.22);
+        else if (codes.length && codes.every(code => code === 'TL')) window.StudioMedia.effect('track_fail', 0.22);
         else if (codes.some(code => code && code !== 'TL')) window.StudioMedia.effect('track_clear', 0.25);
       });
       at(resultTiming.gap, () => {
@@ -1188,9 +1188,6 @@
       at(resultTiming.grade, () => {
         if (viewport.querySelector('.grade img')) window.StudioMedia.effect('grade_appear');
       });
-    } else if (targetScene === 'result' || targetScene === 'grand-final-totals') {
-      const m = match(currentState, targetScene === 'result' ? undefined : 'GF');
-      if (currentState.derived.matchEvaluations[m.id]?.winner) window.StudioMedia.effect('6.2_winner_appear');
     }
   }
 
@@ -1339,8 +1336,17 @@
     canvas.dataset.scene = renderedScene;
     paint();
     updateCountdown();
+    // Server-timed video must load under cover (670 ms start vs 920 ms opening).
+    // Defer only the Program mix, including on intervening SSE refreshes.
+    const cue = currentState.broadcast.mediaCue;
+    const video = cue?.scene === renderedScene &&
+      (renderedScene === 'intermission' || now() < cue.startedAt + cue.duration * 1000);
+    if (transition.getState() !== 'COVERED' || video) syncAudio();
+  }
+
+  function syncAudio(opening) {
     const effState = effectiveStateForRender(currentState);
-    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene);
+    window.StudioMedia?.sync({ ...effState, serverNow: now() }, renderedScene, cfg.reducedMotion, opening);
   }
 
   function applyState(st) {
@@ -1369,6 +1375,7 @@
     const eff = effectiveStateForRender(st);
     const prevEff = previous ? effectiveStateForRender(previous) : null;
     const scene = pinnedScene || eff.scene || 'start';
+    window.StudioMedia.guard?.(scene,eff.scene);
     const changed = scene !== targetScene;
     const nextBriefingChap = scene === 'rules-briefing'
       ? (window.RulesBriefingData?.getChapter(eff.broadcast?.briefing?.stepId || 'O1')?.id || 'overview')
@@ -1404,14 +1411,15 @@
           closeMs: closeMs + 40, holdMs: beam ? 160 : 320, openMs,
           onCloseStart: () => {
             beginAudio();
+            window.StudioMedia.warm?.(eff,scene);
             shutter.className = beam ? 'beam' : 'doors';
-            if (!beam && !muteSfx && scene === eff.scene) window.StudioMedia.effect('shutter_close');
+            if (!muteSfx && scene === eff.scene) window.StudioMedia.effect(beam ? 'item_click' : 'shutter_close');
           },
           onCovered: renderLatest,
           onOpenStart: () => {
             shutter.classList.add('open');
             beginAudio(true);
-            if (!beam && !muteSfx && scene === effectiveStateForRender(currentState).scene) window.StudioMedia.effect('shutter_open');
+            syncAudio(muteSfx ? null : beam ? 'menu_in_short' : 'shutter_open');
             resultCue = null;
             revealResults();
           },
@@ -1430,6 +1438,7 @@
   viewport.addEventListener('click', (event) => {
     const card = event.target.closest('button[data-song-id]');
     if (card) {
+      if (!cfg.reducedMotion && selectedSongId !== card.dataset.songId) window.StudioMedia.effect('item_click');
       selectedSongId = card.dataset.songId;
       paint();
     }

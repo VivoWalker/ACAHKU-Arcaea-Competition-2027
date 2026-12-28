@@ -348,7 +348,7 @@ class MockText {
   get textContent() { return this._text; }
 }
 
-function createHarness({ reduced = false, manualImages = false, clock = Date } = {}) {
+function createHarness({ live = false, reduced = false, manualImages = false, clock = Date } = {}) {
   const canvas = new MockElement('div', { id: 'canvas', 'data-scene': 'double-elimination-waiting' });
   const viewport = new MockElement('div', { id: 'sceneViewport' });
   const countdown = new MockElement('div', { id: 'countdownLayer' });
@@ -402,7 +402,7 @@ function createHarness({ reduced = false, manualImages = false, clock = Date } =
     }
   }
 
-  const search = `?scene=double-elimination-waiting${reduced ? '&reduced=1' : ''}`;
+  const search = live ? '?obs=1' : `?scene=double-elimination-waiting${reduced ? '&reduced=1' : ''}`;
   const listeners = new Map();
   const doc = {
     documentElement,
@@ -418,7 +418,7 @@ function createHarness({ reduced = false, manualImages = false, clock = Date } =
     ArcaeaComponents: Components,
     StudioMedia: { sync() {}, effect() {}, beginCue() {}, previewSongId() { return null; } },
     StudioCapture: { apertures() { return ''; }, windows() { return []; } },
-    StandbyScene: { render() { return ''; }, sync() {}, stop() {} },
+    StandbyScene: { enter() {}, render() { return ''; }, sync() {}, stop() {} },
     StandingsBoard: { isRevealActive() { return false; }, stop() {} },
     QualifierWaiting: { stop() {} },
     BracketMap: { stop() {}, fit() {}, render() { return ''; }, play() {} },
@@ -460,6 +460,7 @@ function createHarness({ reduced = false, manualImages = false, clock = Date } =
   return {
     viewport,
     canvas,
+    media: context.StudioMedia,
     imageRequests,
     pendingImages,
     emit(st) {
@@ -485,6 +486,30 @@ function makeMatchState({ slot = 0, hostRevealed = false, isGrandFinal = false, 
   m.scores = [p1Scores, p2Scores];
   return state;
 }
+
+test('shutter prepares server-timed video under cover but defers ordinary entry cues', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const video of [false,true]) {
+    const h = createHarness({live:true});
+    const state = buildPublicState(makeMatchState());
+    state.broadcast.transition = 'shutter';
+    h.emit(state);
+    const calls = [];
+    h.media.sync = (_snapshot, scene, _reduced, opening) => calls.push([scene,opening]);
+    state.scene = 'intermission';
+    if (video) state.broadcast.mediaCue = {scene:state.scene,startedAt:Date.now()+670,duration:10};
+    state.revision++;
+    h.emit(state);
+    t.mock.timers.tick(600);
+    assert.equal(calls.length,video ? 1 : 0);
+    state.revision++;
+    h.emit(state);
+    assert.equal(calls.length,video ? 2 : 0);
+    t.mock.timers.tick(320);
+    assert.deepEqual(calls.at(-1),['intermission','shutter_open']);
+    t.mock.timers.tick(700);
+  }
+});
 
 test('Track 1 (slot=0) shows top banner, active track 1, no scores, and source labels', () => {
   const h = createHarness();

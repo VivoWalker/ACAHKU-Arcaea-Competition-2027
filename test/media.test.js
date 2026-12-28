@@ -151,7 +151,12 @@ test('program audio assets are served with browser-decodable media types', async
     'track_pure', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const paths = [...effects.map(name => 'sfx/' + name + '.wav'),
     'bgm/result_vs_full.ogg', 'bgm/result_vs_loop.ogg'];
-  for (const path of paths) {
+  for (const dir of ['sfx','bgm']) {
+    for (const file of await readdir(new URL('../public/assets/' + dir + '/', import.meta.url))) {
+      if (/\.(wav|ogg)$/.test(file)) paths.push(dir + '/' + file);
+    }
+  }
+  for (const path of new Set(paths)) {
     const response = await fetch(base + path);
     const wav = path.endsWith('.wav');
     assert.equal(response.status, 200, path);

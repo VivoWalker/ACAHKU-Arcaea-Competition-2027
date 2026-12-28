@@ -174,15 +174,39 @@
   // The program source owns one mix. Embedded monitors never fetch or play cues.
   const effects = new Map();
   const effectStatus = new Map();
-  const effectNames = ['shutter_close', 'shutter_open', 'track_clear', 'track_pure',
+  const effectNames = ['story_transition', 'beyond_progress_display', 'course_complete', '2_mp_readyscreen', '3_mp_player_ready', 'song_confirm',
+    'item_cancel', 'item_click', '8_mp_notification', 'menu_in_short', 'shutter_close', 'shutter_open', 'track_clear', 'track_pure',
     'track_fail', 'grade_appear', '6_mp_player_score', '6.2_winner_appear'];
   const playing = new Set();
   const failedSounds = new Map();
   let lastSoundRetryAt = 0;
-  let musicParts = [null, null];
-  let musicLoading = false;
-  let context, master, music;
-  const musicEnabled = query.get('bgm') !== '0';
+  // Only the Program source owns the mix. A profile is [loop, entry cue].
+  const profiles = {
+    'rules-briefing': ['story', 'story_transition'],
+    'intermission': ['story', 'menu_in_short'],
+    'grand-final-video': ['title_core', 'story_transition'],
+    'qualifier-processing': ['mainmenu_vs', '8_mp_notification'],
+    'double-elimination-processing': ['mainmenu_vs', '8_mp_notification'],
+    'qualifier-result': ['result_core', '6_mp_player_score'],
+    'qualifier-standings': ['result_core', 'beyond_progress_display'],
+    'bracket': ['course', 'beyond_progress_display'],
+    'result': ['result_core', 'grade_appear'],
+    'grand-final-totals': ['result_core', '6_mp_player_score'],
+    'final-standings': ['course_success', 'course_complete'],
+    'qualifier-waiting': ['mainmenu_vs', '2_mp_readyscreen'],
+    'double-elimination-waiting': ['mainmenu_vs', '3_mp_player_ready'],
+    'song-selection': ['mainmenu_vs', 'menu_in_short'],
+    'grand-final-announcement': ['course', '2_mp_readyscreen'],
+    'song-vote': ['course', '8_mp_notification'],
+    'qualifier-tiebreak-announcement': ['course', 'song_confirm'],
+    'double-elimination-tiebreak-announcement': ['course', 'song_confirm'],
+    start: ['title_core', 'menu_in_short'],
+    'song-result': ['result_vs'],
+  };
+  let context, master;
+  const musicEnabled = !silent && query.get('bgm') !== '0';
+  let blocked = true;
+  const gameplay = id => id?.endsWith('-match');
   const soundEnabled = !silent && query.get('sfx') !== '0';
   const active = () => obsActive && !document.hidden && !canvas.classList.contains('is-offline');
 
@@ -199,6 +223,22 @@
       });
   }
 
+  // Share in-flight decodes and retain only the three most recent music files.
+  const musicCache = new Map();
+  function musicFile(path) {
+    let pending = musicCache.get(path);
+    if (!pending) {
+      pending = loadSound(path).then(buffer => {
+        if (!buffer && musicCache.get(path) === pending) musicCache.delete(path);
+        return buffer;
+      });
+    }
+    musicCache.delete(path);
+    musicCache.set(path,pending);
+    if (musicCache.size > 3) musicCache.delete(musicCache.keys().next().value);
+    return pending;
+  }
+
   function loadEffect(name) {
     const p = loadSound('sfx/' + name + '.wav').then((buffer) => {
       effectStatus.set(name, Boolean(buffer));
@@ -208,22 +248,6 @@
     });
     effects.set(name, p);
     return p;
-  }
-
-  function loadMusic() {
-    if (!musicEnabled || musicLoading) return music;
-    musicLoading = true;
-    const parts = ['full', 'loop'].map((part, i) => {
-      if (musicParts[i]) return Promise.resolve(musicParts[i]);
-      return loadSound('bgm/result_vs_' + part + '.ogg').then((buffer) => {
-        musicParts[i] = buffer;
-        if (!buffer) failedSounds.set('bgm:' + part, (failedSounds.get('bgm:' + part) || 0) + 1);
-        else failedSounds.delete('bgm:' + part);
-        return buffer;
-      });
-    });
-    music = Promise.all(parts).finally(() => { musicLoading = false; });
-    return music;
   }
 
   function retryMissingSounds() {
@@ -238,10 +262,6 @@
           retried = true;
         }
       }
-    }
-    if (musicEnabled && !musicLoading && musicParts.some((p, i) => !p && (failedSounds.get('bgm:' + (i ? 'loop' : 'full')) || 0) < 3)) {
-      loadMusic();
-      retried = true;
     }
     if (retried) lastSoundRetryAt = nowMs;
   }
@@ -262,55 +282,149 @@
     if (soundEnabled) {
       for (const name of effectNames) loadEffect(name);
     }
-    if (musicEnabled) {
-      loadMusic();
-    }
-  }
-
-  function source(buffer, level, loop = false) {
-    const node = context.createBufferSource();
-    const gain = context.createGain();
-    node.buffer = buffer;
-    node.loop = loop;
-    gain.gain.value = level;
-    node.connect(gain).connect(master);
-    playing.add(node);
-    node.onended = () => playing.delete(node);
-    return node;
   }
 
   let generation = 0;
-  let resultMusic = false;
+  let bed = null;
+  const tails = new Set();
+  let lastEffect = -Infinity;
+  function stopBed(immediate) {
+    const old = bed;
+    bed = null;
+    clearTimeout(old?.retryTimer);
+    if (old?.bus) {
+      const now = context.currentTime;
+      const gain = old.bus.gain;
+      if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+      else {
+        const level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level,now);
+      }
+      old.bus.gain.linearRampToValueAtTime(0, now + .32);
+      for (const node of old.nodes) {
+        tails.add(node);
+        node.stop(now + .32);
+      }
+    }
+    if (immediate) {
+      for (const node of tails) node.stop();
+      tails.clear();
+    }
+  }
+
   function stopCues() {
     generation++;
     for (const node of playing) node.stop();
     playing.clear();
-    resultMusic = false;
+    stopBed(true);
+    lastEffect = -Infinity;
   }
 
-  async function effect(name, level = 0.65) {
-    if (!effects.has(name) || !active() || context.state !== 'running') return;
+  function warm(snapshot, target) {
+    if (blocked || !context || !musicEnabled || !active() || snapshot.broadcast.audioVolume === 0 ||
+        snapshot.broadcast.mediaCue?.scene === target || snapshot.broadcast.media?.bgm) return;
+    const theme = profiles[target]?.[0];
+    if (!theme || theme === bed?.theme) return;
+    musicFile('bgm/' + theme + '_loop.ogg');
+    if (theme === 'result_vs') musicFile('bgm/result_vs_full.ogg');
+  }
+
+  function guard(target, program) {
+    blocked = target !== program || gameplay(target) || gameplay(program);
+    if (!blocked) return;
+    stopCues();
+    release();
+    signature = null;
+    clearTimeout(nextClip);
+    clearTimeout(retryTimer);
+  }
+
+  async function effect(name, level = .34) {
+    if (blocked || player?.tagName === 'VIDEO' || !effects.has(name) || !active() || context.state !== 'running' || !master.gain.value) return;
     const token = generation;
     const start = context.currentTime;
     const buffer = await effects.get(name);
-    if (!buffer || token !== generation || context.currentTime - start > 0.15) return;
-    source(buffer, level).start();
+    const now = context.currentTime;
+    const grade = name === 'grade_appear' && scene === 'song-result';
+    // At high rehearsal speeds the gap can arrive before the opening tail ends.
+    if (token === generation && scene === 'song-result' && name === '6_mp_player_score') {
+      for (const node of playing) {
+        if (node.cueName !== 'shutter_open') continue;
+        node.stop();
+        playing.delete(node);
+      }
+    }
+    if (!buffer || token !== generation || blocked || !active() || now-start > .15 ||
+        now-lastEffect < .095 || playing.size >= (grade ? 3 : 2)) return;
+    lastEffect = now;
+    const node = context.createBufferSource();
+    const gain = context.createGain();
+    const accent = grade ? .15 : name === 'course_complete' ? .17 : name === 'song_confirm' ? .22 : .34;
+    gain.gain.value = Math.min(accent,level);
+    node.buffer = buffer;
+    node.connect(gain).connect(master);
+    node.cueName = name;
+    playing.add(node);
+    node.onended = () => playing.delete(node);
+    // Let result and winner tails ring out. Shorten only repeatable UI cues.
+    const shorten = buffer.duration > 3 && ['song_confirm','beyond_progress_display','2_mp_readyscreen'].includes(name);
+    if (shorten) {
+      gain.gain.setValueAtTime(gain.gain.value,now+2.3);
+      gain.gain.linearRampToValueAtTime(0,now+2.9);
+    }
+    node.start();
+    if (shorten) node.stop(now+2.9);
   }
 
-  async function startMusic() {
-    if (!music || resultMusic || context.state !== 'running') return;
-    resultMusic = true;
-    const token = generation;
-    const [full, loop] = await music;
-    if (token !== generation || !loop) return;
-    // Schedule on the audio clock so the intro never repeats or waits for an ended event.
-    const start = context.currentTime + 0.02;
-    if (full) source(full, 0.23).start(start);
-    source(loop, 0.23, true).start(start + (full?.duration || 0));
+  // Only the current theme may start after its decode completes.
+  async function mix(theme, immediate) {
+    if (!musicEnabled || !context) return;
+    if (!theme || context.state !== 'running') {
+      stopBed(immediate || context.state !== 'running');
+      return;
+    }
+    const same = bed && bed.theme === theme;
+    if (same && (!bed.retryAt || Date.now() < bed.retryAt)) return;
+    const attempts = same ? bed.attempts + 1 : 1;
+    stopBed(immediate);
+    const next = bed = { theme, attempts, nodes: [] };
+    const [loop, intro] = await Promise.all([
+      musicFile('bgm/' + theme + '_loop.ogg'),
+      theme === 'result_vs' ? musicFile('bgm/result_vs_full.ogg') : null,
+    ]);
+    if (bed !== next || blocked || !active()) return;
+    if (!loop) {
+      next.retryAt = attempts < 3 ? Date.now()+10000 : Infinity;
+      if (attempts < 3) next.retryTimer = setTimeout(refresh,10010);
+      return;
+    }
+    const start = context.currentTime + .02;
+    const bus = next.bus = context.createGain();
+    bus.connect(master);
+    bus.gain.setValueAtTime(0,start);
+    // Match the louder opening and the quieter score loop to the menu bed.
+    const level = theme === 'title_core' ? .145 : theme === 'result_core' ? .22 :
+      theme === 'story' ? .12 : .18;
+    bus.gain.linearRampToValueAtTime(level,start+.42);
+    function schedule(buffer, time, repeat) {
+      const node = context.createBufferSource();
+      node.buffer = buffer;
+      node.loop = repeat;
+      node.connect(bus);
+      next.nodes.push(node);
+      node.onended = () => {
+        tails.delete(node);
+        next.nodes = next.nodes.filter(n => n !== node);
+      };
+      node.start(time);
+    }
+    if (intro) schedule(intro,start,false);
+    schedule(loop,start+(intro?.duration || 0),true);
   }
 
   function currentClip(now) {
-    if (!state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline') || scene === 'rules-briefing') return;
+    if (blocked || !state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline') || scene === 'rules-briefing') return;
     const { mediaCue, media, previewStartedAt } = state.broadcast;
     if (mediaCue?.scene === scene) {
       const time = Math.max(0, (now - mediaCue.startedAt) / 1000);
@@ -348,13 +462,14 @@
         return { ...clip, offset, loop: true, startedAt: previewStartedAt };
       }
     }
-    if (scene === 'song-result' && music) return;
+    if (scene === 'song-result' && context) return;
     if (media?.bgm && musicEnabled) return { ...media.bgm, loop: true, offset: 0 };
   }
 
   function release() {
     clearTimeout(playbackTimer);
     if (!player) return;
+    player.onended = null;
     player.onerror = null;
     player.onloadedmetadata = null;
     player.ontimeupdate = null;
@@ -365,16 +480,15 @@
     player = null;
   }
 
-  let musicWanted = false;
   function refresh() {
     clearTimeout(nextClip);
     clearTimeout(retryTimer);
-    if (master) {
-      master.gain.value = state?.broadcast.audioVolume ?? 0.25;
-      if (!active()) stopCues();
-      else if (musicWanted) startMusic();
-    }
     const clip = currentClip(Date.now() + clockOffset);
+    if (master) {
+      master.gain.value = state?.broadcast.audioVolume ?? .25;
+      if (blocked || !active() || !master.gain.value || clip?.video) stopCues();
+      else mix(clip ? null : profiles[scene]?.[0], Boolean(clip));
+    }
     const song = clip?.songId ?? null;
     if (song !== currentSongId) {
       currentSongId = song;
@@ -421,6 +535,11 @@
       }
     };
     el.onerror = fail;
+    if (clip.video && !clip.loop) el.onended = () => {
+      if (player !== el) return;
+      const remaining = clip.startedAt + clip.duration * 1000 - Date.now() - clockOffset;
+      nextClip = setTimeout(refresh, Math.max(0, remaining) + 10);
+    };
     function play() {
       if (player !== el) return;
       const elapsed = clip.video ? (Date.now() + clockOffset - clip.startedAt) / 1000
@@ -464,19 +583,84 @@
     el.src = clip.path;
   }
 
-  function sync(snapshot, sceneId) {
+  function entrySound(snapshot, id) {
+    if (id === 'result' || id === 'grand-final-totals') {
+      const matchId = id === 'result' ? snapshot.tournament.currentMatchId : 'GF';
+      if (snapshot.derived?.matchEvaluations?.[matchId]?.winner) return '6.2_winner_appear';
+    }
+    return profiles[id]?.[1];
+  }
+
+  function changeSound(before, after, id) {
+    if (id === 'rules-briefing') {
+      const step = after.broadcast.briefing?.stepId;
+      if (step && (step !== before.broadcast.briefing?.stepId ||
+          after.broadcast.briefing.seq !== before.broadcast.briefing?.seq)) {
+        return ['A8','B6','D14','F8'].includes(step) ? 'grade_appear' : 'item_click';
+      }
+    }
+    if ((id === 'bracket' || id === 'qualifier-standings') &&
+        after.broadcast.cueSeq !== before.broadcast.cueSeq) return 'beyond_progress_display';
+    if (id === 'song-vote' && before.vote?.phase !== after.vote?.phase) {
+      return after.vote?.phase === 'Confirmed' ? 'song_confirm' : '8_mp_notification';
+    }
+    if (id === 'qualifier-waiting' || id === 'qualifier-result') {
+      if (before.qualifier?.currentSongSlot !== after.qualifier?.currentSongSlot ||
+          before.qualifier?.currentGroupIndex !== after.qualifier?.currentGroupIndex ||
+          before.derived?.activeRound !== after.derived?.activeRound) {
+        return id === 'qualifier-waiting' ? '3_mp_player_ready' : profiles[id][1];
+      }
+    }
+    if (id === 'result' || id === 'grand-final-totals') {
+      const key = id === 'result' ? after.tournament.currentMatchId : 'GF';
+      const winner = s => s.derived?.matchEvaluations?.[key]?.winner;
+      if (id === 'result' && before.tournament.currentMatchId !== key) return entrySound(after,id);
+      if (winner(after) && !winner(before)) return '6.2_winner_appear';
+      if (before.tournament.currentSongSlot !== after.tournament.currentSongSlot) return profiles[id][1];
+    }
+    if (['song-selection', 'grand-final-announcement', 'double-elimination-waiting'].includes(id)) {
+      const match = s => s.tournament.matches.find(m =>
+        m.id === (id === 'grand-final-announcement' ? 'GF' : s.tournament.currentMatchId));
+      const prev = match(before), next = match(after);
+      if (prev?.id !== next?.id) return profiles[id][1];
+      if (!next) return;
+      const a = prev.songSelection, b = next.songSelection;
+      if ((!a.hostRevealed && b.hostRevealed) ||
+          next.songs.slice(0,2).some((song,i) => song && song !== prev.songs[i])) return 'song_confirm';
+      if (id === 'double-elimination-waiting' &&
+          before.tournament.currentSongSlot !== after.tournament.currentSongSlot) return '3_mp_player_ready';
+      if ((b.drawStartedAt && a.drawStartedAt !== b.drawStartedAt) ||
+          (b.drawnPool?.length && b.drawnPool.some((song,i) => song !== a.drawnPool?.[i]))) return 'item_click';
+      if (b.banDecided?.some((done,i) => done && !a.banDecided?.[i])) return 'item_cancel';
+      if (after.broadcast.roulette?.active && !before.broadcast.roulette?.active) return 'item_click';
+    }
+  }
+
+  function sync(snapshot, sceneId, reduced = false, opening = null) {
+    const cue = !state || reduced || query.get('reduced') === '1' ? null :
+      sceneId !== scene ? entrySound(snapshot,sceneId) : changeSound(state, snapshot, sceneId);
+    guard(sceneId,snapshot.scene);
+    if (sceneId !== scene) {
+      generation++;
+      for (const node of playing) {
+        if (opening && node.cueName === 'shutter_close') continue;
+        node.stop();
+        playing.delete(node);
+      }
+      lastEffect = -Infinity;
+    }
     state = snapshot;
     scene = sceneId;
     updateClockOffset(state.serverNow);
     retryMissingSounds();
     refresh();
+    // A scene accent replaces the generic opening sound on the same frame.
+    const sound = cue || opening;
+    if (sound && player?.tagName !== 'VIDEO') effect(sound);
   }
 
-  function beginCue(volume, result = false) {
-    musicWanted = result;
-    stopCues();
-    if (master) master.gain.value = volume ?? 0.25;
-    if (result && active()) startMusic();
+  function beginCue(volume) {
+    if (master) master.gain.value = volume ?? .25;
   }
 
   if (canvas) {
@@ -502,7 +686,7 @@
     }).observe(canvas, { attributes: true, attributeFilter: ['class'] });
   }
   window.StudioMedia = {
-    render, bind, volume, sync, beginCue, effect,
+    render, bind, volume, guard, warm, sync, beginCue, effect,
     previewSongId: () => currentSongId,
     _computeLoopDrift: computeLoopDrift,
   };
