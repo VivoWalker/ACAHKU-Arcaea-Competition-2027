@@ -1,6 +1,6 @@
 import { createPoller } from './lib/vote-poller.js';
 import { createMediaServer } from './lib/media.js';
-import { handleRecovery } from './lib/recovery.js';
+import { chartDifferences, handleRecovery } from './lib/recovery.js';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -165,6 +165,7 @@ export function createApp(options = {}) {
       base = cached.base;
     } else {
       base = role === 'control' ? buildOperatorState(state) : buildPublicState(state, { hostMatchId });
+      if (role === 'control') base.derived.chartDifferences = chartDifferences(state.library);
       baseSnapshotCache.set(role, { state, revision: state.revision, hostMatchId, base });
     }
     return { ...base, vote: voting.snapshot(state, role), serverNow: now() };

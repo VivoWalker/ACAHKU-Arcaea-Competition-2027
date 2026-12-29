@@ -1,9 +1,10 @@
+import { validateImport } from '../lib/recovery.js';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefaultArcaeaState } from '../lib/arcaea-tournament-schema.js';
-import { applyAction, buildOperatorState, rankQualifierRound } from '../lib/tournament-engine.js';
+import { applyAction, buildOperatorState, buildPublicState, rankQualifierRound } from '../lib/tournament-engine.js';
 
 function fixture(count = 10) {
   let s = applyAction(createDefaultArcaeaState(), {
@@ -128,4 +129,27 @@ test('Next follows the playoff until explicit result cue, including after reload
   s = add(s);
   assert.equal(s.qualifier.tiebreaks.at(-1).songId, 'de-68');
   advance('qualifier-tiebreak-announcement');
+});
+
+test('qualifier playoff retains individual and bulk judgements through save, correction and import', () => {
+  let s = add(fixture());
+  const tb = s.qualifier.tiebreaks[0];
+  const [a,b,c] = tb.playerIds;
+  const action = { type: 'record-qualifier-tiebreak-score', tiebreakId: tb.id };
+  const details = { pure: 1860, shinyPure: 1500, far: 20, lost: 8 };
+  s = applyAction(s, { ...action, playerId: a, ...details });
+  s = applyAction(s, { ...action, scores: { [b]: details, [c]: 9200000 } });
+  s = validateImport(JSON.parse(JSON.stringify(s)));
+  const saved = buildPublicState(s).qualifier.tiebreaks[0];
+  for (const id of [a,b]) {
+    assert.equal(saved.judgements[id].score, saved.scores[id]);
+    for (const [key,value] of Object.entries(details)) assert.equal(saved.judgements[id][key], value);
+  }
+  assert.equal(saved.judgements[c].judgementsRecorded, false);
+  s = applyAction(s, { ...action, playerId: b, score: 9400000 });
+  assert.equal(s.qualifier.tiebreaks[0].judgements[b].judgementsRecorded, false);
+  delete s.qualifier.tiebreaks[0].judgements;
+  const old = validateImport(s);
+  assert.equal(old.qualifier.tiebreaks[0].scores[c], 9200000);
+  assert.equal(old.qualifier.tiebreaks[0].judgements, undefined);
 });

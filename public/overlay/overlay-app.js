@@ -171,6 +171,22 @@
     return window.RulesBriefing.render(st, briefingContext());
   }
 
+  function resultDetails(value, j, caption, playoff = false) {
+    const counts = playoff ? ['pure','shinyPure','far','lost'] : ['pure','far','lost'];
+    const grade = R.computeGrade(value);
+    const details = j && j.judgementsRecorded !== false;
+    const clear = details || j?.gaugeFailed ? R.computeClearType(j, j) : null;
+    return `<div class="clear" data-clear="${clear?.code || ''}">${clear && !['HC','EC'].includes(clear.code)
+        ? `<img src="/assets/arcaea/results/${clear.bannerAsset}" alt="${clear.label}">`
+        : clear?.label || ''}</div>
+      <div class="qr-score">${score(value)}</div>
+      <div class="qr-gap">${caption}</div>
+      <div class="grade"><img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}"></div>
+      <div class="qr-counts">${counts.map(key => `
+        <div><small>${key === 'shinyPure' ? 'SHINY' : key.toUpperCase()}</small><b>${details && j[key] != null ? esc(j[key]) : '—'}</b></div>`).join('')}
+      </div>`;
+  }
+
   function qualifierResult(st) {
     const { group, round, songs, slot } = qualifierInfo(st);
     const song = songs[slot];
@@ -190,25 +206,13 @@
       <div class="qr-lanes">${group.players.map((p, i) => {
         const value = p.scores[round][slot];
         const j = p.judgements?.[round]?.[slot];
-        const grade = p.dq ? null : R.computeGrade(value);
-        const details = j && j.judgementsRecorded !== false;
-        const clear = details || j?.gaugeFailed ? R.computeClearType(j, j) : null;
         const gap = value === best ? (shared ? 'Tied Lead' : 'Group Lead') : R.formatScoreDiff(value - best);
         return `<article>
           <div class="qr-player">
             <div class="de-badge side-${i}"><span>${esc(checkIn(p))}</span></div>
             <div>${title(p.name)}</div>
           </div>
-          ${p.dq ? '<div class="qr-score">DQ</div>' : `
-            <div class="clear" data-clear="${clear?.code || ''}">${clear && !['HC','EC'].includes(clear.code)
-              ? `<img src="/assets/arcaea/results/${clear.bannerAsset}" alt="${clear.label}">`
-              : clear?.label || ''}</div>
-            <div class="qr-score">${score(value)}</div>
-            <div class="qr-gap">${scores.length > 1 ? gap : ''}</div>
-            <div class="grade"><img class="${grade.cls}" src="/assets/arcaea/results/${grade.asset}" alt="${grade.code}"></div>
-            <div class="qr-counts">${['pure','far','lost'].map(key => `
-              <div><small>${key.toUpperCase()}</small><b>${details && j[key] != null ? esc(j[key]) : '—'}</b></div>`).join('')}
-            </div>`}
+          ${p.dq ? '<div class="qr-score">DQ</div>' : resultDetails(value, j, scores.length > 1 ? gap : '')}
         </article>`;
       }).join('')}</div>
     </section>`;
@@ -641,7 +645,7 @@
       for (const el of viewport.querySelectorAll('.de-lobby .de-row-title')) el.classList.remove('is-wrap');
     }
     const labels = [...viewport.querySelectorAll(selector || (
-      '.q-result :is(.title,p,.de-badge span), .awards .title, .arc-topbar > *, ' +
+      '.mc-player .title, .mc-player .de-badge span, .q-result :is(.title,p,.de-badge span), .awards .title, .arc-topbar > *, ' +
       '.score-check p, .qs .title, .qw-track-meta p, .link-player :is(span,small), .link-gap > *, ' +
       '.match-track :is(.title,p,strong), .totals :is(.title,p,.total-player b span), ' +
       '.results :is(.identity-badge span,.identity .title), ' +
@@ -661,6 +665,18 @@
     for (const el of probes) el.style.removeProperty('font-size');
     const wrapEls = new Set();
     const sizes = probes.map(el => {
+      // Wrapped footer titles can overflow vertically even when their width fits.
+      if (el.matches('.draw-footer .draw-lock:has(img) span')) {
+        if (el.scrollHeight <= el.clientHeight) return null;
+        let low = 10, high = parseInt(getComputedStyle(el).fontSize, 10);
+        while (low < high) {
+          const mid = Math.ceil((low + high) / 2);
+          el.style.fontSize = mid + 'px';
+          if (el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) low = mid;
+          else high = mid - 1;
+        }
+        return low;
+      }
       if (el.matches('.focus-chart .title')) return el.scrollHeight > el.clientHeight + 6 ? 40 : el.clientHeight > 100 ? 50 : null;
       if (el.matches('.de-lobby .de-stage-title')) return el.scrollHeight > el.clientHeight + 6 ? 32 : null;
       if (el.scrollWidth <= el.clientWidth) return null;
@@ -780,6 +796,7 @@
         </div>${picked ? art(picked) : '<div class="empty-pick">◇</div>'}
       </div>`;
     };
+    const pv = !m.isGrandFinal && st.broadcast.mediaCue?.matchId === m.id ? st.broadcast.mediaCue : null;
     const heading = spin ? spin.label : m.isGrandFinal ? 'Audience Selection' : 'Song Selection';
     const lineup = (m.isGrandFinal || secret) && picks.every(Boolean) && !spin;
     const audienceOnly = m.isGrandFinal && lineup && !secret &&
@@ -787,6 +804,7 @@
     const tracks = audienceOnly ? picks : m.songs;
     return `${top(st, heading, m.title)}
       <section class="selection" data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
+        ${pv?.centerAt != null ? `<div class="pv-curtain" data-return="${pv.returnAt}"></div>` : ''}
         <div class="draw-main">${m.isGrandFinal && lineup ? '' : `
           <aside class="focus-chart">${active ? focusChart(active) : '<div class="draw-wait">Awaiting draw</div>'}</aside>
           <div id="poolGrid">${Array.from({ length: 8 }, (_, i) => card(songs[i], i)).join('')}</div>
@@ -809,9 +827,31 @@
   // Start at the server's elapsed time so reconnecting monitors don't replay a draw.
   function animateSelection() {
     const root = viewport.querySelector('.selection');
-    if (!root || cfg.reducedMotion) return;
+    if (!root) return;
     const m = match(currentState, renderedScene === 'song-selection' ? undefined : 'GF');
     const sel = m.songSelection;
+    const cue = currentState.broadcast.mediaCue;
+    if (cue?.centerAt != null && cue.matchId === m.id && renderedScene === 'song-selection') {
+      const elapsed = now() - cue.centerAt;
+      const motion = (element, frames, duration, delay = 0) => element?.animate(frames, {
+        duration, delay: delay - elapsed, fill: 'both', easing: 'cubic-bezier(.4,0,.15,1)',
+      });
+      const lock = root.querySelector('.draw-footer .draw-lock');
+      const dim = [{opacity:1}, {opacity:.14}];
+      const lift = cfg.reducedMotion ? 1 : 880;
+      motion(lock, [{transform:'none'}, {transform:'translateY(-432px) scale(2.3)'}], lift);
+      for (const node of root.querySelectorAll('.draw-main,.draw-player')) motion(node, dim, lift);
+      const enter = cue.startedAt - cue.centerAt;
+      const back = cue.returnAt - cue.centerAt;
+      const curtain = root.querySelector('.pv-curtain');
+      const end = cue.revealAt - cue.centerAt;
+      motion(curtain, [
+        {opacity:0}, {opacity:0,offset:(enter-550)/end},
+        {opacity:1,offset:enter/end}, {opacity:1,offset:back/end}, {opacity:0},
+      ], end);
+      return;
+    }
+    if (cfg.reducedMotion) return;
     const elapsed = now() - sel.drawStartedAt;
     const animate = (el, frames, duration, delay) => el.animate(frames,
       { duration, delay, easing: 'cubic-bezier(.32,0,.16,1)', fill: 'backwards' });
@@ -820,6 +860,26 @@
     if (lineup) {
       const t = now() - sel.revealedAt;
       if (!sel.revealedAt || t >= 2400) return;
+      if (!m.isGrandFinal && sel.preview?.ids?.[0] === sel.hostPick) {
+        // The lock is already centered when the PV ends. Reveal the jacket here, then settle all three picks.
+        const emblem = document.createElement('div');
+        emblem.className = 'draw-lock reveal-emblem';
+        emblem.innerHTML = '<b></b>';
+        if (t < 520) root.append(emblem);
+        animate(emblem, [
+          { transform: 'translateY(-432px) scale(2.3)', opacity: 1 },
+          { transform: 'translateY(-432px) scale(2.8)', opacity: 0 },
+        ], 520, -t).onfinish = () => emblem.remove();
+        animate(root.querySelector('.draw-footer .draw-lock'), fade, 420, 1180 - t);
+        [...lineup.children].forEach((el, i) => animate(el, i === 2 ? [
+          { transform: 'translateX(-598px) scale(.65)', opacity: 0 },
+          { transform: 'translateX(-598px)', opacity: 1, offset: .27 },
+          { transform: 'translateX(-598px)', opacity: 1, offset: .68 },
+          { transform: 'none', opacity: 1 },
+        ] : [{ opacity: 0, transform: 'translateY(38px)' }, { opacity: 1, transform: 'none' }],
+        i === 2 ? 2020 : 590, (i === 2 ? 240 : 1590) - t));
+        return;
+      }
       const emblem = document.createElement('div');
       emblem.className = 'draw-lock reveal-emblem';
       emblem.innerHTML = '<b></b>';
@@ -1058,31 +1118,44 @@
 
   function tieBoard(st, tie, qualifier, result) {
     const song = chart(st, tie.songId);
-    const rank = st.derived.qualifierRankings[st.derived.activeRound];
+    const round = st.derived.activeRound;
+    const rank = st.derived.qualifierRankings[round];
     const ids = result ? tie.ids : tie.groups[tie.index];
     const summary = st.scene === 'result' && !qualifier;
-    const section = qualifier ? 'Qualifiers · ' + rounds[st.derived.activeRound] : match(st).title;
+    const section = qualifier ? 'Qualifiers · ' + rounds[round] : match(st).title;
     const group = tie.groups.length > 1 && !result ? ' · Group ' + (tie.index + 1) : '';
+    const header = top(st, section, 'Tiebreak ' + tie.number + ' · ' + (result ? 'Result' : 'Ready') + group);
     const best = Math.max(...tie.scores);
     const tied = tie.scores.every(n => n === best);
+    const tb = qualifier ? st.qualifier.tiebreaks.find(t => t.id === tie.id) : match(st).tiebreaks.at(-1);
     const cards = ids.map((id, i) => {
       const p = player(st, id);
-      const value = tie.scores[tie.ids.indexOf(id)];
+      const row = rank?.rows.find(r => r.playerId === id);
+      const identity = `<div class="qr-player"><div class="de-badge side-${i % 3}"><span>${esc(checkIn(p))}</span></div>
+        <div>${title(p?.name)}</div></div>`;
+      const total = qualifier ? row?.total : match(st).scores[i].reduce((a,b) => a+b, 0);
+      if (!result) return `<article>${identity}<small>Tracks 1–3</small><div class="tb-total">${score(total)}</div></article>`;
+      const value = tie.scores[i];
       const again = qualifier ? rank.tiedPlayerIds.includes(id) : tied;
-      const won = qualifier ? rank.rows.find(r => r.playerId === id)?.advances : value === best;
-      const lost = !qualifier ? 'Defeat' : st.derived.activeRound === 'stage1' ? 'Revival' : 'Eliminated';
+      const won = qualifier ? row?.advances : value === best;
+      const lost = !qualifier ? 'Defeat' : round === 'stage1' ? 'Revival' : 'Eliminated';
       const label = again ? 'Tied · Play Again' : won ? (qualifier ? 'Qualified' : 'Winner') : lost;
-      return `<article>
-        <div class="qr-player"><div class="de-badge side-${i % 3}"><span>${esc(checkIn(p))}</span></div>
-          <div>${title(p?.name)}</div></div>
-        ${result ? `<div class="qr-score">${score(value)}</div>
-          <strong class="tb-status ${!again && won ? 'won' : ''}">${label}</strong>
-          ${!qualifier ? `<p>${R.formatScoreDiff(value - tie.scores[1-i])}</p>` : ''}
-          ${summary ? `<p>Tracks 1–3 · ${score(match(st).scores[i].reduce((a,b) => a+b, 0))}</p>` : ''}` : ''}
-      </article>`;
+      const gap = qualifier ? '' : ' · ' + R.formatScoreDiff(value - tie.scores[1-i]);
+      const status = `<strong class="tb-status ${!again && won ? 'won' : ''}">${label}${gap}</strong>`;
+      return `<article>${identity}${resultDetails(value, tb?.judgements?.[qualifier ? id : i], status, true)}
+        ${summary ? `<p>Tracks 1–3 · ${score(total)}</p>` : ''}</article>`;
     }).join('');
-    return top(st, section, 'Tiebreak ' + tie.number + ' · ' + (result ? 'Result' : 'Ready') + group) +
-      `<section class="q-result tb-board"><div class="qr-song">
+    if (!result) {
+      const spots = qualifier ? 4 - rank.rows.filter(r => r.advances).length : 1;
+      const stakes = qualifier ? (spots === 1 ? 'One Spot' : spots + ' Spots') + ' in the Top 8'
+        : match(st).isGrandFinal ? 'Championship Decider' : 'Match Decider';
+      return header + `<section class="q-result tb-ready">
+        <div class="tb-stakes">${stakes}</div>
+        <div class="tb-lineup" data-size="${ids.length}">${cards}${art(song)}</div>
+        <div class="tb-track">${matchLevel(song)}${title(song.title)}<p>${esc(song.artist)} · ${esc(song.totalNotes)} notes</p></div>
+      </section>`;
+    }
+    return header + `<section class="q-result qr-track tb-board${summary ? ' tb-summary' : ''}"><div class="qr-song">
         ${art(song)}<div>${matchLevel(song)}${title(song.title)}<p>${esc(song.artist)}</p></div></div>
         <div class="qr-lanes${ids.length > 3 ? ' tb-many' : ''}">${cards}</div></section>`;
   }
@@ -1117,6 +1190,12 @@
       case 'song-selection': return selection(st);
       case 'song-result': return trackResult(st);
       case 'result': return totals(st);
+      case 'match-call': {
+        const call = st.broadcast.matchCall;
+        const m = match(st, call?.id);
+        return top(st, 'Double Elimination', 'Top 8') +
+          window.MatchCall.render(m, (call?.players || m.players).map(id => player(st, id)), { esc, checkIn });
+      }
       case 'bracket': return window.BracketMap.render(st, top(st, 'Double Elimination', 'Top 8'));
       case 'song-vote':
       case 'grand-final-announcement': return selection(st, true);
@@ -1221,7 +1300,7 @@
   }
   function resultElapsed() {
     const start = currentState.broadcast.qualifierResultAt;
-    return targetScene === 'qualifier-result' && Number.isFinite(start) ? Math.max(0, now() - start) : 0;
+    return isTrackResult(targetScene) && Number.isFinite(start) ? Math.max(0, now() - start) : 0;
   }
   const soundTimers = [];
   function beginAudio(opening = false) {
@@ -1231,6 +1310,10 @@
     const track = opening && live && isTrackResult(targetScene);
     window.StudioMedia.beginCue(currentState.broadcast.audioVolume);
     if (!opening || !live || cfg.reducedMotion) return;
+    if (targetScene === 'match-call') {
+      const delay = currentState.broadcast.matchCall?.startedAt + 1640 - now();
+      if (delay > 0) soundTimers.push(setTimeout(() => window.StudioMedia.effect('3_mp_player_ready', .25), delay));
+    }
     if (track) {
       // Read the current results at each cue so a correction never replays earlier sounds.
       function at(delay, play) {
@@ -1278,7 +1361,16 @@
       }
     }
 
-    // The score, jacket and judgement labels are visible from the first frame.
+    // Playoff identities settle before the shared clear and judgement cues.
+    reveal('.tb-board:not(.tb-summary) .qr-song', 0, 450, [
+      { opacity: 0, translate: '0 -16px' }, { opacity: 1, translate: '0 0' },
+    ]);
+    reveal('.tb-board .qr-player', 70, 390, [
+      { opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' },
+    ]);
+    reveal('.tb-board .qr-score', 160, 420, [
+      { opacity: 0, clipPath: 'inset(0 46%)' }, { opacity: 1, clipPath: 'inset(0 0)' },
+    ]);
     reveal('.clear', resultTiming.clear, 620, [
       { opacity: 0, transform: 'scale(1.13)' },
       { opacity: 1, transform: 'scale(1)' },
@@ -1287,12 +1379,18 @@
     reveal('.leading .result-gap b', resultTiming.gap, 360, [
       { backgroundColor: '#463650' }, { backgroundColor: '#863e71' },
     ]);
-    reveal('.result-gap span, .qr-gap, .tb-status, .tb-status ~ p', resultTiming.gap, 360, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('.result-gap span, .qr-track:not(.tb-board) .qr-gap', resultTiming.gap, 360, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('.tb-board .qr-gap', resultTiming.gap, 430, [
+      { opacity: 0, translate: '0 12px' }, { opacity: 1, translate: '0 0' },
+    ]);
     reveal('.grade img', resultTiming.grade, 420, [
       { opacity: 0, scale: 1.42 },
       { opacity: 1, scale: 1 },
     ]);
-    reveal('[data-judgement] > div, .qr-counts b', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('[data-judgement] > div, .qr-track:not(.tb-board) .qr-counts b', 3100, 380, [{ opacity: 0 }, { opacity: 1 }]);
+    reveal('.tb-board .qr-counts b', 3100, 380, [
+      { opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0 0' },
+    ]);
   }
 
   let snapVote = true;
@@ -1449,6 +1547,7 @@
       bracketCue = prevEff && scene === 'bracket' && eff.scene === scene && !cfg.reducedMotion &&
         !canvas.classList.contains('is-offline') ? eff.broadcast.bracketPlay : null;
     }
+    const offline = canvas.classList.contains('is-offline');
     canvas.classList.remove('is-offline');
     const manual = prevEff && eff.broadcast.transitionSeq !== prevEff.broadcast.transitionSeq;
     const current = match(st);
@@ -1460,6 +1559,21 @@
     if (changed || briefingChapterChanged || manual || type === 'cut') {
       transition.abort();
       shutter.className = '';
+      // Carry the two identities across these cuts instead of closing the shutter.
+      if (changed && !pinnedScene && !cfg.reducedMotion && !offline && previous) {
+        const enter = renderedScene === 'bracket' && scene === 'match-call';
+        const leave = renderedScene === 'match-call' && scene === 'song-selection';
+        if (enter || leave) {
+          if (enter) window.BracketMap.stop(viewport);
+          const call = (enter ? st : previous).broadcast.matchCall;
+          const startedAt = enter ? call?.startedAt : st.broadcast.selectionEntryAt;
+          const move = window.MatchCall.capture(viewport, call, enter);
+          beginAudio(true);
+          renderLatest();
+          if (move && Number.isFinite(startedAt)) move(now() - startedAt);
+          return;
+        }
+      }
       if (renderedScene && type !== 'cut' && !cfg.reducedMotion) {
         const beam = type === 'crystal-beam';
         const closeMs = beam ? 420 : 560;

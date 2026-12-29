@@ -5,7 +5,7 @@ window.StudioScenes = {
     'qualifier-result':'Track result', 'qualifier-standings':'Live standings', 'qualifier-tiebreak-announcement':'Qualifier tiebreak',
   },
   'Double elimination': {
-    bracket:'Bracket', 'song-selection':'Song selection', 'double-elimination-waiting':'Match ready',
+    bracket:'Bracket', 'match-call':'Next Match', 'song-selection':'Song selection', 'double-elimination-waiting':'Match ready',
     'double-elimination-match':'Gameplay', 'double-elimination-processing':'Score check',
     'song-result':'Track result', result:'Match result', 'double-elimination-tiebreak-announcement':'Match tiebreak',
   },

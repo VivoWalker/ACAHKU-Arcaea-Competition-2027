@@ -263,7 +263,7 @@
     }
     if (['song-selection', 'grand-final-announcement', 'song-vote'].includes(st.scene)) return 'selection';
     if (st.scene === 'double-elimination-processing') return 'scores';
-    if (['bracket', 'result', 'double-elimination-tiebreak-announcement'].includes(st.scene)) return 'bracket';
+    if (['bracket', 'match-call', 'result', 'double-elimination-tiebreak-announcement'].includes(st.scene)) return 'bracket';
     return 'match-live';
   }
 
@@ -286,6 +286,11 @@
     if (!m?.players.every(Boolean)) return showToast('Choose a match with both players.', true);
     if (m.isGrandFinal && m.scores.every((row) => row[0] != null && row[1] != null)) {
       return take({ scene: 'grand-final-announcement', matchId: id, songSlot: 2 });
+    }
+    if (!m.isGrandFinal && ['bracket', 'match-call'].includes(state.scene)) {
+      const step = productionStep(state);
+      if (step.matchId === id && ['match-call','song-selection'].includes(step.scene)) return take(step);
+      return take({ scene: 'match-call', matchId: id, songSlot: 0, stage: 'double-elimination' });
     }
     const manual = m.isGrandFinal && state.vote?.phase === 'Manual';
     return take({
@@ -314,6 +319,12 @@
       } finally {
         busy = false;
       }
+      return;
+    }
+    if (step.startHostChoice) {
+      if (serverNow() < step.waitUntil) return;
+      setDeckOverride('selection');
+      $('selectionBoard').querySelector('[data-reveal-host]')?.click();
       return;
     }
     if (step.completeTie) {
@@ -528,6 +539,10 @@
       kicker.textContent = 'Next Recommended';
       label.textContent = step.label;
       nextBtn.disabled = false;
+      if (step.startHostChoice && step.waitUntil > serverNow()) {
+        nextBtn.disabled = true;
+        label.textContent = 'Playing P2 Preview';
+      }
       nextBtn.classList.remove('is-preview-btn');
       nextBtn.onclick = () => take(step);
     }
@@ -540,6 +555,17 @@
       const active = Boolean(state.broadcast?.countdown?.active);
       tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown">3 · 2 · 1 Countdown</button>
         <button type="button" class="btn" id="btnQuickClearCountdown"${active ? '' : ' disabled'}>Cancel</button>`;
+      const ready = state.broadcast.readyPreview;
+      if (state.scene === 'double-elimination-waiting' && ready && !active &&
+          ready.matchId === currentMatch()?.id && ready.slot === state.tournament.currentSongSlot) {
+        const replay = document.createElement('button');
+        replay.type = 'button';
+        replay.className = 'btn';
+        replay.id = 'btnReplayPreview';
+        replay.textContent = 'Replay Preview ×2';
+        replay.onclick = () => postAction('set-scene', { scene:'double-elimination-waiting' });
+        tools.append(replay);
+      }
       tools.querySelector('#btnQuickCountdown').onclick = () => postAction('trigger-countdown');
       tools.querySelector('#btnQuickClearCountdown').onclick = () => postAction('clear-countdown');
     } else if (state.scene === 'qualifier-standings') {
@@ -1348,7 +1374,9 @@
         <div class="actions">
           ${m.status !== 'completed' && p1 && p2 ? `<button type="button" class="btn" id="btnCallMatch"${m.called ? ' disabled' : ''}>${m.called ? 'Called' : 'Call match'}</button>` : ''}
           ${m.isGrandFinal && p1 && p2 && m.status !== 'completed' && !m.songs.some(Boolean) ? '<button type="button" class="btn warn" data-manual-count>Manual count →</button>' : ''}
-          <button type="button" class="btn primary" data-live-match${m.tiebreaks.length || !p1 || !p2 || m.status === 'completed' ? ' disabled' : ''}>Call &amp; Show Selection →</button>
+          <button type="button" class="btn primary" data-live-match${m.tiebreaks.length || !p1 || !p2 || m.status === 'completed' ? ' disabled' : ''}>${!m.isGrandFinal && ['bracket','match-call'].includes(state.scene)
+            ? (productionStep(state).scene === 'song-selection' ? 'Start Song Selection' : 'Call Next Match')
+            : 'Call &amp; Show Selection'} →</button>
         </div>
       </div>
       <div class="actions">${attendanceButtons(p1, m.called && m.status !== 'completed')}${attendanceButtons(p2, m.called && m.status !== 'completed')}</div>
@@ -1523,13 +1551,13 @@
       m.players.map(id => playerById(id)?.checkInNo),
       m.tiebreaks.length, m.hasRevealVideo, state.scene, state.vote?.phase,
       state.library.map((s) => [s.id, s.title, s.difficulty, s.level, s.plus, s.eligible]),
-      state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt,
+      state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt, state.broadcast.mediaCue?.returnAt,
       state.broadcast.media?.reveals?.map((c) => c.songId),
     ]);
     if (sig !== selectionSig || m.id !== lastMatchIdForSelection || !board.firstElementChild) {
       selectionSig = sig;
       lastMatchIdForSelection = m.id;
-      board.innerHTML = StudioSongSelection.render(state, m, 'control');
+      board.innerHTML = StudioSongSelection.render({ ...state, serverNow: serverNow() }, m, 'control');
       // Roulette updates advance the revision without replacing this board.
       const rendered = board.firstElementChild;
       StudioSongSelection.bind(board, m, (type, payload) => {
@@ -1850,6 +1878,14 @@
     $('workspace').hidden = false;
     StudioMedia.volume($('globalVolume'), state, postAction);
     updateTopbar();
+    const warning = $('chartWarning');
+    const differences = state.derived?.chartDifferences;
+    const key = JSON.stringify(differences);
+    if (warning.dataset.key !== key) {
+      warning.dataset.key = key;
+      warning.hidden = !differences?.length;
+      warning.innerHTML = StudioRecovery.chartWarning(differences);
+    }
     renderProgramPane();
     renderDeck();
     renderOpenDrawer();
@@ -1957,5 +1993,9 @@
   });
 
   window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);
-  setInterval(updateWaitLabels, 1000);
+  setInterval(() => {
+    updateWaitLabels();
+    if (state && $('primaryNextLabel').textContent === 'Playing P2 Preview' &&
+        !(currentMatch()?.songSelection.p2PreviewUntil > serverNow())) renderProgramPane();
+  }, 1000);
 })();
