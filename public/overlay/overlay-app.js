@@ -1248,7 +1248,7 @@
   }
 
   // Keep the full-screen matte mounted across beats and SSE updates.
-  function mountCountdown(cd, duration, elapsed) {
+  function mountCountdown(cd, duration, elapsed, lead, beat, startDur) {
     countdown.innerHTML = `<div class="cd-stage">
       <div class="cd-matte">
         <div class="cd-ornaments" aria-hidden="true">
@@ -1263,15 +1263,13 @@
             <use href="#cd-rail" transform="scale(-1 1)" color="#91dfff"/>
             <use href="#cd-rail" color="#f1baff"/>
             <g stroke="#e2d6fa">
-              <path d="M0 -720 720 0 0 720 -720 0Z M0 -747 747 0 0 747 -747 0Z" opacity=".55"/>
-              <path d="M0 -860 860 0 0 860 -860 0Z" stroke-width="94" opacity=".08"/>
-              <path d="M0 -1030 1030 0 0 1030 -1030 0Z" stroke-width="3" opacity=".65"/>
-              <path d="M0 -504 504 0 0 504 -504 0Z" fill="#160e26" fill-opacity=".48" stroke-width="2"/>
-              <path d="M0 -471 471 0 0 471 -471 0Z" stroke-width="17" opacity=".16"/>
+              <path d="M0 -720 720 0 0 720 -720 0Z" opacity=".45"/>
+              <path d="M0 -1030 1030 0 0 1030 -1030 0Z" stroke-width="2.5" opacity=".52"/>
+              <path d="M0 -504 504 0 0 504 -504 0Z" fill="#160e26" fill-opacity=".52" stroke-width="2"/>
               <path d="M0 -449 449 0 0 449 -449 0Z" stroke-width="3"/>
-              <path d="M-155 -294 0 -449 M-155 294 0 449" stroke="#91dfff" stroke-width="8"/>
-              <path d="M155 -294 0 -449 M155 294 0 449" stroke="#efadff" stroke-width="8"/>
-              <circle r="288" opacity=".65"/>
+              <path d="M-155 -294 0 -449 M-155 294 0 449" stroke="#91dfff" stroke-width="7"/>
+              <path d="M155 -294 0 -449 M155 294 0 449" stroke="#efadff" stroke-width="7"/>
+              <circle r="288" opacity=".55"/>
               <circle r="272" stroke-width="10" opacity=".17"/>
               <circle class="cd-sweep" stroke="#f2ebff" r="272" transform="rotate(-90)" pathLength="100" stroke-width="10"/>
             </g>
@@ -1283,7 +1281,10 @@
     </div>`;
     const stage = countdown.firstElementChild;
     stage.dataset.start = cd.startedAt;
-    stage.style.setProperty('--beat', duration / 4 + 'ms');
+    stage.style.setProperty('--cue', duration + 'ms');
+    stage.style.setProperty('--lead', lead + 'ms');
+    stage.style.setProperty('--beat', beat + 'ms');
+    stage.style.setProperty('--start', startDur + 'ms');
     stage.style.setProperty('--age', -elapsed + 'ms');
     return stage;
   }
@@ -1293,23 +1294,40 @@
     clearTimeout(countdownTimer);
     const cd = currentState.broadcast.countdown;
     const elapsed = Math.max(0, now() - cd?.startedAt);
-    const duration = cd?.durationMs || 3700;
+    const duration = cd?.durationMs || 4500;
     if (!cd?.active || !cd.startedAt || elapsed >= duration || renderedScene !== currentState.scene ||
         (renderedScene !== 'qualifier-match' && renderedScene !== 'double-elimination-match')) {
       countdown.replaceChildren();
       return;
     }
-    const beat = duration / 4;
-    const step = Math.floor(elapsed / beat);
-    const stage = countdown.firstElementChild?.dataset.start === String(cd.startedAt)
-      ? countdown.firstElementChild : mountCountdown(cd, duration, elapsed);
-    if (stage.dataset.step !== String(step)) {
-      stage.dataset.step = step;
-      stage.style.setProperty('--offset', (step * beat - elapsed) + 'ms');
-      const face = stage.querySelector('.cd-beat');
-      face.innerHTML = `<i aria-hidden="true"></i><strong>${step === 3 ? 'START' : 3 - step}</strong>`;
+    const lead = duration / 15;
+    const beat = duration * 2 / 9;
+    const startDur = duration - lead - beat * 3;
+    let stepKey, stepStart, nextAt;
+    if (elapsed < lead) {
+      stepKey = 'intro';
+      stepStart = 0;
+      nextAt = lead;
+    } else if (elapsed < lead + beat * 3) {
+      const idx = Math.floor((elapsed - lead) / beat);
+      stepKey = String(idx);
+      stepStart = lead + idx * beat;
+      nextAt = lead + (idx + 1) * beat;
+    } else {
+      stepKey = '3';
+      stepStart = lead + beat * 3;
+      nextAt = duration;
     }
-    countdownTimer = setTimeout(updateCountdown, Math.ceil((step + 1) * beat - elapsed));
+    const stage = countdown.firstElementChild?.dataset.start === String(cd.startedAt)
+      ? countdown.firstElementChild : mountCountdown(cd, duration, elapsed, lead, beat, startDur);
+    if (stage.dataset.step !== stepKey) {
+      stage.dataset.step = stepKey;
+      stage.style.setProperty('--offset', (stepStart - elapsed) + 'ms');
+      const face = stage.querySelector('.cd-beat');
+      if (stepKey === 'intro') face.replaceChildren();
+      else face.innerHTML = `<i aria-hidden="true"></i><strong>${stepKey === '3' ? 'START' : 3 - Number(stepKey)}</strong>`;
+    }
+    countdownTimer = setTimeout(updateCountdown, Math.max(1, Math.ceil(nextAt - elapsed)));
   }
 
   const spinTimes = [0, 70, 145, 225, 310, 405, 510, 625, 750, 890, 1045, 1220, 1415, 1635, 1885, 2165];

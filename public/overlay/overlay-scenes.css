@@ -1138,7 +1138,6 @@ img { display: block; object-fit: cover; }
   position:absolute;inset:0;display:grid;place-items:center;
 }
 .cd-stage {
-  --cue:calc(var(--beat) * 4);
   animation:cd-aperture var(--cue) linear var(--age) both;
 }
 .cd-matte {
@@ -1146,99 +1145,113 @@ img { display: block; object-fit: cover; }
 }
 /* Flat layers avoid compiling stacked gradient shaders on the first beat. */
 .cd-matte::before {content:"";position:absolute;inset:0;background:#160f2c75}
-/* The two leading edges follow the diagonal gap in the matte. */
+/* The two leading crystal blades follow the exact -45deg gap in the matte. */
 .cd-stage::before,.cd-stage::after {
-  content:"";position:absolute;inset:0 50% 0 auto;width:72px;
+  content:"";position:absolute;inset:0 50% 0 auto;width:44px;
   z-index:1;opacity:0;transform-origin:right center;
-  border-right:5px solid white;border-left:2px solid currentColor;
-  color:#91dfff;background:#91dfff55;box-shadow:-12px 0 0 #91dfff26;
+  will-change:transform,opacity;
+  border-right:3px solid #fff;border-left:1px solid currentColor;
+  color:#91dfff;background:#91dfff44;box-shadow:-10px 0 0 #91dfff1f;
   animation:cd-close var(--cue) linear var(--age) both;
 }
 .cd-stage::after {
   --side:-1;
-  color:#efadff;background:#efadff55;box-shadow:-12px 0 0 #efadff26;
+  color:#efadff;background:#efadff44;box-shadow:-10px 0 0 #efadff1f;
+}
+.cd-ornaments {
+  animation:cd-ornament-in var(--cue) linear var(--age) both;
 }
 .cd-ornaments::before,.cd-ornaments::after {
-  content:"";position:absolute;width:146px;height:146px;
+  content:"";position:absolute;width:128px;height:128px;
   background:url('/assets/arcaea/transitions/start_icon.png') center/contain no-repeat;
 }
-.cd-ornaments::before {top:15px}
-.cd-ornaments::after {bottom:15px}
+.cd-ornaments::before {top:22px}
+.cd-ornaments::after {bottom:22px}
 .cd-sweep {
-  stroke-dasharray:100;
-  animation:cd-drain var(--beat) linear var(--age) 3 forwards;
+  stroke-dasharray:100 102;
+  animation:cd-drain var(--beat) linear calc(var(--lead) + var(--age)) 3 both;
 }
+.cd-beat {z-index:2}
 .cd-beat i {
-  position:absolute;width:616px;height:616px;
-  border:2px solid #fffc;outline:1px solid #ecd6ff99;outline-offset:16px;transform:rotate(45deg);
+  position:absolute;width:540px;height:540px;opacity:0;
+  border:2px solid #ffffffd9;box-shadow:0 0 0 12px #ecd6ff1f;
+  transform:rotate(45deg);
   animation:cd-turn var(--beat) var(--offset) both;
 }
 .cd-beat strong {
   position:relative;
-  font:600 408px/1 var(--arc-font-display);
-  color:white;text-shadow:0 5px #796691;
+  font:600 368px/1 var(--arc-font-display);
+  color:white;text-shadow:0 6px 24px #140b24b3,0 2px 0 #796691cc;
   animation:cd-pulse var(--beat) var(--offset) both;
 }
 .cd-stage[data-step="3"] .cd-beat::before {
-  content:"";position:absolute;width:100%;height:290px;
-  background:#261933ea;
-  border-block:2px solid #e7daff;
-  animation:cd-band var(--beat) var(--offset) both;
+  content:"";position:absolute;width:100%;height:276px;
+  background:#241736f0;
+  border-block:2px solid #e7daffcc;
+  animation:cd-band var(--start) var(--offset) both;
 }
 .cd-stage[data-step="3"] strong {
-  font-size:224px;letter-spacing:.075em;padding-left:.075em;
-  animation-name:cd-start;
+  font-size:212px;letter-spacing:.1em;padding-left:.1em;
+  animation:cd-start var(--start) var(--offset) both;
 }
 .cd-stage[data-step="3"] i {display:none}
 .cd-rim {
-  position:absolute;width:2240px;height:2240px;transform:scale(0);
-  box-sizing:border-box;border:8px solid white;
-  box-shadow:0 0 0 24px #dac6ff80,0 0 0 28px #fff,0 0 0 80px #b797f933,0 0 0 84px #e7d9ff;
+  position:absolute;width:2240px;height:2240px;transform:rotate(45deg) scale(0);
+  box-shadow:0 0 0 10px #fff,0 0 0 26px #dac6ff99,0 0 0 30px #ffffffdd,0 0 0 64px #b797f92e,0 0 0 67px #e7d9ffbb;
   animation:cd-expand var(--cue) linear var(--age) both;
 }
-/* The inner contour closes diagonally. For the last 370 ms it opens
-   as a square rotated 45 degrees, in sync with the 2240px rim. */
+/* Close along -45deg over the first 300ms (6.667%), hold full screen through
+   3 / 2 / 1 and the START hold, then open as a 45deg diamond (4000ms–4460ms)
+   right after START dissolves (3984ms), leaving a 40ms clear buffer before unmount at 4500ms. */
 @keyframes cd-aperture {
-  0% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 0 0,140% 0,100% 100%,-40% 100%,0 0)}
-  7% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 70% 0,70% 0,30% 100%,30% 100%,70% 0)}
-  8%,90% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 50% 50%,50% 50%,50% 50%,50% 50%,50% 50%)}
-  100% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 50% -96.67%,132.5% 50%,50% 196.67%,-32.5% 50%,50% -96.67%)}
+  0% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 0% 0,156.25% 0,100% 100%,-56.25% 100%,0% 0);animation-timing-function:cubic-bezier(0.25,0,0.65,0.45)}
+  6.667% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 78.125% 0,78.125% 0,21.875% 100%,21.875% 100%,78.125% 0);animation-timing-function:linear}
+  7.5%,88.889% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 50% 50%,50% 50%,50% 50%,50% 50%,50% 50%);animation-timing-function:cubic-bezier(0.32,0,0.18,1)}
+  99.111%,100% {clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0, 50% -96.67%,132.5% 50%,50% 196.67%,-32.5% 50%,50% -96.67%)}
 }
 @keyframes cd-close {
-  0% {opacity:1;transform:scaleX(var(--side,1)) translateX(-1344px) skewX(calc(-35.42deg * var(--side,1)))}
-  7% {opacity:1;transform:scaleX(var(--side,1)) translateX(0) skewX(calc(-35.42deg * var(--side,1)))}
-  8%,100% {opacity:0;transform:scaleX(var(--side,1)) translateX(0) skewX(calc(-35.42deg * var(--side,1)))}
+  0% {opacity:1;transform:scaleX(var(--side,1)) translateX(-1500px) skewX(calc(-45deg * var(--side,1)));animation-timing-function:cubic-bezier(0.25,0,0.65,0.45)}
+  6.667% {opacity:1;transform:scaleX(var(--side,1)) translateX(0) skewX(calc(-45deg * var(--side,1)));animation-timing-function:ease-out}
+  7.3%,100% {opacity:0;transform:scaleX(var(--side,1)) translateX(0) skewX(calc(-45deg * var(--side,1)))}
+}
+@keyframes cd-ornament-in {
+  0%,88.889% {opacity:1;animation-timing-function:ease-out}
+  96%,100% {opacity:.55}
 }
 @keyframes cd-expand {
-  0%,90% {transform:rotate(45deg) scale(0)}
-  100% {transform:rotate(45deg) scale(1)}
+  0%,88.889% {transform:rotate(45deg) scale(0);animation-timing-function:cubic-bezier(0.32,0,0.18,1)}
+  99.111%,100% {transform:rotate(45deg) scale(1)}
 }
-@keyframes cd-drain {to {stroke-dashoffset:100}}
+@keyframes cd-drain {
+  from {stroke-dashoffset:0}
+  to {stroke-dashoffset:-100}
+}
 @keyframes cd-turn {
-  0% {transform:rotate(4deg) scale(.76);opacity:0}
-  28% {opacity:1}
-  78% {transform:rotate(45deg) scale(1);opacity:.35}
-  100% {transform:rotate(45deg) scale(1.36);opacity:0}
+  0% {transform:rotate(45deg) scale(.64);opacity:0;animation-timing-function:cubic-bezier(0.16,1,0.3,1)}
+  14% {transform:rotate(45deg) scale(.98);opacity:.75;animation-timing-function:linear}
+  72% {transform:rotate(45deg) scale(1.16);opacity:.2;animation-timing-function:ease-out}
+  100% {transform:rotate(45deg) scale(1.26);opacity:0}
 }
 @keyframes cd-pulse {
-  0% {opacity:0;transform:scale(.68)}
-  20% {opacity:1;transform:scale(1.05)}
-  36% {transform:scale(1)}
-  88% {transform:scale(1.03);opacity:1}
-  100% {transform:scale(1.5);opacity:0}
+  0% {opacity:0;transform:scale(1.28);animation-timing-function:cubic-bezier(0.16,1,0.3,1)}
+  14% {opacity:1;transform:scale(1);animation-timing-function:linear}
+  84% {opacity:1;transform:scale(.97);animation-timing-function:cubic-bezier(0.55,0,1,0.45)}
+  100% {opacity:0;transform:scale(.84)}
 }
 @keyframes cd-band {
-  0% {transform:scaleX(.15)}
-  21%,54% {transform:scaleX(1);opacity:1}
-  66%,100% {opacity:0}
+  0% {opacity:0;transform:scaleY(.08);animation-timing-function:cubic-bezier(0.16,1,0.3,1)}
+  14%,45% {opacity:1;transform:scaleY(1);animation-timing-function:cubic-bezier(0.55,0,1,0.45)}
+  57%,100% {opacity:0;transform:scaleY(.08)}
 }
 @keyframes cd-start {
-  0% {opacity:0;transform:scale(.52)}
-  17% {opacity:1;transform:scale(1.04)}
-  30%,51% {transform:scale(1);opacity:1}
-  63%,100% {transform:scale(1.7);opacity:0}
+  0% {opacity:0;transform:scale(.72);animation-timing-function:cubic-bezier(0.16,1,0.3,1)}
+  14% {opacity:1;transform:scale(1.02);animation-timing-function:ease-out}
+  24% {opacity:1;transform:scale(1);animation-timing-function:linear}
+  45% {opacity:1;transform:scale(1.03);animation-timing-function:cubic-bezier(0.55,0,1,0.45)}
+  57%,100% {opacity:0;transform:scale(1.22)}
 }
 .reduced .cd-stage::after {animation:none!important}
+.reduced .cd-stage[data-step="3"] .cd-sweep {opacity:0}
 
 /* One composited motion per layer. The FSM opens only after the covered frame. */
 #shutterMount {position:absolute;inset:0;pointer-events:none;z-index:20}
