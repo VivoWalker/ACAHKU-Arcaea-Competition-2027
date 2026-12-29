@@ -5,6 +5,19 @@ function productionStep(state) {
   const go = (label, tab) => ({ label, tab });
   const cue = (label, target, extra = {}) => ({ label, scene: target, ...extra });
   const bracket = cue('Show Bracket', 'bracket', { stage: 'double-elimination' });
+  if (scene === 'intermission' && state.stage === 'qualifier' && !q.seededTop8.length) {
+    if (q.drawnAt == null) return go('Set Up Roster & Draw', 'qualifiers');
+    const resume = state.broadcast?.resumeQualifier;
+    if (resume?.tieId && resume.tieId === d.tie?.id)
+      return cue('Resume Tiebreak', d.tie.confirmed ? 'qualifier-result' : 'qualifier-waiting',
+        { tieId:d.tie.id, tieGroup:resume.tieGroup });
+    if (d.tie && !d.tie.confirmed) return cue('Resume Tiebreak', 'qualifier-tiebreak-announcement', { tieId:d.tie.id });
+    const same = resume && !resume.tieId && resume.round === q.activeRound &&
+      resume.group === q.currentGroupIndex && resume.slot === q.currentSongSlot;
+    const target = same && ['qualifier-processing','qualifier-result','qualifier-standings'].includes(resume.scene)
+      ? resume.scene : 'qualifier-waiting';
+    return cue('Resume Qualifiers', target, { stage:'qualifier' });
+  }
   if (['intermission', 'final-standings'].includes(scene)) return bracket;
   // Seeding moves the engine to DE while the last qualifier scene stays on air.
   if (q.seededTop8.length && (scene.startsWith('qualifier-') || state.stage === 'qualifier'))
@@ -47,6 +60,10 @@ function productionStep(state) {
     return { label: d.nextTieSong ? 'Select Tiebreaker' : 'Draw Tiebreaker', addTie: true };
   }
   if (state.stage === 'qualifier') {
+    if (scene === 'qualifier-standings' && d.activeRound === 'groupA' && d.groupAReady &&
+        d.qualifierRankings.groupB.rows.some(row => !row.dq) &&
+        !d.qualifierRankings.groupB.rows.some(row => row.songsPlayed))
+      return cue('Start Group B', 'qualifier-waiting', { startGroupB:true });
     if (d.canStartRevival) {
       return cue('Start Revival Round', 'qualifier-waiting', { startRevival: true });
     }

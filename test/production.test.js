@@ -454,6 +454,10 @@ test('qualifier result clock starts at opening and survives a correction', () =>
   assert.equal(s.broadcast.qualifierResultAt, 1920);
   s = applyAction(s, { type: 'record-qualifier-score', playerId: group.players[0].id, slot: 0, score: 9900000 }, { now: 3000 });
   assert.equal(s.broadcast.qualifierResultAt, 1920);
+  assert.throws(() => applyAction(s, { type: 'set-qualifier-group', songSlot: 1 }), /unscored track/);
+  for (const p of group.players) {
+    s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot: 1, score: 9800000 });
+  }
   s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 0, songSlot: 1 }, { now: 4000 });
   assert.equal(s.broadcast.qualifierResultAt, 4000);
   s = applyAction(s, { type: 'take-cue', scene: 'qualifier-match' });
@@ -475,4 +479,57 @@ test('seeding the final qualifier standings recommends intermission before the b
   assert.equal(step(s).scene, 'intermission');
   s = applyAction(s, { type: 'take-cue', ...step(s) });
   assert.equal(step(s).scene, 'bracket');
+});
+
+test('Group B can only be cued after A, and both groups must finish before seeding', () => {
+  let s = applyAction(createDefaultArcaeaState(), {
+    type:'replace-roster', names:Array.from({length:24}, (_, i) => 'Entry ' + i),
+  });
+  s = applyAction(s, {type:'draw-qualifier-order', useNumbers:true});
+  s = applyAction(s, {type:'set-scene', scene:'qualifier-standings', stage:'qualifier'});
+  const cue = {type:'take-cue', scene:'qualifier-waiting', startGroupB:true};
+  assert.throws(() => applyAction(s, cue), /groupA/);
+  for (const p of s.qualifier.players.filter(p => p.group === 'A')) p.scores.groupA.fill(9800000 - p.checkInNo);
+  assert.equal(step(s).startGroupB, true);
+  assert.equal(buildOperatorState(s).derived.groupBReady, false);
+  assert.throws(() => applyAction(s, {type:'lock-qualifier-top8'}), /groupB/);
+  s = advance(s);
+  assert.equal(s.qualifier.activeRound, 'groupB');
+  assert.throws(() => applyAction(s, cue), /once/);
+});
+
+test('Ready switches the preview with the track and DE results retain their server clock', () => {
+  const matchId = 'W-R1-M1';
+  let s = applyAction(createRehearsalDemoState(), {type:'take-cue', scene:'double-elimination-waiting', matchId, songSlot:0});
+  const change = {type:'select-match', matchId, songSlot:1};
+  s = applyAction(s, change, {now:2000});
+  assert.deepEqual(s.broadcast.readyPreview,{matchId,slot:1,startedAt:2000});
+  s = applyAction(s, change, {now:3000});
+  assert.equal(s.broadcast.readyPreview.startedAt,2000);
+  s.broadcast.transition = 'cut';
+  s = applyAction(s, {type:'set-scene',scene:'song-result'}, {now:4000});
+  assert.equal(s.broadcast.readyPreview,undefined);
+  assert.throws(() => applyAction(s,{...change,songSlot:0}), /Leave the track result/);
+  s = applyAction(s, {type:'record-match-score',matchId,playerIndex:0,slot:1,score:9900000}, {now:5000});
+  assert.equal(buildPublicState(s).broadcast.qualifierResultAt,4000);
+  assert.equal(advance(s).tournament.currentSongSlot,2);
+});
+
+test('GF private chart options agree with the engine and Track 3 stays locked', () => {
+  let s = createRehearsalDemoState();
+  s.tournament.matches.at(-1).players = ['p1','p2'];
+  s = applyAction(s,{type:'take-cue',matchId:'GF',scene:'grand-final-announcement',songSlot:0});
+  s = applyAction(s,{type:'draw-match-pool',matchId:'GF',seed:'gf'});
+  const [audiencePick1,audiencePick2] = s.tournament.matches.at(-1).songSelection.drawnPool;
+  s = applyAction(s,{type:'ban-pick-action',audiencePick1,audiencePick2,audienceMethod:'mc'});
+  assert.throws(() => applyAction(s,{type:'select-match',matchId:'GF',songSlot:2}), /Finish both/);
+  const ids = buildOperatorState(s).derived.finalHostOptions;
+  assert.deepEqual(buildPublicState(s,{hostMatchId:'GF'}).derived.finalHostOptions,ids);
+  assert.equal(buildPublicState(s).derived.finalHostOptions,undefined);
+  assert.ok(ids.includes('reserve-1'));
+  for (const song of s.library) {
+    const save = () => applyAction(s,{type:'ban-pick-action',hostPick:song.id});
+    if (ids.includes(song.id)) assert.doesNotThrow(save);
+    else assert.throws(save);
+  }
 });

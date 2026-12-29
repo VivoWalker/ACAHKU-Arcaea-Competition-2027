@@ -381,7 +381,7 @@ test('restoring the embedded overlay clears a closing shutter and ignores the ol
     document: { hidden: false, addEventListener: noop },
     query: new URLSearchParams('preview=1'), AbortController, AbortSignal,
     fetch: (_, { signal }) => new Promise(resolve => pending.push({ signal, resolve })),
-    setTimeout: noop, clearTimeout: noop, previewTimer: null, countdownTimer: null, rouletteTimer: null,
+    setTimeout: noop, clearTimeout: noop, previewTimer: null, countdownTimer: null, rouletteTimer: null, tiePageTimer: null,
     soundTimers: [], stopStandingsMotion: noop, stopWaitingMotion: noop, stopLobbyMotion: noop, stopBriefingMotion: noop,
     shutter: { className: 'doors' }, transition: { abort: noop },
     viewport: { replaceChildren: noop }, canvas: { classList: { contains: () => false } },

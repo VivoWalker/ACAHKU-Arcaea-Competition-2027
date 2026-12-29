@@ -1108,14 +1108,22 @@
       </section>`;
   }
 
+  const tiePageMs = 8000;
+  let tiePageTimer;
   function tieBoard(st, tie, qualifier, result) {
     const song = chart(st, tie.songId);
     const round = st.derived.activeRound;
     const rank = st.derived.qualifierRankings[round];
-    const ids = result ? tie.ids : tie.groups[tie.index];
+    // Keep at most two rows of detailed cards visible on the fixed OBS canvas.
+    const pages = result ? Math.ceil(tie.ids.length / 4) : 1;
+    const elapsed = resultElapsed();
+    const page = Math.floor(elapsed / tiePageMs) % pages;
+    const ids = result ? tie.ids.slice(page * 4, page * 4 + 4) : tie.groups[tie.index];
+    if (pages > 1) tiePageTimer = setTimeout(paint, tiePageMs - elapsed % tiePageMs);
     const summary = st.scene === 'result' && !qualifier;
     const section = qualifier ? 'Qualifiers · ' + rounds[round] : match(st).title;
-    const group = tie.groups.length > 1 && !result ? ' · Group ' + (tie.index + 1) : '';
+    const group = pages > 1 ? ' · ' + (page + 1) + '/' + pages :
+      tie.groups.length > 1 && !result ? ' · Group ' + (tie.index + 1) : '';
     const header = top(st, section, 'Tiebreak ' + tie.number + ' · ' + (result ? 'Result' : 'Ready') + group);
     const best = Math.max(...tie.scores);
     const tied = tie.scores.every(n => n === best);
@@ -1127,7 +1135,7 @@
         <div>${title(p?.name)}</div></div>`;
       const total = qualifier ? row?.total : match(st).scores[i].reduce((a,b) => a+b, 0);
       if (!result) return `<article>${identity}<small>Tracks 1–3</small><div class="tb-total">${score(total)}</div></article>`;
-      const value = tie.scores[i];
+      const value = tie.scores[tie.ids.indexOf(id)];
       const again = qualifier ? rank.tiedPlayerIds.includes(id) : tied;
       const won = qualifier ? row?.advances : value === best;
       const lost = !qualifier ? 'Defeat' : round === 'stage1' ? 'Revival' : 'Eliminated';
@@ -1387,6 +1395,7 @@
 
   let snapVote = true;
   function paint() {
+    clearTimeout(tiePageTimer);
     if (renderedScene === 'song-vote' && !(
       ['Manual', 'Confirmed'].includes(currentState.vote?.phase) &&
       match(currentState, 'GF').songs.slice(0, 2).every(Boolean)
@@ -1597,7 +1606,7 @@
     }
     const newTrack = previous && isTrackResult(scene) && resultKey(previous, scene) !== resultKey(st, scene);
     if (changed || manual || (newTrack && !['CLOSING', 'COVERED'].includes(transition.getState()))) {
-      beginAudio(Boolean(previous) || scene !== 'qualifier-result');
+      beginAudio(Boolean(previous) || !isTrackResult(scene));
     }
     // A score/volume update mid-transition must never restart or supersede the cue.
     if (transition.getState() !== 'CLOSING') renderLatest();
@@ -1615,6 +1624,7 @@
     if (renderedScene === 'song-selection' || renderedScene === 'grand-final-announcement') paint();
   });
   window.addEventListener('pagehide', () => {
+    clearTimeout(tiePageTimer);
     window.StandbyScene?.stop();
     window.SongVote?.stop?.(viewport);
     stopStandingsMotion();
