@@ -1,3 +1,4 @@
+import { finishPV } from './media-clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -49,7 +50,7 @@ test('single-screen control desk HTML preserves persistent mounts and removes le
   }
 });
 
-test('workflow productionStep returns clean English cues across Opening, Briefing, Qualifiers, DE and Grand Final', () => {
+test('workflow productionStep returns clean English cues across Opening, Briefing, Qualifiers, DE and Grand Final', async () => {
   // Opening / Intermission
   let s = createDefaultArcaeaState();
   assert.equal(step(s).label, 'Set Up Roster & Draw');
@@ -116,8 +117,11 @@ test('workflow productionStep returns clean English cues across Opening, Briefin
   const pool = de.tournament.matches[1].songSelection.drawnPool;
   de = applyAction(de, { type: 'set-media', key: 'reveals', songId: de.tournament.matches[1].songSelection.hostPick, path: '/assets/finale/de.webm', duration: 6 });
   de = applyAction(de, { type: 'ban-pick-action', matchId: 'W-R1-M2', p1Ban: null, p2Ban: null, p1Pick: pool[0], p2Pick: pool[1] }, { now: 1000 });
+  assert.equal(step(de).label, 'Start Host Choice');
+  de = applyAction(de, { type: 'ban-pick-action', matchId: 'W-R1-M2', revealHostPick: true }, { now: 100000 });
   assert.equal(step(de).label, 'Host Track Reveal Playing');
-  de = applyAction(de, { type: 'skip-reveal-video', matchId: 'W-R1-M2', startedAt: 1000 });
+  de = applyAction(de, { type: 'skip-reveal-video', matchId: 'W-R1-M2', startedAt: 101600 }, { now: 102000 });
+  de = await finishPV(de);
   assert.equal(step(de).label, 'Match Ready');
 
   // Final standings cue check
@@ -151,7 +155,7 @@ test('roulette keeps the selection board usable but a replaced board cannot subm
   };
   let submit;
   const ctx = {
-    $: id => elements[id], postAction: send,
+    $: id => elements[id], postAction: send, serverNow: Date.now,
     currentMatch: () => ctx.state.tournament.matches.find(m => m.id === matchId),
     playerById: id => ctx.state.qualifier.players.find(p => p.id === id),
     StudioSongSelection: {
@@ -207,4 +211,23 @@ test('desk progress reflects the current batch and confirmed decisions only', ()
   assert.equal(decisions.find(item => item.active).label, 'P1 Pick');
   assert.ok(decisions.every(item => !item.id || item.id === p2Ban));
   assert.equal(progress({ ...buildOperatorState(de), scene: 'bracket' }).length, 0);
+});
+
+test('Next Match holds the called pair until a second manual cue opens Song Selection', () => {
+  const matchId = 'W-R1-M2';
+  let s = applyAction(createRehearsalDemoState(), { type:'take-cue', scene:'bracket', matchId });
+  assert.equal(step(s).label, 'Call Next Match');
+  s = applyAction(s, { type:'take-cue', ...step(s) }, { now:1000 });
+  assert.equal(s.scene, 'match-call');
+  assert.deepEqual(s.broadcast.matchCall, {id:matchId, players:s.tournament.matches[1].players, startedAt:1000});
+  assert.equal(step(s).label, 'Start Song Selection');
+  const other = applyAction(s, {type:'select-match', matchId:'W-R1-M3'});
+  assert.equal(other.broadcast.matchCall.id, matchId);
+  assert.throws(() => applyAction(other, {type:'set-scene', scene:'song-selection'}), /Call the selected pair/);
+  assert.throws(() => applyAction(s,{type:'take-cue',scene:'match-call',matchId:'GF'}), /playable/);
+  const live = applyAction(s, { type:'take-cue', ...step(s) }, { now:500000 });
+  assert.equal(live.scene, 'song-selection');
+  assert.equal(live.broadcast.selectionEntryAt, 500000);
+  assert.equal(live.broadcast.matchCall, undefined);
+  assert.deepEqual(live.tournament.matches[1].songs, s.tournament.matches[1].songs);
 });

@@ -7,7 +7,7 @@ const read = path => fs.readFileSync(new URL('../public/'+path,import.meta.url))
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
 function desk(search = '') {
-  const nodes = [], events = {}, loads = [];
+  const elements = [], nodes = [], events = {}, loads = [];
   let clock;
   class AudioContext {
     constructor() { clock = this; }
@@ -30,21 +30,21 @@ function desk(search = '') {
       return {path, duration};
     }
   }
-  const window = { AudioContext, addEventListener(k, fn) { events[k] = fn; } };
+  const window = { dispatchEvent() {}, AudioContext, addEventListener(k, fn) { events[k] = fn; } };
   window.parent = window;
-  const canvas = {classList:{contains:()=>false}, append() {}};
+  const canvas = {classList:{contains:()=>false}, append(el) { elements.push(el); }};
   const document = {
     getElementById:()=>canvas, addEventListener() {},
     createElement: tag => ({tagName:tag.toUpperCase(),pause(){},removeAttribute(){},load(){},remove(){}}),
   };
   vm.runInNewContext(String(read('js/broadcast-media.js')), { window, document, location:{search},
-    AudioContext, URLSearchParams, clearTimeout, setTimeout, console,
+    CustomEvent: class {}, AudioContext, URLSearchParams, clearTimeout, setTimeout, console,
     MutationObserver: class { observe() {} },
     fetch: async path => ({ ok: !!read(path.slice(1)).length, arrayBuffer:()=>path }),
   });
   const media = window.StudioMedia;
   const sync = (scene, extra={}) => media.sync({scene, tournament:{matches:[]}, broadcast:{roulette:{}},...extra},scene);
-  return {nodes, sync, media, events, document, clock, loads};
+  return {elements, nodes, sync, media, events, document, clock, loads};
 }
 
 test('Program guards gameplay before transition, even with a late decode or media cue', async () => {
@@ -257,5 +257,48 @@ test('draw, winner, batch, result, lobby and briefing replay fire once per chang
     await flush();
     assert.deepEqual(nodes.map(n=>n.cueName),[expected],scene);
     if (expected.includes('winner')) assert.equal(nodes[0].stopAt,undefined);
+  }
+});
+
+test('timed qualifier results leave the score cue to the reveal and preserve the grade over PM', async () => {
+  const { nodes, sync, media, clock } = desk('?bgm=0');
+  sync('qualifier-processing');
+  await flush();
+  const result = () => sync('qualifier-result', { broadcast: { qualifierResultAt: 1200 }, qualifier: {} });
+  result();
+  await flush();
+  assert.equal(nodes.length, 0);
+  for (const [ms, name] of [[500, 'track_pure'], [1580, '6_mp_player_score'], [2500, 'grade_appear']]) {
+    clock.currentTime = ms / 1000;
+    await media.effect(name);
+    result();
+    await flush();
+  }
+  assert.deepEqual(nodes.map(n => n.cueName), ['track_pure', '6_mp_player_score', 'grade_appear']);
+  sync('qualifier-match');
+  assert.ok(nodes.every(n => n.stopAt === 0));
+});
+
+test('DE Ready plays only the selected slot twice on the server clock, then resumes BGM', async () => {
+  const { elements, nodes, sync, media } = desk();
+  const scene = 'double-elimination-waiting';
+  const match = { id:'M', songs:['one','two','three'], songSelection:{hostRevealed:true} };
+  const tournament = { matches:[match], currentMatchId:'M', currentSongSlot:1 };
+  const songs = match.songs.map(songId => ({songId, path:'/assets/song-preview/'+songId+'.ogg', duration:10}));
+  const broadcast = { readyPreview:{matchId:'M',slot:1,startedAt:10000}, media:{songs} };
+  const update = serverNow => sync(scene,{serverNow, tournament, broadcast});
+  for (const time of [9500,10500,16000,20500,25000]) update(time);
+  await flush();
+  assert.deepEqual(elements.map(el => el.src), [songs[1].path, songs[1].path]);
+  assert.equal(nodes.some(n => n.loop), false);
+  update(30500);
+  await flush();
+  assert.ok(nodes.some(n => n.loop && n.buffer.path.includes('mainmenu_vs')));
+  media.guard('double-elimination-match','double-elimination-match');
+  assert.ok(nodes.filter(n => n.loop).every(n => n.stopAt === 0));
+  for (const extra of [{derived:{tie:{onAir:true}}}, {tournament:{...tournament,matches:[{...match,isGrandFinal:true}]}}]) {
+    const fresh = desk();
+    fresh.sync(scene,{serverNow:11000, tournament, broadcast, ...extra});
+    assert.equal(fresh.elements.length,0);
   }
 });

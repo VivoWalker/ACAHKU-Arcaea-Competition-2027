@@ -154,3 +154,32 @@ test('a persisted absence deadline expires when main control is disconnected', {
   assert.equal(state.qualifier.players[0].disqualifiedAt, time);
   assert.equal(state.qualifier.players[0].absentUntil, undefined);
 });
+
+test('only a separate on-air selection action can start the host reveal', async t => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arc-reveal-'));
+  t.after(() => fs.rmSync(dataDir, { recursive:true, force:true }));
+  const matchId = 'W-R1-M2';
+  let s = applyAction(createRehearsalDemoState(), { type:'take-cue', matchId, scene:'bracket' });
+  s = applyAction(s, { type:'draw-match-pool', matchId });
+  const [p1Pick,p2Pick] = s.tournament.matches[1].songSelection.drawnPool;
+  s = applyAction(s, { type:'ban-pick-action', matchId, p1Ban:null, p2Ban:null, p1Pick, p2Pick });
+  const app = createApp({ dataDir, codes, initialState:s });
+  app.listen(0,'127.0.0.1');
+  await once(app,'listening');
+  t.after(() => new Promise(resolve => app.close(resolve)));
+  const base = 'http://127.0.0.1:' + app.address().port;
+  const control = await pair(base,'control'), host = await pair(base,'host');
+  const reveal = { matchId, revealHostPick:true };
+  const cue = { matchId, scene:'song-selection' };
+  const revision = app.store.getState().revision;
+  for (const [role,cookie] of [['control',control],['host',host]]) {
+    assert.equal((await post(base,cookie,'ban-pick-action',reveal,role)).status,400);
+  }
+  assert.equal((await post(base,control,'take-cue',{...cue,reveal:true})).status,400);
+  assert.equal(app.store.getState().revision,revision);
+  assert.equal((await post(base,control,'take-cue',cue)).status,200);
+  assert.equal((await post(base,host,'ban-pick-action',reveal,'host')).status,200);
+  assert.equal(app.store.getState().broadcast.mediaCue.matchId,matchId);
+  const publicState = await (await fetch(base + '/api/public-state')).json();
+  assert.equal(publicState.tournament.matches[1].songs[2],null);
+});

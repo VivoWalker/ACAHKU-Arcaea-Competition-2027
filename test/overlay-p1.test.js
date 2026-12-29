@@ -43,7 +43,6 @@ function loadP1Renderers() {
       `<header><strong>${esc(section)}</strong><span>${slot === null ? esc(detail) : `Track <b>${slot + 1} / 3</b>`}</span></header>`,
     title: (text) => `<strong class="title">${esc(text)}</strong>`,
     art: (s) => `<img class="jacket" alt="" src="${esc(s?.art || '')}">`,
-    ptt: (p) => (p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2)),
     matchLevel: (s) => (s ? `<span class="match-level">${esc(s.difficulty)} ${esc(s.level)}</span>` : ''),
     checkIn,
     player,

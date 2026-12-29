@@ -80,6 +80,24 @@
     </section>`;
   }
 
+  function chartWarning(charts, restoring = false) {
+    if (!charts?.length) return '';
+    const labels = { totalNotes:'Notes', hostMatchId:'Host match', plus:'Plus', constant:'Constant',
+      level:'Level', difficulty:'Difficulty', title:'Title', pool:'Pool', eligible:'Eligible' };
+    const cell = v => `<td>${v == null ? '—' : esc(v)}</td>`;
+    return `<details class="badge-warn" ${restoring ? 'open' : ''}>
+      <summary>Chart differences · ${charts.length} entries</summary>
+      <p>${restoring ? 'Restoring keeps the backup charts and recorded scores.' : 'The live library differs from the event preset.'}
+        Verify difficulties and note counts before scoring. A dash means missing data.</p>
+      <div class="table-wrap" style="max-height:260px;overflow:auto"><table class="studio-table">
+        <thead><tr><th>Chart</th><th>Field</th><th>Preset</th><th>Live</th>${restoring ? '<th>Backup</th>' : ''}</tr></thead>
+        <tbody>${charts.map(c => c.fields.map(({field, values}) =>
+          `<tr><td>${esc(c.id)} · ${esc(c.title)}</td><td>${esc(labels[field])}</td>${values.map(cell).join('')}</tr>`
+        ).join('')).join('')}</tbody>
+      </table></div>
+    </details>`;
+  }
+
   function comparison(review) {
     const scores = (s) => `${s.recorded} recorded · ${s.extra} tiebreak scores · ${s.confirmed} confirmed tiebreaks`;
     return `<div class="table-wrap"><table class="studio-table">
@@ -131,13 +149,14 @@
         'reset-match': 'Clear all selections, scores and tiebreaks for this match only.',
       }[action];
       reviewArea.innerHTML = `<h3>${actions[action]} · ${esc(command.id || 'Local file')}</h3>
-        <p>${warning}</p>${comparison(review)}
+        <p>${warning}</p>${comparison(review)}${chartWarning(review.charts, true)}
         ${(review.impact || []).map((m) => `<p>${esc(m.id)} · ${esc(m.status)} · ${m.candidates} candidates · ${m.songs} songs · ${m.scores} scores · ${m.ties} tiebreaks</p>`).join('')}
         <form class="inline-form">${reasonField}<label><input type="checkbox" required> I reviewed these changes</label>
+        ${review.charts?.length ? '<label><input type="checkbox" name="reviewedCharts" required> I checked the chart differences and will keep the backup charts</label>' : ''}
         <button class="btn danger">${actions[action]}</button><button type="button" class="btn">Cancel</button></form>`;
       reviewArea.querySelector('[type="button"]').onclick = () => reviewArea.replaceChildren();
       reviewArea.querySelector('form').onsubmit = run(async (event) => {
-        await request({ ...command, digest: review.digest, confirm: true, reason: event.target.elements.reason.value });
+        await request({ ...command, digest: review.digest, confirm: true, reviewedCharts: event.target.elements.reviewedCharts?.checked, reason: event.target.elements.reason.value });
         reviewArea.replaceChildren();
         toast('Change saved. Verify the live preview.');
       });
@@ -235,5 +254,5 @@
       bindSection(root, toast, state);
     }
   }
-  window.StudioRecovery = { render, bind };
+  window.StudioRecovery = { render, bind, chartWarning };
 })();

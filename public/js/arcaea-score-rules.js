@@ -89,6 +89,18 @@
     return prior.reduce((sum, value) => sum + value, 0);
   }
 
+  // Only an unresolved score group spanning places four and five needs a playoff.
+  function cutoffTieIds(rows, adjudicated) {
+    const fourth = rows[3], fifth = rows[4];
+    if (!fifth) return [];
+    const sameScore = row => row.total === fourth.total &&
+      (row.tiebreakScore ?? null) === (fourth.tiebreakScore ?? null) &&
+      JSON.stringify(row.tiePath) === JSON.stringify(fourth.tiePath);
+    if (!sameScore(fifth)) return [];
+    const group = rows.filter(sameScore);
+    return group.every(row => adjudicated.has(row.playerId)) ? [] : group.map(row => row.playerId);
+  }
+
   function buildStandingsStages(reveal) {
     const ids = Array.isArray(reveal?.ids) ? reveal.ids : [];
     const previousIds = Array.isArray(reveal?.previous) ? reveal.previous : [];
@@ -107,26 +119,8 @@
       const r4 = rows[3] || null;
       const r5 = rows[4] || null;
       const cutoffScore = r4 ? r4.total : null;
-      const tied = new Set();
-      let hasCutoffTie = false;
-      for (let idx = 0; idx < Math.min(4, rows.length); idx++) {
-        const row = rows[idx];
-        const next = rows[idx + 1];
-        if (next && row.total === next.total && (row.tiebreakScore ?? null) === (next.tiebreakScore ?? null) &&
-            !(adjudicated.has(row.playerId) && adjudicated.has(next.playerId))) {
-          tied.add(row.playerId);
-          tied.add(next.playerId);
-          for (let k = idx + 2; k < rows.length; k++) {
-            const other = rows[k];
-            if (other.total !== row.total || (other.tiebreakScore ?? null) !== (row.tiebreakScore ?? null)) break;
-            tied.add(other.playerId);
-          }
-          if (idx === 3) hasCutoffTie = true;
-        }
-      }
-      const tiedPlayerIds = hasCutoffTie
-        ? [...tied].filter((pid) => rows.find((r) => r.playerId === pid)?.total === cutoffScore)
-        : [];
+      const tiedPlayerIds = cutoffTieIds(rows, adjudicated);
+      const hasCutoffTie = tiedPlayerIds.length > 0;
       const fifthPlaceGap = r4 && r5 && !hasCutoffTie && r4.total > r5.total ? r4.total - r5.total : 0;
       return {
         rows,
@@ -549,18 +543,6 @@
     return { ...CLEAR_TYPES.NC };
   }
 
-  function getRatingTier(ptt) {
-    const val = Number(ptt) || 0;
-    if (val >= 13.0) return 6;
-    if (val >= 12.5) return 6;
-    if (val >= 12.0) return 5;
-    if (val >= 11.0) return 4;
-    if (val >= 10.0) return 3;
-    if (val >= 7.0) return 2;
-    if (val >= 3.5) return 1;
-    return 0;
-  }
-
   function total(scores) {
     if (!Array.isArray(scores)) throw new TypeError('scores must be an array');
     let sum = 0;
@@ -770,6 +752,7 @@
     sumJudgements,
     computeScoreFromJudgements,
     previousTrackTotal,
+    cutoffTieIds,
     buildStandingsStages,
     standingsTimeline,
     standingsReducedFrames,
@@ -781,7 +764,6 @@
     formatScoreDiff,
     computeGrade,
     computeClearType,
-    getRatingTier,
     total,
     compare,
     matchDecision,

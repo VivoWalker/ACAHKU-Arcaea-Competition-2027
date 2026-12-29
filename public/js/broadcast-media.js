@@ -189,6 +189,7 @@
     'double-elimination-processing': ['mainmenu_vs', '8_mp_notification'],
     'qualifier-result': ['result_core', '6_mp_player_score'],
     'qualifier-standings': ['result_core', 'beyond_progress_display'],
+    'match-call': ['course', 'item_click'],
     'bracket': ['course', 'beyond_progress_display'],
     'result': ['result_core', 'grade_appear'],
     'grand-final-totals': ['result_core', '6_mp_player_score'],
@@ -346,9 +347,10 @@
     const start = context.currentTime;
     const buffer = await effects.get(name);
     const now = context.currentTime;
-    const grade = name === 'grade_appear' && scene === 'song-result';
+    const trackResult = scene === 'song-result' || scene === 'qualifier-result';
+    const grade = name === 'grade_appear' && trackResult;
     // At high rehearsal speeds the gap can arrive before the opening tail ends.
-    if (token === generation && scene === 'song-result' && name === '6_mp_player_score') {
+    if (token === generation && trackResult && name === '6_mp_player_score') {
       for (const node of playing) {
         if (node.cueName !== 'shutter_open') continue;
         node.stop();
@@ -427,6 +429,10 @@
     if (blocked || !state || !obsActive || document.hidden || scene !== state.scene || canvas.classList.contains('is-offline') || scene === 'rules-briefing') return;
     const { mediaCue, media, previewStartedAt } = state.broadcast;
     if (mediaCue?.scene === scene) {
+      if (mediaCue.returnAt != null) {
+        if (now >= mediaCue.returnAt) return { pending: true };
+        nextClip = setTimeout(refresh, Math.ceil(mediaCue.returnAt - now) + 1);
+      }
       const time = Math.max(0, (now - mediaCue.startedAt) / 1000);
       const loop = scene === 'intermission';
       if (loop || time < mediaCue.duration) {
@@ -435,6 +441,29 @@
       return;
     }
     if (scene.endsWith('-match')) return;
+    if (scene === 'double-elimination-waiting') {
+      const ready = state.broadcast.readyPreview;
+      const match = state.tournament.matches.find(m => m.id === ready?.matchId);
+      if (match && !match.isGrandFinal && !state.derived?.tie?.onAir &&
+          match.id === state.tournament.currentMatchId && ready.slot === state.tournament.currentSongSlot &&
+          match.songSelection.hostRevealed) {
+        const track = media?.songs?.find(c => c.songId === match.songs[ready.slot]);
+        if (track?.duration > 0) {
+          const length = track.duration * 1000;
+          const pass = Math.floor((now - ready.startedAt) / length);
+          if (pass < 0) {
+            nextClip = setTimeout(refresh, Math.ceil(ready.startedAt - now));
+            return { pending: true };
+          }
+          if (pass < 2) {
+            const startedAt = ready.startedAt + pass * length;
+            nextClip = setTimeout(refresh, Math.ceil(startedAt + length - now) + 1);
+            return { ...track, startedAt, offset: (now - startedAt) / 1000, loop: false };
+          }
+        }
+      }
+    }
+
     if (scene === 'song-selection' || scene === 'grand-final-announcement') {
       const id = scene === 'grand-final-announcement' ? 'GF' : state.tournament.currentMatchId;
       const cue = state.tournament.matches.find(m => m.id === id)?.songSelection.preview;
@@ -443,6 +472,10 @@
         for (const songId of cue.ids) {
           const clip = media?.songs?.find(c => c.songId === songId);
           if (!clip) continue;
+          if (now < start) {
+            nextClip = setTimeout(refresh, Math.ceil(start - now) + 1);
+            return scene === 'song-selection' ? { pending: true } : undefined;
+          }
           const end = start + clip.duration * 1000;
           if (now < end) {
             nextClip = setTimeout(refresh, Math.ceil(end - now) + 1);
@@ -455,7 +488,7 @@
     if (scene === 'qualifier-waiting') {
       const q = state.qualifier;
       const second = ['revival', 'groupB'].includes(state.derived.activeRound);
-      const id = (second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot];
+      const id = state.derived.tie?.onAir ? state.derived.tie.songId : (second ? q.stage2Songs : q.stage1Songs)[q.currentSongSlot];
       const clip = id && media?.songs?.find(c => c.songId === id);
       if (clip) {
         const offset = Math.max(0, (now - (previewStartedAt || now)) / 1000) % clip.duration;
@@ -494,7 +527,8 @@
       currentSongId = song;
       window.dispatchEvent(new CustomEvent('songpreview', { detail: { songId: song } }));
     }
-    const key = clip && localPath.test(clip.path) && (!silent || clip.video)
+    // A scheduled gap holds the BGM without mounting a media element.
+    const key = clip && !clip.pending && localPath.test(clip.path) && (!silent || clip.video)
       ? JSON.stringify([clip.path, clip.startedAt, clip.songId, clip.loop]) : null;
     const level = silent ? 0 : state?.broadcast.audioVolume ?? 0.25;
     if (key !== failedKey) {
@@ -512,6 +546,7 @@
     const el = document.createElement(clip.video ? 'video' : 'audio');
     player = el;
     el.className = 'broadcast-media';
+    if (clip.centerAt != null && clip.startedAt > Date.now() + clockOffset) el.style.visibility = 'hidden';
     el.playsInline = true;
     el.loop = clip.loop;
     el.muted = silent;
@@ -535,13 +570,14 @@
       }
     };
     el.onerror = fail;
-    if (clip.video && !clip.loop) el.onended = () => {
+    if (clip.video && !clip.loop && clip.centerAt == null) el.onended = () => {
       if (player !== el) return;
       const remaining = clip.startedAt + clip.duration * 1000 - Date.now() - clockOffset;
       nextClip = setTimeout(refresh, Math.max(0, remaining) + 10);
     };
     function play() {
       if (player !== el) return;
+      if (clip.centerAt != null) el.style.visibility = 'visible';
       const elapsed = clip.video ? (Date.now() + clockOffset - clip.startedAt) / 1000
         : clip.offset + (Date.now() - loadAt) / 1000;
       if (elapsed > 0.08 && Number.isFinite(el.duration) && el.duration > 0) {
@@ -655,7 +691,9 @@
     retryMissingSounds();
     refresh();
     // A scene accent replaces the generic opening sound on the same frame.
-    const sound = cue || opening;
+    // Live qualifier results play the score accent at the gap reveal instead.
+    const timed = sceneId === 'qualifier-result' && Number.isFinite(snapshot.broadcast.qualifierResultAt);
+    const sound = timed ? opening : cue || opening;
     if (sound && player?.tagName !== 'VIDEO') effect(sound);
   }
 

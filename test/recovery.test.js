@@ -33,7 +33,7 @@ async function start(t, initialState = createRehearsalDemoState()) {
   }
   const get = (...args) => request('GET', undefined, ...args);
   const post = (input, expected = 200) => request('POST', { revision: app.store.getState().revision, ...input }, '', 'control', expected);
-  return { store: app.store, get, post, dataDir };
+  return { store: app.store, get, post, dataDir, base, codes };
 }
 
 test('backup preview is private, read-only and tied to the exact file and live revision', async (t) => {
@@ -197,4 +197,74 @@ test('legacy qualifier migration keeps the final trio together and defaults fres
 
   Object.assign(q, { currentGroupIndex: 0, currentSongSlot: 0, players: [] });
   assert.equal(validateImport(state).qualifier.batchSize, 3);
+});
+
+test('legacy ratings disappear from imports, role snapshots and subsequent saves', t => {
+  const dataDir = temporaryDirectory(t);
+  const file = path.join(dataDir, 'tournament-state.json');
+  const legacy = createRehearsalDemoState();
+  const clean = structuredClone(legacy.qualifier.players);
+  const check = snapshot => assert.doesNotMatch(JSON.stringify(snapshot), /"(ptt|potential)":/i);
+  check(legacy);
+  Object.assign(legacy.qualifier.players[0], {ptt:12.34, PTT:12.34, potential:12.34});
+  check(buildOperatorState(legacy));
+  check(buildPublicState(legacy));
+  check(buildPublicState(legacy, {hostMatchId:'GF'}));
+  check(validateImport(legacy));
+  assert.equal(legacy.qualifier.players[0].ptt,12.34);
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  const store = createTournamentStore({dataDir});
+  assert.deepEqual(store.getState().qualifier.players,clean);
+  store.mutate(state => {state.qualifier.players[0].ptt = 12.34;}, {checkpoint:true});
+  check(JSON.parse(fs.readFileSync(file,'utf8')));
+  for (const {id} of store.listBackups()) {
+    check(JSON.parse(fs.readFileSync(path.join(dataDir,'backups',id),'utf8')));
+  }
+});
+
+test('restoring a different chart requires an explicit review and keeps historical scores intact', async t => {
+  const { post, get, store, base, codes } = await start(t);
+  const state = await get('?download=current');
+  const before = structuredClone(state.tournament.matches[0].scores);
+  const host = state.library.find(c => c.id === 'host-6');
+  Object.assign(host, { difficulty:'FTR', level:'9', totalNotes:1138 });
+  delete state.library.find(c => c.id === 'de-59').constant;
+  const request = { action:'restore', state };
+  const review = await post(request);
+  assert.deepEqual(review.charts.map(c => c.id), ['de-59','host-6']);
+  assert.deepEqual(review.charts[0].fields, [{field:'constant',values:[10.5,10.5,null]}]);
+  assert.deepEqual(review.charts[1].fields.find(f => f.field === 'totalNotes').values, [1441,1441,1138]);
+  const confirm = { ...request, digest:review.digest, confirm:true, reason:'Historical snapshot' };
+  assert.match((await post(confirm,400)).error, /chart differences/);
+  assert.equal(store.getState().revision, 0);
+  await post({...confirm, reviewedCharts:true});
+  const saved = store.getState();
+  assert.equal(saved.library.find(c => c.id === 'host-6').totalNotes,1138);
+  assert.deepEqual(saved.refereeLog.at(-1).reviewedCharts, ['de-59','host-6']);
+  assert.deepEqual(saved.tournament.matches[0].scores,before);
+  for (const role of ['control','host','scorekeeper']) {
+    const response = await fetch(base + '/api/state?role=' + role, {headers:{Cookie:'arcaea_'+role+'='+codes[role]}});
+    assert.equal(response.status,200);
+    const snapshot = await response.json();
+    if (role === 'control') assert.equal(snapshot.derived.chartDifferences.length,2);
+    else assert.equal(snapshot.derived.chartDifferences,undefined);
+  }
+  assert.equal(buildPublicState(saved).derived.chartDifferences,undefined);
+});
+
+test('disk restore flags missing and extra chart IDs but ignores library order', async t => {
+  const { store, post, get, dataDir } = await start(t);
+  store.mutate(s => { s.event.title = 'Live'; });
+  const { backups } = await get();
+  const id = backups.find(b => b.revision === 0).id;
+  const file = path.join(dataDir,'backups',id);
+  const state = JSON.parse(fs.readFileSync(file));
+  state.library.reverse();
+  fs.writeFileSync(file, JSON.stringify(state));
+  assert.deepEqual((await post({action:'restore',id})).charts,[]);
+  state.library.find(c => c.id === 'reserve-1').id = 'custom-chart';
+  fs.writeFileSync(file, JSON.stringify(state));
+  const review = await post({action:'restore',id});
+  assert.deepEqual(review.charts.map(c => c.id), ['reserve-1','custom-chart']);
+  assert.equal(store.getState().revision,1);
 });

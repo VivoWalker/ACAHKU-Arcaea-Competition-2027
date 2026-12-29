@@ -136,8 +136,6 @@
     const clear = Rules.computeClearType(j, { gaugeFailed: p.gaugeFailed, hardMode: p.hardMode, easyMode: p.easyMode });
     const scoreNum = Number.isFinite(Number(p.score)) ? Number(p.score) : 0;
     const grade = Rules.computeGrade(scoreNum);
-    const tier = Rules.getRatingTier(p.ptt || p.potential || 12.5);
-    const pttText = escapeHtml(p.ptt !== undefined ? Number(p.ptt).toFixed(2) : '12.50');
     const prevText = p.prevScore !== undefined ? Rules.formatScore(p.prevScore) : "00'000'000";
     const deltaText = p.delta !== undefined ? Rules.formatScoreDiff(p.delta) : "±00'000'000";
     const farSub = (p.lateFar !== undefined || p.earlyFar !== undefined)
@@ -151,7 +149,6 @@
       '    <div class="res-p-ident">',
       '      <div class="res-p-char">',
       portraitSrc ? `        <img src="${portraitSrc}" alt="${escapeHtml(p.name || 'Player')}">` : '',
-      `        <div class="arc-ptt-badge rating-${tier}"><span>${pttText}</span></div>`,
       '      </div>',
       `      <div class="res-player">${escapeHtml(p.name || 'Player')}</div>`,
       '    </div>',
@@ -178,8 +175,6 @@
     const cfg = opts || {};
     const side = cfg.side === 'p2' || p.side === 'p2' ? 'p2' : 'p1';
     const leadingCls = p.leading ? ' leading' : '';
-    const tier = Rules.getRatingTier(p.ptt || p.potential || 12.5);
-    const pttText = escapeHtml(p.ptt !== undefined ? Number(p.ptt).toFixed(2) : '12.50');
     const scoreText = Rules.formatScore(p.score !== undefined ? p.score : 0);
     const portraitSrc = safeUrl(p.portrait || '');
 
@@ -191,7 +186,6 @@
       '      <div class="partner-emblem">',
       '        <div class="frame-bg"></div>',
       portraitSrc ? `        <img class="char-pic" src="${portraitSrc}" alt="${escapeHtml(p.name || 'Partner')}">` : '',
-      `        <div class="arc-ptt-badge rating-${tier}"><span>${pttText}</span></div>`,
       '      </div>',
       `      <div class="p-name">${escapeHtml(p.name || 'Player')}</div>`,
       '    </div>',
@@ -207,8 +201,6 @@
 
   function renderSideDialog(playerProfile) {
     const p = playerProfile || {};
-    const tier = Rules.getRatingTier(p.ptt || p.potential || 12.5);
-    const pttText = escapeHtml(p.ptt !== undefined ? Number(p.ptt).toFixed(2) : '12.50');
     const portraitSrc = safeUrl(p.portrait || '');
     const stats = Array.isArray(p.stats) ? p.stats : [];
     const statsHtml = stats.map((st) => [
@@ -227,7 +219,6 @@
       '      <div class="avatar-row">',
       '        <div class="char-diamond-wrap">',
       portraitSrc ? `          <img class="portrait" src="${portraitSrc}" alt="${escapeHtml(p.name || 'Partner')}">` : '',
-      `          <div class="ptt-seal arc-ptt-badge rating-${tier}"><span>${pttText}</span></div>`,
       '        </div>',
       '        <div>',
       `          <div class="p-alias">${escapeHtml(p.name || 'Player')}</div>`,

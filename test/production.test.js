@@ -1,10 +1,10 @@
+import { finishPV } from './media-clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { createMediaServer } from '../lib/media.js';
 import { createDefaultArcaeaState, createRehearsalDemoState } from '../lib/arcaea-tournament-schema.js';
 import { applyAction, buildOperatorState, buildPublicState } from '../lib/tournament-engine.js';
 import { loadStaffAccess, mayAct } from '../lib/staff-access.js';
@@ -29,10 +29,11 @@ test('role PINs survive restarts and changing a PIN rotates only that session', 
 });
 
 test('a roster paste retains player metadata, locks manual order and respects Plan B', () => {
-  let s = applyAction(createDefaultArcaeaState(), { type:'upsert-player', name:'A', ptt:11.57 });
+  let s = applyAction(createDefaultArcaeaState(), { type:'upsert-player', name:'A', uid:'123 456 789', ptt:11.57 });
   const names = ['B','A','C','D','E','F','G','H'];
   s = applyAction(s, { type:'replace-roster', names });
-  assert.equal(s.qualifier.players[1].ptt, 11.57);
+  assert.equal(s.qualifier.players[1].uid, '123 456 789');
+  assert.equal(Object.hasOwn(s.qualifier.players[1], 'ptt'), false);
   assert.equal(s.qualifier.players[1].checkInNo, 1);
   assert.equal(s.qualifier.players[0].checkInNo, 2);
   assert.throws(() => applyAction(s, { type:'replace-roster', names:['A','A'] }), /distinct/);
@@ -58,7 +59,7 @@ test('a roster paste retains player metadata, locks manual order and respects Pl
   assert.equal(s.qualifier.currentSongSlot, 1);
 });
 
-test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF waits until after Track 2', () => {
+test('a stale cue cannot expose a hidden track, DE waits after P2 pick, and GF waits until after Track 2', async () => {
   let s = createRehearsalDemoState();
   s = advance(advance(s));
   assert.equal(s.scene, 'song-result');
@@ -70,7 +71,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
   assert.equal(buildPublicState(s).tournament.matches[0].songs[2], 'host-1');
   assert.throws(() => applyAction(s, { type:'upsert-song', song:s.library.find(song => song.id === 'host-1') }), /in use/);
 
-  // Non-GF DE (W-R1-M2): P2 Pick triggers reveal video if bound and holds workflow until revealed.
+  // Non-GF DE (W-R1-M2): P2 finishes before the operator starts the reveal.
   let de = createRehearsalDemoState();
   const m2 = de.tournament.matches[1];
   de = applyAction(de, { type: 'take-cue', scene: 'bracket', matchId: m2.id, songSlot: 0 });
@@ -79,15 +80,25 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
   de = applyAction(de, { type: 'set-scene', scene: 'song-selection' });
   de = applyAction(de, { type: 'set-media', key: 'reveals', songId: m2.songSelection.hostPick, path: '/assets/finale/de.webm', duration: 10 });
   de = applyAction(de, { type: 'ban-pick-action', matchId: m2.id, p1Ban: null, p2Ban: null, p1Pick: p1, p2Pick: p2 }, { now: 3000 });
+  assert.equal(step(de).label, 'Start Host Choice');
+  assert.equal(de.broadcast.mediaCue, undefined);
+  de = applyAction(de, { type: 'ban-pick-action', matchId: m2.id, revealHostPick: true }, { now: 100000 });
   assert.equal(step(de).label, 'Host Track Reveal Playing');
   assert.equal(buildPublicState(de).tournament.matches[1].songs[2], null);
-  de = applyAction(de, { type: 'skip-reveal-video', matchId: m2.id, startedAt: 3000 });
+  de = applyAction(de, { type: 'skip-reveal-video', matchId: m2.id, startedAt: 101600 }, { now: 102000 });
+  assert.equal(buildPublicState(de).tournament.matches[1].songs[2], null);
+  de = await finishPV(de);
   assert.equal(buildPublicState(de).tournament.matches[1].songs[2], m2.songSelection.hostPick);
   de = advance(de); // double-elimination-waiting slot 0
   assert.equal(de.scene, 'double-elimination-waiting');
   assert.equal(de.tournament.currentSongSlot, 0);
   for (const slot of [0, 1, 2]) {
+    const ready = buildPublicState(de).broadcast.readyPreview;
+    assert.equal(ready.matchId, m2.id);
+    assert.equal(ready.slot, slot);
+    assert.ok(Number.isFinite(ready.startedAt));
     de = advance(de); // match
+    assert.equal(de.broadcast.readyPreview, undefined);
     assert.equal(de.scene, 'double-elimination-match');
     de = advance(de); // processing
     de = applyAction(de, { type: 'record-match-score', matchId: m2.id, slot, playerIndex: 0, manualScore: true, score: 9900000 });
@@ -143,7 +154,7 @@ test('a stale cue cannot expose a hidden track, DE reveals on P2 pick, and GF wa
 test('only control may confirm tiebreak scores and both results are required', () => {
   const tied = createRehearsalDemoState();
   tied.tournament.matches[0].scores = [[1,2,3],[3,2,1]];
-  let s = applyAction(tied, { type:'add-match-tiebreak', songId:'de-2' });
+  let s = applyAction(tied, { type:'add-match-tiebreak', songId:'tb-sacrosanct' });
   const tb = s.tournament.matches[0].tiebreaks[0];
   const action = { type:'record-match-tiebreak-score', tiebreakId:tb.id, confirmed:true };
   assert.equal(mayAct(s,'scorekeeper',action),false);
@@ -187,18 +198,21 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
   const [p1, p2] = state.tournament.matches[1].songSelection.drawnPool;
   send({ type: 'set-scene', scene: 'song-selection' });
   send({ type: 'set-media', key: 'reveals', songId: match.songSelection.hostPick, path: '/assets/finale/test.webm', duration: 20 });
-  assert.match(root.innerHTML, /Reveal with video/);
+  assert.match(root.innerHTML, /Start Host Choice/);
   const play = { type: 'ban-pick-action', matchId, p1Ban: null, p2Ban: null, p1Pick: p1, p2Pick: p2 };
   send(play);
-  assert.match(root.innerHTML, /data-reveal-start="1005"/);
+  assert.match(root.innerHTML, /data-reveal-start=""/);
+  revision = 100000;
+  send({ type: 'ban-pick-action', matchId, revealHostPick: true });
+  assert.match(root.innerHTML, /data-reveal-start="102601"/);
   assert.match(root.innerHTML, /Skip video/);
   send({ type: 'set-scene', scene: 'bracket' });
   assert.match(root.innerHTML, /data-reveal-start=""/);
   assert.match(root.innerHTML, /Reveal on air/);
   send({ type: 'set-scene', scene: 'song-selection' });
-  assert.match(root.innerHTML, /Reveal with video/);
+  assert.match(root.innerHTML, /Start Host Choice/);
   send({ type: 'ban-pick-action', matchId, revealHostPick: true });
-  assert.match(root.innerHTML, /data-reveal-start="1008"/);
+  assert.match(root.innerHTML, /data-reveal-start="102604"/);
 });
 
 test('qualifier production cues a complete batch before calling the next group', () => {
@@ -349,26 +363,113 @@ test('DE play guard checks empty and partial lineups on direct switches and atom
   }
 });
 
-test('P2 preview starts once on video completion or skip, never after cancellation', async () => {
+test('P2 plays before the click and the host preview follows the return fade, including skips', async () => {
   const { state, matchId, pick } = prepareDE();
   const live = applyAction(state, { type: 'set-scene', scene: 'song-selection' });
-  const playing = applyAction(live, pick, { now: 1000 });
-  const preview = s => buildPublicState(s).tournament.matches[1].songSelection.preview;
-  assert.equal(preview(playing), null);
+  const saved = applyAction(live, pick, { now: 1000 });
+  const selection = s => buildPublicState(s).tournament.matches[1].songSelection;
+  const start = selection(saved).p2PreviewUntil;
+  assert.ok(start > 1000);
+  assert.deepEqual(selection(saved).preview, { ids: [pick.p2Pick], startedAt: 1000 });
+  assert.equal(saved.broadcast.mediaCue, undefined);
+  const action = { type:'ban-pick-action', matchId, revealHostPick:true };
+  assert.throws(() => applyAction(saved, action, { now: start - 1 }), /P2 preview/);
+  const playing = applyAction(saved, action, { now: start });
+  const cue = playing.broadcast.mediaCue;
+  assert.equal(cue.startedAt, start + 1600);
+  assert.equal(cue.revealAt, start + 6300);
+  assert.equal(selection(playing).hostPick, null);
+  assert.equal(selection(playing).preview, null);
   const cancelled = applyAction(playing, { type: 'set-scene', scene: 'bracket' });
-  assert.equal(preview(cancelled), null);
-  const skip = { type: 'skip-reveal-video', matchId, startedAt: 1000 };
-  const skipped = applyAction(playing, skip, { now: 2000 });
-  assert.deepEqual(preview(skipped), { ids: [pick.p2Pick], startedAt: 2000 });
-  assert.throws(() => applyAction(skipped, skip), /changed/);
-  const finished = structuredClone(playing);
-  const done = Promise.withResolvers();
-  const store = {
-    getState: () => finished, subscribe: () => () => {},
-    mutate(fn) { fn(finished); done.resolve(); },
-  };
-  const media = createMediaServer({ store, now: () => 5000 });
-  const timer = setTimeout(() => done.reject(Error('Media cue did not finish')), 1000);
-  try { await done.promise; } finally { clearTimeout(timer); media.close(); }
-  assert.deepEqual(preview(finished), { ids: [pick.p2Pick], startedAt: 5000 });
+  assert.equal(selection(cancelled).preview, null);
+  assert.equal(selection(cancelled).hostPick, null);
+  const skip = { type: 'skip-reveal-video', matchId, startedAt: cue.startedAt };
+  const skipped = applyAction(playing, skip, { now: start + 2000 });
+  assert.equal(selection(skipped).hostPick, null);
+  assert.equal(skipped.broadcast.mediaCue.revealAt, start + 2700);
+  assert.throws(() => applyAction(skipped, skip, { now: start + 2100 }), /not playing/);
+  for (const timeline of [playing, skipped]) {
+    const finished = await finishPV(timeline);
+    const end = timeline.broadcast.mediaCue.revealAt;
+    const host = state.tournament.matches[1].songSelection.hostPick;
+    assert.equal(selection(finished).hostPick, host);
+    assert.deepEqual(selection(finished).preview, { ids: [host], startedAt: end + 2400 });
+    const hidden = applyAction(finished, { ...action, revealHostPick:false });
+    assert.equal(selection(hidden).preview, null);
+    assert.throws(() => applyAction(finished, skip), /changed/);
+  }
+});
+
+test('Plan A goes straight from confirmed Stage 1 to Revival batch 1 and gates seeding', () => {
+  let state = applyAction(createDefaultArcaeaState(), {
+    type:'replace-roster', names:Array.from({length:15}, (_,i) => 'Player '+(i+1)),
+  });
+  state = applyAction(state, {type:'draw-qualifier-order',useNumbers:true});
+  state.stage = 'qualifier';
+  state.scene = 'qualifier-standings';
+  state.qualifier.currentGroupIndex = 4;
+  state.qualifier.currentSongSlot = 2;
+  state.qualifier.players.forEach((p,i) => { p.scores.stage1 = Array(3).fill(9700000-i); });
+  assert.equal(step(state).label,'Review Standings & Advance');
+  assert.throws(() => applyAction(state,{type:'take-cue',scene:'qualifier-waiting',startRevival:true}),/confirmation/);
+  state = applyAction(state,{type:'confirm-qualifier-stage1'});
+  const start = step(state);
+  assert.equal(start.label,'Start Revival Round');
+  const ready = () => buildOperatorState(state).derived.canLockAfterRevival;
+  assert.equal(ready(),false);
+  state = advance(state);
+  assert.equal(state.scene,'qualifier-waiting');
+  assert.equal(state.qualifier.activeRound,'revival');
+  assert.equal(state.qualifier.currentGroupIndex,0);
+  assert.equal(state.qualifier.currentSongSlot,0);
+  assert.equal(step(state).label,'Start Match');
+  assert.throws(() => applyAction(state,{type:'take-cue',payload:start}),/only start once/);
+  const {linkPlayGroups} = buildOperatorState(state).derived;
+  const players = linkPlayGroups.flatMap(group => group.players);
+  assert.equal(players.length,11);
+  assert.ok(players.every(p => !state.qualifier.stage1Qualified.includes(p.id)));
+  const remaining = state.qualifier.players.filter(p=>!state.qualifier.stage1Qualified.includes(p.id));
+  remaining.forEach((p,i) => { p.scores.revival = Array(3).fill(9700000-i); });
+  remaining[4].scores.revival = [...remaining[3].scores.revival];
+  assert.equal(ready(),false);
+  remaining[4].scores.revival[0]--;
+  assert.equal(ready(),true);
+  remaining[4].scores.revival[0] = null;
+  assert.equal(ready(),false);
+});
+
+test('qualifier result clock starts at opening and survives a correction', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A','B','C','D','E','F','G','H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  s.scene = 'qualifier-processing';
+  s.broadcast.transition = 'shutter';
+  const group = buildOperatorState(s).derived.linkPlayGroups[0];
+  for (const p of group.players) {
+    s = applyAction(s, { type: 'record-qualifier-score', playerId: p.id, slot: 0, score: 9800000 });
+  }
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-result' }, { now: 1000 });
+  assert.equal(s.broadcast.qualifierResultAt, 1920);
+  s = applyAction(s, { type: 'record-qualifier-score', playerId: group.players[0].id, slot: 0, score: 9900000 }, { now: 3000 });
+  assert.equal(s.broadcast.qualifierResultAt, 1920);
+  s = applyAction(s, { type: 'set-qualifier-group', groupIndex: 0, songSlot: 1 }, { now: 4000 });
+  assert.equal(s.broadcast.qualifierResultAt, 4000);
+  s = applyAction(s, { type: 'take-cue', scene: 'qualifier-match' });
+  assert.equal(s.broadcast.qualifierResultAt, undefined);
+});
+
+test('seeding the final qualifier standings recommends intermission before the bracket', () => {
+  let s = applyAction(createDefaultArcaeaState(), { type: 'replace-roster', names: ['A','B','C','D','E','F','G','H'] });
+  s = applyAction(s, { type: 'draw-qualifier-order', useNumbers: true });
+  s.stage = 'qualifier';
+  s.scene = 'qualifier-standings';
+  s.qualifier.players.forEach((p,i) => { p.scores.stage1.fill(9800000 - i); });
+  s = applyAction(s, { type: 'confirm-qualifier-stage1' });
+  assert.equal(step(s).label, 'Start Revival Round');
+  s = applyAction(s, { type: 'set-qualifier-round', round: 'revival' });
+  s.qualifier.players.slice(4).forEach((p,i) => { p.scores.revival.fill(9700000 - i); });
+  s = applyAction(s, { type: 'lock-qualifier-top8' });
+  assert.equal(s.scene, 'qualifier-standings');
+  assert.equal(step(s).scene, 'intermission');
+  s = applyAction(s, { type: 'take-cue', ...step(s) });
+  assert.equal(step(s).scene, 'bracket');
 });

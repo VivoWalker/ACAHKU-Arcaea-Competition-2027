@@ -6,6 +6,9 @@ function productionStep(state) {
   const cue = (label, target, extra = {}) => ({ label, scene: target, ...extra });
   const bracket = cue('Show Bracket', 'bracket', { stage: 'double-elimination' });
   if (['intermission', 'final-standings'].includes(scene)) return bracket;
+  // Seeding moves the engine to DE while the last qualifier scene stays on air.
+  if (q.seededTop8.length && (scene.startsWith('qualifier-') || state.stage === 'qualifier'))
+    return cue('Start Intermission', 'intermission');
   if (scene === 'rules-briefing') {
     const b = state.broadcast?.briefing;
     const plan = d?.briefingLockedPlan || b?.plan || null;
@@ -19,8 +22,34 @@ function productionStep(state) {
       fromStepId: b.stepId,
     };
   }
+  const qualifier = state.stage === 'qualifier';
+  const tie = d?.tie;
+  const rank = d?.qualifierRankings?.[d.activeRound];
+  const required = qualifier ? rank?.tiedPlayerIds?.length && rank.rows.every(r => r.dq || r.songsPlayed === 3)
+    : match?.status !== 'completed' && d?.matchEvaluations?.[match?.id]?.tiebreakRequired;
+  if (tie && (!tie.confirmed || tie.onAir)) {
+    const prefix = qualifier ? 'qualifier-' : 'double-elimination-';
+    const next = (label, suffix, tieGroup = tie.index) => cue(label, prefix + suffix, { tieId: tie.id, tieGroup });
+    if (!tie.onAir) return next('Announce Tiebreak', 'tiebreak-announcement');
+    if (scene === 'qualifier-result' || scene === 'song-result') {
+      return qualifier ? cue('Return to Standings', 'qualifier-standings') : cue('Show Match Result', 'result');
+    }
+    if (tie.confirmed) return cue('Show Tiebreak Result', qualifier ? 'qualifier-result' : 'song-result', { tieId: tie.id });
+    if (scene === prefix + 'tiebreak-announcement') return next('Prepare Tiebreak', 'waiting');
+    if (scene === prefix + 'waiting') return next('Start Tiebreak', 'match');
+    if (scene === prefix + 'match') return next('Check Tiebreak Scores', 'processing');
+    const missing = tie.groups[tie.index].some(id => tie.scores[tie.ids.indexOf(id)] == null);
+    if (!missing && tie.index + 1 < tie.groups.length) return next('Prepare Next Tiebreak Group', 'waiting', tie.index + 1);
+    return tie.scores.every(Number.isFinite) ? { label: 'Confirm Tiebreak Scores', confirmTie: true }
+      : { label: 'Enter Tiebreak Scores', scores: true };
+  }
+  if (required && ['qualifier-standings', 'result', 'bracket'].includes(scene)) {
+    return { label: d.nextTieSong ? 'Select Tiebreaker' : 'Draw Tiebreaker', addTie: true };
+  }
   if (state.stage === 'qualifier') {
-    if (q.seededTop8.length) return bracket;
+    if (d.canStartRevival) {
+      return cue('Start Revival Round', 'qualifier-waiting', { startRevival: true });
+    }
     const groups = d.linkPlayGroups;
     const group = groups[q.currentGroupIndex];
     if (!group || q.drawnAt == null) return go('Set Up Roster & Draw', 'qualifiers');
@@ -43,10 +72,19 @@ function productionStep(state) {
     return cue('Qualifier Ready', 'qualifier-waiting');
   }
   if (scene === 'bracket' && state.broadcast?.bracketPending) return bracket;
+  if (scene === 'result' && match.status !== 'completed' && d?.matchEvaluations?.[match.id]?.reason === 'tiebreak')
+    return { label: 'Confirm Match Result', completeTie: true };
   if (scene === 'result' && match.status !== 'completed') return go('Confirm Match Result', 'bracket');
   if (match.status === 'completed' && match.isGrandFinal) return cue('Show Final Standings', 'final-standings');
   if (match.status === 'completed') return bracket.scene === scene ? go('Select Next Match', 'bracket') : bracket;
   if (!match.players.every(Boolean)) return go('Select Match', 'bracket');
+  if (!match.isGrandFinal && ['bracket', 'match-call'].includes(scene) && !match.tiebreaks.length) {
+    const call = state.broadcast?.matchCall;
+    const called = scene === 'match-call' && call?.id === match.id &&
+      match.players.every((id,i) => id === call.players[i]);
+    return cue(called ? 'Start Song Selection' : 'Call Next Match', called ? 'song-selection' : 'match-call',
+      { matchId: match.id, songSlot: 0, stage: 'double-elimination' });
+  }
   const slot = t.currentSongSlot;
   const ready = cue('Match Ready', 'double-elimination-waiting');
   if (match.isGrandFinal) {
@@ -78,6 +116,9 @@ function productionStep(state) {
   if (scene === 'song-selection') {
     if (!match.songs[0] || !match.songs[1]) return go('Run Draw & Ban/Pick', 'songs');
     if (state.broadcast?.mediaCue?.matchId === match.id) return go('Host Track Reveal Playing', 'songs');
+    if (!match.isGrandFinal && !match.songSelection.hostRevealed) {
+      return { label: 'Start Host Choice', startHostChoice: match.id, waitUntil: match.songSelection.p2PreviewUntil };
+    }
     if (!match.songSelection.hostRevealed) return go('Reveal Host Track', 'songs');
     return { ...ready, matchId: match.id, songSlot: 0 };
   }

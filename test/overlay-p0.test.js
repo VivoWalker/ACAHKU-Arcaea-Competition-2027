@@ -86,7 +86,6 @@ function loadOverlayRenderers() {
     top: (_st, section, detail = '') => `<header><strong>${esc(section)}</strong><span>${esc(detail)}</span></header>`,
     title: (text) => `<strong class="title">${esc(text)}</strong>`,
     art: (s) => `<img class="jacket" alt="" src="${esc(s?.art || '')}">`,
-    ptt: (p) => (p?.ptt == null ? '' : 'PTT ' + Number(p.ptt).toFixed(2)),
     matchLevel: (s) => (s ? `<span class="match-level">${esc(s.difficulty)} ${esc(s.level)}</span>` : ''),
     compactLevel: (s) => (s ? `<span class="match-level">${esc(s.difficulty)} ${esc(s.level)}</span>` : ''),
     focusChart: (s) => `<div class="focus">${esc(s?.title || '')}</div>`,
@@ -180,7 +179,7 @@ test('P0-2 & P1-4: check-in badges use # everywhere except final-standings and G
   const qTbHtml = tiebreak(st, true);
   assert.match(qTbHtml, /<p class="tb-artist">/);
   assert.doesNotMatch(qTbHtml, /tb-vs/);
-  assert.match(qTbHtml, /PTT 12\.30/);
+  assert.doesNotMatch(qTbHtml, /PTT|12\.30/);
   assert.doesNotMatch(qTbHtml, /PTT (0\.00|NaN|null)/);
   assert.match(qTbHtml, /#2/);
   assert.match(qTbHtml, /#17/);
@@ -192,7 +191,7 @@ test('P0-2 & P1-4: check-in badges use # everywhere except final-standings and G
   assert.match(deTbHtml, /tb-players is-duel/);
   assert.match(deTbHtml, /<span class="tb-vs">VS<\/span>/);
   assert.match(deTbHtml, /de-badge side-1/);
-  assert.match(deTbHtml, /PTT 12\.30/);
+  assert.doesNotMatch(deTbHtml, /PTT|12\.30/);
   assert.match(deTbHtml, /#2/);
   assert.match(deTbHtml, /#105/);
 });

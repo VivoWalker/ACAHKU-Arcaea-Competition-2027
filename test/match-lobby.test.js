@@ -732,9 +732,7 @@ test('Grand Final labels use Audience 1 / Audience 2 / Host; missing player & pe
   );
   assert.deepEqual(h.viewport.querySelectorAll('.de-player-name').map((el) => el.textContent), ['TBD', 'TBD']);
   assert.deepEqual(h.viewport.querySelectorAll('.de-badge span').map((el) => el.textContent), ['—', '—']);
-  for (const el of h.viewport.querySelectorAll('.de-player-ptt')) {
-    assert.equal(el.hidden, true);
-  }
+  assert.equal(h.viewport.querySelectorAll('.de-player-ptt').length, 0);
   assert.doesNotMatch(html, /Pick ·/);
 
   // Test missing BPM/NOTES and XSS escaping
