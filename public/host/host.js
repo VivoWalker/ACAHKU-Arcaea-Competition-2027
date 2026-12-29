@@ -5,6 +5,24 @@
   const root = document.getElementById('hostRoot');
   const rounds = { stage1: 'Stage 1', revival: 'Revival', groupA: 'Group A', groupB: 'Group B' };
   let state;
+  let screenKey;
+  const songById = id => state.library.find(song => song.id === id);
+  const playerById = id => state.qualifier.players.find(player => player.id === id);
+  const scoreText = score => score == null ? '—' : R.formatScore(score);
+
+  function jacket(song) {
+    return song?.art ? `<img class="host-art" src="${esc(song.art)}" alt="">` : '';
+  }
+
+  function trackCard(id, label) {
+    const song = songById(id);
+    return song ? `<div class="host-feature">${jacket(song)}<div><small>${esc(label)}</small>
+      <strong>${esc(song.title)}</strong><span>${esc(song.difficulty)} ${esc(song.level)}${song.plus ? '+' : ''} · ${esc(song.bpm)} BPM</span></div></div>` : '';
+  }
+
+  function fold(label, body, key) {
+    return `<details class="host-fold" data-fold="${key}"><summary>${esc(label)}</summary>${body}</details>`;
+  }
 
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +36,10 @@
     notice.timer = setTimeout(() => { el.textContent = ''; }, 4500);
   }
 
+  let saving = false;
   async function post(type, payload) {
+    if (saving) return null;
+    saving = true;
     try {
       const next = await window.StudioStaff.post('host', type, { ...payload, expectedRevision: state.revision });
       receive(next);
@@ -27,11 +48,14 @@
       if (payload.revealHostPick || type === 'skip-reveal-video') {
         message = next.broadcast.mediaCue?.matchId === payload.matchId ? 'Reveal video playing.' : 'Host track revealed.';
       }
-      notice(message);
+      if (root.querySelector('.picker-step')) notice('');
+      else notice(message);
       return next;
     } catch (error) {
       notice(error.message, true);
       return null;
+    } finally {
+      saving = false;
     }
   }
 
@@ -39,42 +63,53 @@
     return `<div class="host-player">
       <small>${player ? '#' + esc(player.checkInNo) : '—'}</small>
       <strong>${esc(player?.name || 'TBD')}</strong>
-      <span>${player ? R.formatScore(score) : '—'}</span>
+      <span>${score == null ? '' : R.formatScore(score)}</span>
     </div>`;
   }
 
-  function matchSummary(match) {
-    const players = match.players.map((id) => state.qualifier.players.find((p) => p.id === id));
+  function matchSummary(match, call = false, drawing = false) {
+    const players = (call ? state.broadcast.matchCall.players : match.players).map(playerById);
     const result = state.derived.matchEvaluations[match.id];
     const sel = match.songSelection;
     return `<section class="studio-card">
       <h2>${esc(match.title)}</h2>
       <div class="host-versus">
-        ${playerLine(players[0], result.p1Total)}
+        ${playerLine(players[0], call || drawing ? null : result.p1Total)}
         <span>VS</span>
-        ${playerLine(players[1], result.p2Total)}
+        ${playerLine(players[1], call || drawing ? null : result.p2Total)}
       </div>
-      ${match.songs.map((id, slot) => {
+      ${drawing ? '' : call ? '<p class="call-prompt">Please proceed to Song Selection</p>' : match.songs.map((id, slot) => {
         const chart = state.library.find((item) => item.id === id);
         const source = slot === 2 ? 'Host' : match.isGrandFinal ? 'Audience ' + (slot + 1) : '#' + (players[slot]?.checkInNo ?? '—');
         return `<div class="host-track${slot === state.tournament.currentSongSlot ? ' current' : ''}">
-          <div><small>${slot + 1} · ${esc(source)}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
+          ${jacket(chart)}<div><small>${slot + 1} · ${esc(source)}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
             <strong>${esc(chart?.title || 'Pending')}</strong>
             ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''}${chart.constant == null ? '' : ' · CC ' + Number(chart.constant).toFixed(1)}
             · ${esc(chart.bpm)} BPM · ${esc(chart.totalNotes)} notes</small>` : ''}
           </div>
-          <div class="host-score">${R.formatScore(match.scores[0][slot])}<br>${R.formatScore(match.scores[1][slot])}</div>
+          <div class="host-score">${scoreText(match.scores[0][slot])}<br>${scoreText(match.scores[1][slot])}</div>
         </div>`;
       }).join('')}
     </section>`;
   }
 
-  function qualifierSummary(round, group) {
+  function batch(round, group, tie) {
+    const q = state.qualifier;
+    const slot = q.currentSongSlot;
+    const songs = ['revival','groupB'].includes(round) ? q.stage2Songs : q.stage1Songs;
+    const players = tie ? tie.groups[tie.index].map(playerById) : group?.players || [];
+    return `<section class="studio-card">
+      ${trackCard(tie ? tie.songId : songs[slot], tie ? 'Tiebreak ' + tie.number : 'Track ' + (slot+1) + ' / 3')}
+      <h2>${tie ? 'Tied players' : esc(group?.label || 'Players')}</h2>
+      <div class="host-roster">${players.map(p => `<div><small>#${esc(p.checkInNo)}</small>
+        <strong>${esc(p.name)}</strong><span>${p.dq ? 'DQ' : scoreText(tie ? tie.scores[tie.ids.indexOf(p.id)] : p.scores?.[round]?.[slot])}</span></div>`).join('') || 'Waiting for the roster.'}</div>
+    </section>`;
+  }
+
+  function qualifierSummary(round) {
     const rank = state.derived.qualifierRankings[round];
     return `<section class="studio-card">
       <h2>Qualifiers · ${rounds[round]}</h2>
-      <div class="host-roster">${(group?.players || []).map((p) =>
-        `<div><small>#${esc(p.checkInNo)}</small> <strong>${esc(p.name)}</strong></div>`).join('') || 'Waiting for the roster.'}</div>
       ${rank.rows.length ? `<div class="table-wrap">
         <table class="studio-table">
           <thead><tr><th>Rank</th><th>Player</th><th>Played</th><th>Total</th></tr></thead>
@@ -101,6 +136,7 @@
     root.innerHTML = `<section class="host-briefing">
       <div class="host-page"><strong>${esc(data.getChapter(stepId).label)}</strong>
         <span>Page ${page}${activePlan ? ' / ' + data.getStepSequence(activePlan).length : ''}</span></div>
+      ${activePlan ? `<progress max="${data.getStepSequence(activePlan).length}" value="${page}"></progress>` : ''}
       <div aria-live="polite" aria-atomic="true">
         <h2>${esc(step.prompt)}</h2>
         <p>${esc(step.mcCue)}</p>
@@ -136,50 +172,77 @@
     state = next;
     const briefing = state.scene === 'rules-briefing' && !!state.broadcast.briefing;
     document.body.classList.toggle('show-briefing', briefing);
-    if (briefing) return renderBriefing();
+    if (briefing) {
+      screenKey = null;
+      return renderBriefing();
+    }
     const { qualifier: q, derived, tournament, event } = state;
     const match = tournament.matches.find((m) => m.id === tournament.currentMatchId) || tournament.matches[0];
     const round = derived.activeRound;
     const group = derived.linkPlayGroups[q.currentGroupIndex];
     const qualifier = state.stage === 'qualifier';
-    const selectionActive = match.called && match.status !== 'completed';
-    const active = qualifier ? `Plan ${derived.plan === 'plan-b' ? 'B' : 'A'} · ${rounds[round]} · ${group?.label || 'LinkPlay'}` : match.title;
-    const cue = state.scene.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-    const selection = `<section class="studio-card" id="hostSelection">
-      <h2>Song selection</h2>
-      ${selectionActive ? window.StudioSongSelection.render(state, match) : '<p>Waiting for main control to call a match.</p>'}
-    </section>`;
-    const summary = qualifierSummary(round, group);
-    const contest = matchSummary(match);
-    const prizes = `<section class="studio-card">
-      <h2>Prizes</h2>
-      ${(event.prizes || []).map((prize) => `<div class="host-prize"><strong>${esc(prize.place)}</strong>
-        <div><small>${esc(prize.label)}</small>${esc(prize.prize)}</div></div>`).join('')}
-      <p>${esc(event.venue)}<br>${esc(event.pic)}</p>
-    </section>`;
-
-    // Keep open selectors intact during unrelated updates (volume, scores, etc.).
+    const call = state.scene === 'match-call' && state.broadcast.matchCall;
+    const announced = call && tournament.matches.find(m => m.id === call.id);
+    const tie = derived.tie?.onAir ? derived.tie : null;
+    const called = match.called && match.status !== 'completed' && !qualifier && !tie;
+    const voting = called && match.isGrandFinal && state.vote && !['Manual','Confirmed'].includes(state.vote.phase);
+    const selectNow = called && !call && (!voting || !match.songSelection.drawnPool.length) &&
+      ['song-selection','grand-final-announcement','song-vote'].includes(state.scene);
+    const drawing = selectNow && !match.isGrandFinal && !match.songSelection.drawnPool.length;
+    const selection = called ? `<section id="hostSelection">
+      ${window.StudioSongSelection.render(state, match)}</section>` : '';
+    const cue = ({'match-call':'Next Match','song-result':'Track Result','double-elimination-waiting':'Match Ready',
+      'qualifier-waiting':'Batch Ready','qualifier-result':'Track Result','grand-final-announcement':'Grand Final',
+      'song-vote': state.vote?.phase === 'Manual' ? 'Audience Picks' : 'Song Vote'})[state.scene] ||
+      state.scene.replaceAll('-', ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const active = tie ? 'Tiebreak ' + tie.number : qualifier ? `Plan ${derived.plan === 'plan-b' ? 'B' : 'A'} · ${rounds[round]}` : (announced || match).title;
+    const ranking = qualifierSummary(round);
+    const contest = qualifier || tie ? batch(round, group, tie) : matchSummary(announced || match, !!announced);
+    const standings = state.scene === 'qualifier-standings' && !tie;
+    const prizes = `<section class="studio-card">${(event.prizes || []).map(prize =>
+      `<div class="host-prize"><strong>${esc(prize.place)}</strong>
+        <div><small>${esc(prize.label)}</small>${esc(prize.prize)}</div></div>`).join('')}</section>`;
+    const key = JSON.stringify([state.eventId, state.scene, match.id, call?.id, state.vote?.phase, round, q.currentGroupIndex]);
+    const main = selectNow ? (drawing ? matchSummary(match, false, true) : '') + selection : standings ? ranking : voting ? '' : contest;
+    const references = [
+      (selectNow && !drawing) || voting ? fold('Match details', contest, 'match') : '',
+      called && !selectNow && !voting && (!call || call.id === match.id) ? fold('Song selection', selection, 'selection') : '',
+      !standings ? fold('Qualifier standings', ranking, 'ranking') : '',
+      fold('Prizes', prizes, 'prizes')
+    ].join('');
+    const signature = JSON.stringify([key, called, match.players.map(playerById).map(p => [p?.name,p?.checkInNo]), match.songSelection, match.scores, match.tiebreaks.length,
+      state.library, tournament.currentSongSlot, match.hasRevealVideo, state.broadcast.mediaCue?.startedAt, selectNow]);
     const old = root.querySelector('#hostSelection');
-    const signature = JSON.stringify([state.eventId, state.vote?.phase, match.id, match.players, selectionActive, match.songSelection,
-      match.scores, match.tiebreaks.length, state.library, state.scene, tournament.currentSongSlot, match.hasRevealVideo,
-      state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt]);
-    const preserve = old && old.selectionSignature === signature;
-    const markup = `<div class="host-cue"><strong>${esc(cue)}</strong><span>${esc(active)}</span></div>
-      <div class="host-col">${qualifier ? summary : selection}${qualifier ? selection : ''}</div>
-      <div class="host-col">${qualifier && !selectionActive ? '' : contest}${qualifier ? '' : summary}${prizes}</div>`;
-    if (preserve && old.parentElement.dataset.stage === state.stage) {
-      const nextView = document.createElement('template');
-      nextView.innerHTML = markup;
-      root.querySelector('.host-cue').replaceWith(nextView.content.querySelector('.host-cue'));
-      root.lastElementChild.replaceWith(nextView.content.lastElementChild);
-      if (qualifier) old.previousElementSibling.replaceWith(nextView.content.querySelector('.studio-card'));
+    const markup = `<div class="host-cue"${voting || (called && match.isGrandFinal && state.vote && selectNow) ? ' hidden' : ''}><strong>${esc(cue)}</strong><span>${esc(active)}</span></div>
+      <div class="host-task">${main}</div><div class="host-reference">${references}</div>`;
+    // Preserve open selectors, pending choices and preview timers on unrelated SSE updates.
+    const keep = old && old.selectionSignature === signature;
+    const open = key === screenKey ? [...root.querySelectorAll('details[open][data-fold]')].map(d => d.dataset.fold) : [];
+    if (keep) {
+      const template = document.createElement('template');
+      template.innerHTML = markup;
+      // Don't detach a live native selector when the main board is unchanged.
+      if (selectNow) {
+        root.querySelector('.host-reference').replaceWith(template.content.querySelector('.host-reference'));
+      } else {
+        template.content.querySelector('#hostSelection').replaceWith(old);
+        root.replaceChildren(template.content);
+      }
     } else {
       root.innerHTML = markup;
       const panel = root.querySelector('#hostSelection');
-      panel.parentElement.dataset.stage = state.stage;
-      panel.selectionSignature = signature;
-      if (selectionActive) window.StudioSongSelection.bind(panel, match, post);
+      if (called && panel) {
+        panel.selectionSignature = signature;
+        window.StudioSongSelection.bind(panel, match, post);
+        if (selectNow && panel.querySelector('.selection-board')) window.HostPicker.mount(panel, match, state);
+      }
     }
+    for (const name of open) {
+      const el = root.querySelector(`[data-fold="${name}"]`);
+      if (el) el.open = true;
+    }
+    if (key !== screenKey) window.scrollTo(0,0);
+    screenKey = key;
   }
 
   window.StudioStaff.connect('host', document.getElementById('hostConn'), 'Connected', receive);
