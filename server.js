@@ -377,6 +377,16 @@ export function createApp(options = {}) {
         const payload = body.payload && typeof body.payload === 'object' ? body.payload : body;
         if (['draw-match-pool','force-redraw-match-pool'].includes(body.type.trim()) && payload.seed !== undefined)
           return sendJson(response,400,{error:'The server chooses the draw seed.'});
+        // A stale desk must not combine taking a scene with revealing a private track.
+        if (body.type.trim() === 'take-cue' && payload.reveal)
+          return sendJson(response, 400, { error: 'Start the host reveal separately from Song Selection.' });
+        if (body.type.trim() === 'ban-pick-action' && payload.revealHostPick) {
+          const live = store.getState();
+          const id = payload.matchId || live.tournament.currentMatchId;
+          const scene = id === 'GF' ? 'grand-final-announcement' : 'song-selection';
+          if (payload.noMedia || live.scene !== scene || live.tournament.currentMatchId !== id)
+            return sendJson(response, 400, { error: 'Start the host reveal on the selected match’s live announcement screen.' });
+        }
         if (body.type.trim() === 'ban-pick-action' && payload.audienceMethod === 'vote' &&
             (payload.matchId || store.getState().tournament.currentMatchId) === 'GF')
           return sendJson(response,400,{error:'Use verified vote confirmation.'});
