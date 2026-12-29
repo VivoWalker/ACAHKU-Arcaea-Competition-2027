@@ -26,7 +26,7 @@
         ${slot.length>1?'<option value="">Choose tied chart</option>':''}
         ${slot.map(id=>`<option value="${esc(id)}" ${v.picks?.[i]===id?'selected':''}>${title(id)}</option>`).join('')}</select></label>`;
       root.innerHTML=`<h2>Grand Final · ${manual?'Manual selection':'Song Vote'}${sim?' · SIMULATION ONLY':manual?'':' · Google Forms'}</h2>
-        ${manual?'':`<strong>${phase==='Ready'?'Ready to Confirm':esc(phase)}</strong> · Round ${esc(v.roundId || '—')}`}
+        ${manual?'':`<strong>${phase==='Ready'?'Ready to Confirm':esc(phase)}</strong> · Round ${esc(role==='host' ? v.roundId?.slice(0,8) || '—' : v.roundId || '—')}`}
         ${role==='control'?'<div class="actions"><a class="btn" href="/overlay/live.html?scene=song-vote&amp;audio=0" target="_blank" rel="noopener">Preview Song Vote ↗</a><button class="btn" type="button" data-program>Take Song Vote to Program</button></div>':''}
         <p data-sync></p>
         <div class="vote-list" ${manual?'hidden':''}>${(manual?[]:ids).map(id=>`<div><img alt="" width="46" height="46" src="${esc(song(id)?.art)}">
@@ -53,6 +53,21 @@
             (!manual || state.scene!=='song-vote' || !ids.length) ? button('manual-count','Manual count → Program'):''}
           ${!['Confirmed','Manual'].includes(phase)?button('manual','Switch to MC decision'):''}
         </div><p role="alert"></p>`;
+      if (role === 'host') {
+        root.dataset.phase = phase;
+        root.classList.toggle('vote-inactive', (manual || phase === 'Confirmed') &&
+          !['song-vote', 'grand-final-announcement'].includes(state.scene));
+        const heading = manual ? 'Audience Picks' : phase === 'Confirmed' ? 'Grand Final' : 'Song Vote';
+        root.querySelector('h2').textContent = heading + (sim ? ' · SIMULATION ONLY' : manual ? '' : ' · Google Forms');
+        const primary = root.querySelector('[data-vote=rule], [data-vote=confirm], [data-vote=open], [data-vote=close]');
+        if (primary && !(phase === 'Draft' && ids.length !== 8)) {
+          const dock = document.createElement('div');
+          dock.className = 'host-dock';
+          if (primary.dataset.vote === 'rule') dock.append(primary.parentElement.querySelector('[data-vote=confirm]'));
+          dock.prepend(primary);
+          root.append(dock);
+        }
+      }
       if (saved && canConfigure && saved.dataset.pool===JSON.stringify(ids) && saved.dataset.dirty)
         root.querySelector('form').replaceWith(saved);
       async function act(action,extra={}) {

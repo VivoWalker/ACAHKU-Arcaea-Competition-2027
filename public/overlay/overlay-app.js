@@ -22,7 +22,7 @@
   const match = (st, id = st.tournament.currentMatchId) => st.tournament.matches.find((m) => m.id === id) || st.tournament.matches[0];
   const title = (text) => `<strong class="title">${esc(text)}</strong>`;
   const art = (s) => `<img class="jacket" alt="" src="${esc(s?.art || '/assets/placeholders/jacket-conflict.svg')}">`;
-  const difficultyNames = { PST: 'Past', PRS: 'Present', FTR: 'Future', BYD: 'Beyond', ETR: 'Eternal', INS: 'Inscribed' };
+  const matchLevel = window.ArcaeaMatchLevel;
   const songAt = (st, m, i) => i === 2 && !m.songSelection.hostRevealed ? null : chart(st, m.songs[i]);
   const checkIn = p => p?.checkInNo == null ? '—' : '#' + p.checkInNo;
   function source(st, m, i) {
@@ -610,14 +610,6 @@
     }
 
     if (needsFit) fitMatchLabels();
-  }
-
-  function matchLevel(s) {
-    if (!s) return '';
-    const name = difficultyNames[s.difficulty] || s.difficulty;
-    const rating = String(s.level).replace(/\+$/, '');
-    const plus = s.plus || String(s.level).endsWith('+');
-    return `<span class="match-level" data-difficulty="${esc(s.difficulty)}"><em>${esc(name)}</em><b>${esc(rating)}${plus ? '<sup>+</sup>' : ''}</b></span>`;
   }
 
   function matchHeader(st, label, slot) {

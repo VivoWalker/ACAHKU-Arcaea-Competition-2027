@@ -455,6 +455,7 @@ function createHarness({ live = false, reduced = false, manualImages = false, cl
   context.window = context;
 
   vm.runInNewContext(MOTION_CODE, context);
+  vm.runInNewContext(readFileSync(new URL('../public/js/match-level.js', import.meta.url), 'utf8'), context);
   vm.runInNewContext(OVERLAY_CODE, context);
 
   return {

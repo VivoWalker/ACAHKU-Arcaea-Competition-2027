@@ -67,7 +67,7 @@
         ${candidates.map((song) => {
           const index = picks.indexOf(song.id);
           const status = [sel.p1Ban, sel.p2Ban].includes(song.id) ? 'Banned' : (index < 0 ? '' : `Track ${index + 1}`);
-          return `<div class="selection-song" data-diff="${esc(song.difficulty)}" data-status="${status}">
+          return `<div class="selection-song" data-chart-id="${esc(song.id)}" data-diff="${esc(song.difficulty)}" data-status="${status}">
             <img alt="" src="${esc(song.art)}" width="42" height="42">
             <div><strong>${esc(song.title)}</strong><small>${esc(difficulty(song))} · ${esc(song.bpm)} BPM${status ? ` · <b>${status}</b>` : ''}</small></div>
           </div>`;
