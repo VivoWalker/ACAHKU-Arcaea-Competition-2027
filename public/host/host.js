@@ -1,6 +1,7 @@
 (function () {
   'use strict';
 
+  const matchLevel = window.ArcaeaMatchLevel;
   const R = window.ArcaeaScoreRules;
   const root = document.getElementById('hostRoot');
   const rounds = { stage1: 'Stage 1', revival: 'Revival', groupA: 'Group A', groupB: 'Group B' };
@@ -17,7 +18,7 @@
   function trackCard(id, label) {
     const song = songById(id);
     return song ? `<div class="host-feature">${jacket(song)}<div><small>${esc(label)}</small>
-      <strong>${esc(song.title)}</strong><span>${esc(song.difficulty)} ${esc(song.level)}${song.plus ? '+' : ''} · ${esc(song.bpm)} BPM</span></div></div>` : '';
+      <strong>${esc(song.title)}</strong><span>${matchLevel(song)} · ${esc(song.bpm)} BPM</span></div></div>` : '';
   }
 
   function fold(label, body, key) {
@@ -84,7 +85,7 @@
         return `<div class="host-track${slot === state.tournament.currentSongSlot ? ' current' : ''}">
           ${jacket(chart)}<div><small>${slot + 1} · ${esc(source)}${slot === 2 && chart ? ` · <b>${sel.hostRevealed ? 'Revealed' : 'Private'}</b>` : ''}</small>
             <strong>${esc(chart?.title || 'Pending')}</strong>
-            ${chart ? `<small>${esc(chart.difficulty)} ${esc(chart.level)}${chart.plus ? '+' : ''}${chart.constant == null ? '' : ' · CC ' + Number(chart.constant).toFixed(1)}
+            ${chart ? `<small>${matchLevel(chart)}${chart.constant == null ? '' : ' · CC ' + Number(chart.constant).toFixed(1)}
             · ${esc(chart.bpm)} BPM · ${esc(chart.totalNotes)} notes</small>` : ''}
           </div>
           <div class="host-score">${scoreText(match.scores[0][slot])}<br>${scoreText(match.scores[1][slot])}</div>

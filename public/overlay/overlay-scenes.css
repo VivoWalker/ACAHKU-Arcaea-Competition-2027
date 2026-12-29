@@ -1,3 +1,4 @@
+@import url('/assets/ui/match-level.css');
 @import url('/assets/ui/match-header.css');
 /* 1920 × 1080 is the OBS coordinate system, scaled once by mountStageFit. */
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
@@ -592,31 +593,6 @@ img { display: block; object-fit: cover; }
 .match-track aside strong {display:block;font:400 49px/1.12 var(--arc-font-score);letter-spacing:0;color:white}
 .match-track aside>div:last-child {margin-left:25px}
 /* Shared across light and dark scenes. The white halo keeps the same ink readable. */
-.match-level[data-difficulty] {
-  --difficulty-ink:#972486;
-  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:8px;
-  width:193px;height:52px;vertical-align:middle;white-space:nowrap;letter-spacing:0;
-  color:var(--difficulty-ink);font:500 26px/1 var(--arc-font-ui);
-  text-shadow:0 0 2px white,0 0 4px white,0 0 8px white;
-  -webkit-text-stroke:2px white;paint-order:stroke fill;
-}
-.match-level[data-difficulty="PST"] {--difficulty-ink:#127a9e}
-.match-level[data-difficulty="PRS"] {--difficulty-ink:#547419}
-.match-level[data-difficulty="BYD"] {--difficulty-ink:#bf192d}
-.match-level[data-difficulty="ETR"] {--difficulty-ink:#584399}
-.match-level[data-difficulty="INS"] {--difficulty-ink:#49324b;font-size:23px}
-.match-level::before {
-  content:"";width:15px;height:15px;flex:none;margin:0 6px;transform:rotate(45deg);
-  background:currentColor;box-shadow:0 0 0 1px white,0 0 5px 2px white;
-}
-.match-level[data-difficulty="BYD"]::before {
-  box-shadow:0 0 0 3px white,0 0 0 5px currentColor,0 0 0 6px white,0 0 6px 7px white;
-}
-.match-level em {font:inherit}
-.match-level:has(sup) {gap:7px}
-.match-level:has(sup) em {font-size:.9em}
-.match-level sup {font-size:.58em;vertical-align:top;line-height:1.2}
-.match-level b {font:500 40px/1 var(--arc-font-display);color:#32243f}
 .match-track .match-level,.track-info .match-level,.draw-lineup .match-level {height:127px}
 .link-player small,.link-gap > *,.match-track aside strong {
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;

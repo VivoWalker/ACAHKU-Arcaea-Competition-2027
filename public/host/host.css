@@ -1,3 +1,4 @@
+@import url('/assets/ui/match-level.css');
 /* Host is a single-hand portrait desk, even when opened on a wide screen. */
 body {--phone:520px;--edge:14px;--safe:max(12px,env(safe-area-inset-bottom));min-height:100dvh}
 .studio-wrap {max-width:var(--phone);padding:0 var(--edge) calc(36px + var(--safe))}
@@ -85,7 +86,7 @@ body {--phone:520px;--edge:14px;--safe:max(12px,env(safe-area-inset-bottom));min
 .host-track { justify-content: space-between; }
 .host-track.current { border-left: 3px solid var(--studio-cyan); background: #a1eded12; }
 .host-track small, .host-prize small { color: var(--studio-muted); }
-.host-track b { color: var(--studio-amber); }
+.host-track small > b { color: var(--studio-amber); }
 .host-score { flex-shrink: 0; text-align: end; font: 600 15px/1.45 var(--studio-display); }
 .host-prize strong { color: var(--studio-cyan); min-width: 46px; }
 
@@ -175,4 +176,13 @@ body:has(.host-dock,.host-turn) .studio-wrap {padding-bottom:calc(146px + var(--
 @media(prefers-reduced-motion:no-preference) {
   .picker-steps>* {transition:background-color .18s,color .18s}
   .selection-song {transition:box-shadow .16s}
+}
+
+/* Scale the broadcast B2 badge to the phone card without reserving OBS space. */
+.host-grid .match-level[data-difficulty] {
+  zoom:.54;
+  width:auto;
+  padding:0 14px;
+  background:#f7f4fb;
+  margin-right:6px;
 }

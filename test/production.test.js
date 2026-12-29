@@ -181,7 +181,7 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
       StudioStaff: { connect(role, el, label, callback) { receive = callback; } },
     },
   };
-  for (const file of ['js/song-selection', 'host/host']) {
+  for (const file of ['js/match-level', 'js/song-selection', 'host/host']) {
     vm.runInNewContext(readFileSync(new URL('../public/' + file + '.js', import.meta.url), 'utf8'), context);
   }
   let state = createRehearsalDemoState();
@@ -196,6 +196,7 @@ test('host desk refreshes the reveal button when a video starts, is cancelled an
     receive({ ...snapshot, revision });
   }
   send({ type: 'take-cue', scene: 'bracket', matchId, songSlot: 0 });
+  assert.match(root.innerHTML, /class="match-level" data-difficulty="/);
   send({ type: 'draw-match-pool', matchId });
   const [p1, p2] = state.tournament.matches[1].songSelection.drawnPool;
   send({ type: 'set-scene', scene: 'song-selection' });
