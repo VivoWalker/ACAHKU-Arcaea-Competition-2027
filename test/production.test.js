@@ -415,6 +415,18 @@ test('Plan A goes straight from confirmed Stage 1 to Revival batch 1 and gates s
   state.qualifier.players.forEach((p,i) => { p.scores.stage1 = Array(3).fill(9700000-i); });
   assert.equal(step(state).label,'Review Standings & Advance');
   assert.throws(() => applyAction(state,{type:'take-cue',scene:'qualifier-waiting',startRevival:true}),/confirmation/);
+
+  // Advancement can be confirmed while the final batch result is still live.
+  const result = applyAction(state, {type:'take-cue',scene:'qualifier-result'});
+  const confirmed = applyAction(result, {type:'confirm-qualifier-stage1'});
+  assert.throws(() => applyAction(confirmed, {type:'set-qualifier-round',round:'revival'}), /Leave the track result/);
+  assert.equal(step(confirmed).startRevival, true);
+  const resumed = advance(confirmed);
+  assert.equal(resumed.scene, 'qualifier-waiting');
+  assert.equal(resumed.qualifier.activeRound, 'revival');
+  assert.equal(resumed.qualifier.currentGroupIndex, 0);
+  assert.equal(resumed.qualifier.currentSongSlot, 0);
+
   state = applyAction(state,{type:'confirm-qualifier-stage1'});
   const start = step(state);
   assert.equal(start.label,'Start Revival Round');
@@ -491,6 +503,11 @@ test('Group B can only be cued after A, and both groups must finish before seedi
   assert.throws(() => applyAction(s, cue), /groupA/);
   for (const p of s.qualifier.players.filter(p => p.group === 'A')) p.scores.groupA.fill(9800000 - p.checkInNo);
   assert.equal(step(s).startGroupB, true);
+  const result = applyAction(s, {type:'take-cue',scene:'qualifier-result'});
+  assert.throws(() => applyAction(result, {type:'set-qualifier-round',round:'groupB'}), /Leave the track result/);
+  const resumed = applyAction(result, cue);
+  assert.equal(resumed.scene, 'qualifier-waiting');
+  assert.equal(resumed.qualifier.activeRound, 'groupB');
   assert.equal(buildOperatorState(s).derived.groupBReady, false);
   assert.throws(() => applyAction(s, {type:'lock-qualifier-top8'}), /groupB/);
   s = advance(s);
