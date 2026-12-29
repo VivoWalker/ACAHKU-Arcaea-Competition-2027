@@ -551,13 +551,16 @@
     tools.innerHTML = '';
     $('btnAllScenes').disabled = isPreview;
     if (isPreview) return;
-    if (['qualifier-waiting', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match'].includes(state.scene)) {
-      const active = Boolean(state.broadcast?.countdown?.active);
-      tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown">3 · 2 · 1 Countdown</button>
+    if (state.scene === 'qualifier-match' || state.scene === 'double-elimination-match') {
+      const cd = state.broadcast.countdown;
+      const active = cd.active && serverNow() < cd.startedAt + cd.durationMs;
+      tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown"${active ? ' disabled' : ''}>3 · 2 · 1 Countdown</button>
         <button type="button" class="btn" id="btnQuickClearCountdown"${active ? '' : ' disabled'}>Cancel</button>`;
+      tools.querySelector('#btnQuickCountdown').onclick = () => postAction('trigger-countdown');
+      tools.querySelector('#btnQuickClearCountdown').onclick = () => postAction('clear-countdown');
+    } else if (state.scene === 'double-elimination-waiting') {
       const ready = state.broadcast.readyPreview;
-      if (state.scene === 'double-elimination-waiting' && ready && !active &&
-          ready.matchId === currentMatch()?.id && ready.slot === state.tournament.currentSongSlot) {
+      if (ready && ready.matchId === currentMatch()?.id && ready.slot === state.tournament.currentSongSlot) {
         const replay = document.createElement('button');
         replay.type = 'button';
         replay.className = 'btn';
@@ -566,8 +569,6 @@
         replay.onclick = () => postAction('set-scene', { scene:'double-elimination-waiting' });
         tools.append(replay);
       }
-      tools.querySelector('#btnQuickCountdown').onclick = () => postAction('trigger-countdown');
-      tools.querySelector('#btnQuickClearCountdown').onclick = () => postAction('clear-countdown');
     } else if (state.scene === 'qualifier-standings') {
       const meta = computeStandingsMeta();
       const buttons = [
@@ -2006,6 +2007,11 @@
   window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);
   setInterval(() => {
     updateWaitLabels();
+    const cd = state?.broadcast.countdown;
+    if (cd?.active && $('btnQuickCountdown')?.disabled && serverNow() >= cd.startedAt + cd.durationMs) {
+      $('btnQuickCountdown').disabled = false;
+      $('btnQuickClearCountdown').disabled = true;
+    }
     if (state && $('primaryNextLabel').textContent === 'Playing P2 Preview' &&
         !(currentMatch()?.songSelection.p2PreviewUntil > serverNow())) renderProgramPane();
   }, 1000);

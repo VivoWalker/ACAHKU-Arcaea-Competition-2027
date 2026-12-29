@@ -460,6 +460,7 @@ function createHarness({ live = false, reduced = false, manualImages = false, cl
 
   return {
     viewport,
+    countdown,
     canvas,
     media: context.StudioMedia,
     imageRequests,
@@ -886,4 +887,53 @@ test('Host reveal seeks to server time, even with delayed SSE and a pending jack
   const late = receive(500, 500);
   assert.equal(late.stage.querySelector('.de-stage-title').textContent, late.title);
   assert.equal(late.stage.animations.length, 0);
+});
+
+test('match countdown requires gameplay, never takes a scene and cannot restart mid-beat', () => {
+  for (const prefix of ['qualifier', 'double-elimination']) {
+    const ready = makeMatchState();
+    ready.scene = prefix + '-waiting';
+    const trigger = {type:'trigger-countdown'};
+    assert.throws(() => applyAction(ready, trigger), /Switch to gameplay/);
+    const scene = prefix + '-match';
+    const live = applyAction({...ready, scene}, trigger, {now:10000});
+    assert.equal(live.scene, scene);
+    assert.equal(live.broadcast.countdown.durationMs, 3700);
+    assert.throws(() => applyAction(live, trigger, {now:13699}), /already running/);
+    assert.equal(applyAction(live, trigger, {now:13700}).broadcast.countdown.startedAt, 13700);
+    assert.equal(applyAction(live, {type:'clear-countdown'}).broadcast.countdown.active, false);
+    assert.equal(applyAction(live, {type:'set-scene', scene:'start'}).broadcast.countdown.active, false);
+  }
+});
+
+test('match countdown rejoins the current beat, preserves the sweep and clears on time', t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  let local = 10000;
+  const h = createHarness({live:true, clock:{now:()=>local}});
+  const state = buildPublicState(makeMatchState());
+  state.scene = 'double-elimination-match';
+  state.broadcast.countdown = {active:true, startedAt:state.serverNow - 1250, durationMs:3700, label:'MATCH STARTING'};
+  h.emit(state);
+  const stage = h.countdown.firstElementChild;
+  const value = () => h.countdown.querySelector('strong')?.textContent;
+  assert.equal(value(), '2');
+  const face = stage.querySelector('strong');
+  state.revision++;
+  h.emit(state);
+  assert.equal(stage.querySelector('strong'), face);
+  for (const [ms, expected] of [[600,'1'], [925,'START'], [925,undefined]]) {
+    local += ms;
+    t.mock.timers.tick(ms);
+    assert.equal(value(), expected);
+    if (expected) assert.equal(h.countdown.firstElementChild,stage);
+  }
+  state.serverNow += 2450;
+  state.broadcast.countdown.startedAt = state.serverNow;
+  state.revision++;
+  h.emit(state);
+  assert.equal(value(), '3');
+  state.broadcast.countdown.active = false;
+  state.revision++;
+  h.emit(state);
+  assert.equal(h.countdown.firstElementChild,null);
 });

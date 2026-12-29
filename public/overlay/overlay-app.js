@@ -1247,22 +1247,69 @@
     };
   }
 
-  // Always derive the step from server time, including after a reconnect or an OBS pause.
+  // Keep the full-screen matte mounted across beats and SSE updates.
+  function mountCountdown(cd, duration, elapsed) {
+    countdown.innerHTML = `<div class="cd-stage">
+      <div class="cd-matte">
+        <div class="cd-ornaments" aria-hidden="true">
+          <svg viewBox="-960 -540 1920 1080" width="1920" height="1080" fill="none">
+            <defs>
+              <g id="cd-rail">
+                <path d="M335 0H965 M372 -12H583L595 0 583 12H372" stroke="currentColor" stroke-width="2"/>
+                <path d="M380 0 515 -5 880 0 515 5Z M405 -33 438 0 405 33 415 0Z" fill="currentColor"/>
+                <path d="M450 -11 461 0 450 11 439 0Z M600 -6 606 0 600 6 594 0Z" fill="white"/>
+              </g>
+            </defs>
+            <use href="#cd-rail" transform="scale(-1 1)" color="#91dfff"/>
+            <use href="#cd-rail" color="#f1baff"/>
+            <g stroke="#e2d6fa">
+              <path d="M0 -720 720 0 0 720 -720 0Z M0 -747 747 0 0 747 -747 0Z" opacity=".55"/>
+              <path d="M0 -860 860 0 0 860 -860 0Z" stroke-width="94" opacity=".08"/>
+              <path d="M0 -1030 1030 0 0 1030 -1030 0Z" stroke-width="3" opacity=".65"/>
+              <path d="M0 -504 504 0 0 504 -504 0Z" fill="#160e26" fill-opacity=".48" stroke-width="2"/>
+              <path d="M0 -471 471 0 0 471 -471 0Z" stroke-width="17" opacity=".16"/>
+              <path d="M0 -449 449 0 0 449 -449 0Z" stroke-width="3"/>
+              <path d="M-155 -294 0 -449 M-155 294 0 449" stroke="#91dfff" stroke-width="8"/>
+              <path d="M155 -294 0 -449 M155 294 0 449" stroke="#efadff" stroke-width="8"/>
+              <circle r="288" opacity=".65"/>
+              <circle r="272" stroke-width="10" opacity=".17"/>
+              <circle class="cd-sweep" stroke="#f2ebff" r="272" transform="rotate(-90)" pathLength="100" stroke-width="10"/>
+            </g>
+          </svg>
+        </div>
+        <div class="cd-beat"></div>
+        <div class="cd-rim" aria-hidden="true"></div>
+      </div>
+    </div>`;
+    const stage = countdown.firstElementChild;
+    stage.dataset.start = cd.startedAt;
+    stage.style.setProperty('--beat', duration / 4 + 'ms');
+    stage.style.setProperty('--age', -elapsed + 'ms');
+    return stage;
+  }
+
+  // Drive both the value and the animation phase from the server clock.
   function updateCountdown() {
     clearTimeout(countdownTimer);
     const cd = currentState.broadcast.countdown;
-    const elapsed = now() - cd?.startedAt;
+    const elapsed = Math.max(0, now() - cd?.startedAt);
     const duration = cd?.durationMs || 3700;
-    if (!cd?.active || !cd.startedAt || elapsed >= duration) {
+    if (!cd?.active || !cd.startedAt || elapsed >= duration || renderedScene !== currentState.scene ||
+        (renderedScene !== 'qualifier-match' && renderedScene !== 'double-elimination-match')) {
       countdown.replaceChildren();
       return;
     }
-    const step = Math.min(3, Math.floor(Math.max(0, elapsed) * 4 / duration));
-    const value = ['3', '2', '1', 'Start'][step];
-    if (countdown.firstElementChild?.textContent !== value) {
-      countdown.innerHTML = `<strong>${value}</strong><span>${esc(cd.label)}</span>`;
+    const beat = duration / 4;
+    const step = Math.floor(elapsed / beat);
+    const stage = countdown.firstElementChild?.dataset.start === String(cd.startedAt)
+      ? countdown.firstElementChild : mountCountdown(cd, duration, elapsed);
+    if (stage.dataset.step !== String(step)) {
+      stage.dataset.step = step;
+      stage.style.setProperty('--offset', (step * beat - elapsed) + 'ms');
+      const face = stage.querySelector('.cd-beat');
+      face.innerHTML = `<i aria-hidden="true"></i><strong>${step === 3 ? 'START' : 3 - step}</strong>`;
     }
-    countdownTimer = setTimeout(updateCountdown, Math.ceil((step + 1) * duration / 4 - elapsed));
+    countdownTimer = setTimeout(updateCountdown, Math.ceil((step + 1) * beat - elapsed));
   }
 
   const spinTimes = [0, 70, 145, 225, 310, 405, 510, 625, 750, 890, 1045, 1220, 1415, 1635, 1885, 2165];
