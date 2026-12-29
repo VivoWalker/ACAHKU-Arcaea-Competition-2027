@@ -153,3 +153,38 @@ test('qualifier playoff retains individual and bulk judgements through save, cor
   assert.equal(old.qualifier.tiebreaks[0].scores[c], 9200000);
   assert.equal(old.qualifier.tiebreaks[0].judgements, undefined);
 });
+
+test('10-player playoff shows the full roster on Host and server-timed pages on Program', () => {
+  let s = fixture(12);
+  for (const p of s.qualifier.players.slice(2)) p.scores.stage1.fill(9700000);
+  s = add(s);
+  const tb = s.qualifier.tiebreaks[0];
+  const scores = tb.playerIds.map((_,i) => 9600000 - i);
+  s = finish(s, scores);
+  s = applyAction(s, { type:'take-cue', scene:'qualifier-result', tieId:tb.id, tieGroup:3 });
+  const state = buildPublicState(s);
+  const tie = state.derived.tie;
+  const read = file => readFileSync(new URL('../public/' + file, import.meta.url),'utf8');
+  const host = read('host/host.js');
+  const playerById = id => state.qualifier.players.find(p => p.id === id);
+  const batch = vm.runInNewContext(host.slice(host.indexOf('function batch('), host.indexOf('function qualifierSummary(')) + 'batch', {
+    state, playerById, trackCard:()=>'', esc:String, scoreText:String,
+  });
+  const html = batch('stage1', null, tie);
+  for (const score of scores) assert.ok(html.includes(String(score)));
+
+  const overlay = read('overlay/overlay-app.js');
+  let elapsed = 0;
+  const board = vm.runInNewContext(overlay.slice(overlay.indexOf('const tiePageMs'), overlay.indexOf('function sceneHtml(')) + 'tieBoard', {
+    resultElapsed:()=>elapsed, setTimeout:()=>{}, paint:()=>{}, player:(_,id)=>playerById(id),
+    rounds:{stage1:'Stage 1'}, chart:()=>({}), art:()=>'', matchLevel:()=>'', top:(_,section,detail)=>detail,
+    title:String, esc:String, checkIn:p=>p.checkInNo, resultDetails:n=>'score=' + n,
+  });
+  for (const page of [0,1,2,3]) {
+    elapsed = page * 8000;
+    const display = board(state, tie, true, true);
+    const start = page % 3 * 4;
+    assert.ok(display.includes((page % 3 + 1) + '/3'));
+    assert.deepEqual([...display.matchAll(/score=(\d+)/g)].map(m => Number(m[1])), scores.slice(start, start + 4));
+  }
+});

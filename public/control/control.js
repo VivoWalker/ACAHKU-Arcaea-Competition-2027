@@ -551,13 +551,16 @@
     tools.innerHTML = '';
     $('btnAllScenes').disabled = isPreview;
     if (isPreview) return;
-    if (['qualifier-waiting', 'qualifier-match', 'double-elimination-waiting', 'double-elimination-match'].includes(state.scene)) {
-      const active = Boolean(state.broadcast?.countdown?.active);
-      tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown">3 · 2 · 1 Countdown</button>
+    if (state.scene === 'qualifier-match' || state.scene === 'double-elimination-match') {
+      const cd = state.broadcast.countdown;
+      const active = cd.active && serverNow() < cd.startedAt + cd.durationMs;
+      tools.innerHTML = `<button type="button" class="btn" id="btnQuickCountdown"${active ? ' disabled' : ''}>3 · 2 · 1 Countdown</button>
         <button type="button" class="btn" id="btnQuickClearCountdown"${active ? '' : ' disabled'}>Cancel</button>`;
+      tools.querySelector('#btnQuickCountdown').onclick = () => postAction('trigger-countdown');
+      tools.querySelector('#btnQuickClearCountdown').onclick = () => postAction('clear-countdown');
+    } else if (state.scene === 'double-elimination-waiting') {
       const ready = state.broadcast.readyPreview;
-      if (state.scene === 'double-elimination-waiting' && ready && !active &&
-          ready.matchId === currentMatch()?.id && ready.slot === state.tournament.currentSongSlot) {
+      if (ready && ready.matchId === currentMatch()?.id && ready.slot === state.tournament.currentSongSlot) {
         const replay = document.createElement('button');
         replay.type = 'button';
         replay.className = 'btn';
@@ -566,8 +569,6 @@
         replay.onclick = () => postAction('set-scene', { scene:'double-elimination-waiting' });
         tools.append(replay);
       }
-      tools.querySelector('#btnQuickCountdown').onclick = () => postAction('trigger-countdown');
-      tools.querySelector('#btnQuickClearCountdown').onclick = () => postAction('clear-countdown');
     } else if (state.scene === 'qualifier-standings') {
       const meta = computeStandingsMeta();
       const buttons = [
@@ -666,6 +667,10 @@
             <span class="track-active-label" title="${esc(activeSong?.title || 'Pending')}">On-air: ${esc(activeSong?.title || 'Pending')}</span>
           </div>
         </div>`;
+      if (state.scene === 'qualifier-result') {
+        head.querySelectorAll('button,select').forEach(el => { el.disabled = true; });
+        return;
+      }
       head.querySelectorAll('[data-qround]').forEach((b) => {
         b.onclick = () => postAction('set-qualifier-round', { round: b.dataset.qround });
       });
@@ -691,6 +696,12 @@
             <span class="track-active-label" title="${esc(slot === 2 && !m.songSelection.hostRevealed ? 'Secret Track' : (activeSong?.title || 'Pending'))}">On-air: ${esc(slot === 2 && !m.songSelection.hostRevealed ? 'Secret (Hidden)' : (activeSong?.title || 'Pending'))}</span>
           </div>
         </div>`;
+      if (state.scene === 'song-result') {
+        head.querySelectorAll('button,select').forEach(el => { el.disabled = true; });
+        return;
+      }
+      if (m.isGrandFinal && !m.scores.every(row => row[0] != null && row[1] != null))
+        head.querySelector('[data-onair-slot="2"]').disabled = true;
       head.querySelector('#liveMatchSelect').onchange = (e) => postAction('select-match', { matchId: e.target.value, songSlot: 0 });
       head.querySelectorAll('[data-onair-slot]').forEach((b) => {
         b.onclick = () => postAction('select-match', { matchId: m.id, songSlot: Number(b.dataset.onairSlot) });
@@ -1263,7 +1274,7 @@
           <h3>${esc(ROUND_LABELS[round] || round)} Standings · Top 4 Advance</h3>
           <div class="actions">
             ${players.length && !rank.tiedPlayerIds?.length && !q.seededTop8.length && d.plan === 'plan-a' && !q.stage1Qualified ? '<button type="button" class="btn success" id="btnConfirmStage1">Confirm Stage 1 Advancement</button>' : ''}
-            ${players.length && !q.seededTop8.length && (d.canLockAfterRevival || d.plan === 'plan-b' && !d.qualifierRankings.groupA?.hasCutoffTie && !d.qualifierRankings.groupB?.hasCutoffTie) ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Bracket</button>' : ''}
+            ${players.length && !q.seededTop8.length && (d.canLockAfterRevival || d.groupAReady && d.groupBReady) ? '<button type="button" class="btn success" id="btnLockTop8">Lock Top 8 → Seed Bracket</button>' : ''}
           </div>
         </div>
         <div class="actions">
@@ -1427,6 +1438,7 @@
     </div>`;
 
     container.querySelectorAll('[data-mid]').forEach((b) => {
+      if (state.scene === 'song-result') b.disabled = true;
       b.onclick = () => postAction('select-match', { matchId: b.dataset.mid, songSlot: 0 });
     });
     container.querySelector('#btnCallMatch')?.addEventListener('click', () => postAction('select-match', { matchId: m.id }));
@@ -1549,7 +1561,7 @@
       state.eventId, m.id, m.players, m.status, m.songSelection, m.scores, m.judgements,
       state.tournament.currentMatchId, state.tournament.currentSongSlot,
       m.players.map(id => playerById(id)?.checkInNo),
-      m.tiebreaks.length, m.hasRevealVideo, state.scene, state.vote?.phase,
+      m.tiebreaks.length, m.hasRevealVideo, state.scene, state.vote?.phase, state.derived.finalHostOptions,
       state.library.map((s) => [s.id, s.title, s.difficulty, s.level, s.plus, s.eligible]),
       state.broadcast.mediaCue?.matchId, state.broadcast.mediaCue?.startedAt, state.broadcast.mediaCue?.returnAt,
       state.broadcast.media?.reveals?.map((c) => c.songId),
@@ -1995,6 +2007,11 @@
   window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);
   setInterval(() => {
     updateWaitLabels();
+    const cd = state?.broadcast.countdown;
+    if (cd?.active && $('btnQuickCountdown')?.disabled && serverNow() >= cd.startedAt + cd.durationMs) {
+      $('btnQuickCountdown').disabled = false;
+      $('btnQuickClearCountdown').disabled = true;
+    }
     if (state && $('primaryNextLabel').textContent === 'Playing P2 Preview' &&
         !(currentMatch()?.songSelection.p2PreviewUntil > serverNow())) renderProgramPane();
   }, 1000);

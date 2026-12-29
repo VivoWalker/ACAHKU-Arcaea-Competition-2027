@@ -98,7 +98,8 @@
     const q = state.qualifier;
     const slot = q.currentSongSlot;
     const songs = ['revival','groupB'].includes(round) ? q.stage2Songs : q.stage1Songs;
-    const players = tie ? tie.groups[tie.index].map(playerById) : group?.players || [];
+    const results = tie && ['qualifier-result','song-result'].includes(state.scene);
+    const players = tie ? (results ? tie.ids : tie.groups[tie.index]).map(playerById) : group?.players || [];
     return `<section class="studio-card">
       ${trackCard(tie ? tie.songId : songs[slot], tie ? 'Tiebreak ' + tie.number : 'Track ' + (slot+1) + ' / 3')}
       <h2>${tie ? 'Tied players' : esc(group?.label || 'Players')}</h2>
@@ -212,7 +213,7 @@
       fold('Prizes', prizes, 'prizes')
     ].join('');
     const signature = JSON.stringify([key, called, match.players.map(playerById).map(p => [p?.name,p?.checkInNo]), match.songSelection, match.scores, match.tiebreaks.length,
-      state.library, tournament.currentSongSlot, match.hasRevealVideo, state.broadcast.mediaCue?.startedAt, selectNow]);
+      state.library, derived.finalHostOptions, tournament.currentSongSlot, match.hasRevealVideo, state.broadcast.mediaCue?.startedAt, selectNow]);
     const old = root.querySelector('#hostSelection');
     const markup = `<div class="host-cue"${voting || (called && match.isGrandFinal && state.vote && selectNow) ? ' hidden' : ''}><strong>${esc(cue)}</strong><span>${esc(active)}</span></div>
       <div class="host-task">${main}</div><div class="host-reference">${references}</div>`;

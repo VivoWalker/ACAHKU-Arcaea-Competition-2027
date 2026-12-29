@@ -55,7 +55,9 @@ test('workflow productionStep returns clean English cues across Opening, Briefin
   let s = createDefaultArcaeaState();
   assert.equal(step(s).label, 'Set Up Roster & Draw');
   s = applyAction(s, { type: 'set-scene', scene: 'intermission' });
-  assert.equal(step(s).label, 'Show Bracket');
+  assert.equal(step(s).label, 'Set Up Roster & Draw');
+  const seededBreak = applyAction(createRehearsalDemoState(), { type: 'set-scene', scene: 'intermission' });
+  assert.equal(step(seededBreak).label, 'Show Bracket');
 
   // Rules Briefing: O1 -> O2 (missing plan) -> Plan A -> F9 -> Go to Qualifiers
   s = applyAction(s, { type: 'take-cue', scene: 'rules-briefing', restartBriefing: true });

@@ -111,7 +111,7 @@ test('Standby countdown actions validate bounds, stay isolated across scenes, an
   assert.deepEqual(s.broadcast.standbyTimers.start, { startedAt: 1_000, targetAt: 601_000, durationMs: 600_000 });
   assert.equal(s.broadcast.standbyTimers.intermission, null);
   assert.equal(s.broadcast.countdown.active, false);
-  assert.equal(s.broadcast.countdown.durationMs, 3700);
+  assert.equal(s.broadcast.countdown.durationMs, 4500);
 
   s = applyAction(s, { type: 'set-standby-timer', scene: 'intermission', minutes: 15, seconds: 30 }, { now: 2_000 });
   assert.deepEqual(s.broadcast.standbyTimers.intermission, { startedAt: 2_000, targetAt: 932_000, durationMs: 930_000 });

@@ -109,6 +109,12 @@ npm test
 
 GitHub Actions executes `npm test` on every push and pull request.
 
+### Full tournament rehearsal
+
+Run `node --test test/rehearse-competition.js` to exercise both formats from roster entry to a restored podium. Each run creates its own temporary directory, uses a simulated clock and removes its rehearsal data afterwards. Plan A includes a ten-player cutoff, Revival and manual Grand Final picks. Plan B includes the Group A to B handoff, simulated ballots and an MC ruling. Both run all 14 matches. No Google credentials or OBS installation are needed.
+
+During a qualifier break, use **Resume Qualifiers**. For a paused match the desk returns to Ready. Leave track results via **Next Recommended** before changing the batch or track. In Plan B, choose **Start Group B** after the last Group A standings. For large playoff results, allow eight seconds per page of up to four players.
+
 ### Asset Licensing Notice
 
 `Arcaea-Broadcast-Research Gemini/` is kept untouched as a local research reference. `integration_kit/preview/sample-media/` is excluded from `public/assets/`; production song jackets and partner portraits default to clean original geometric SVGs under `public/assets/placeholders/` until replaced with tournament-licensed media.

@@ -86,6 +86,12 @@ npm test
 
 每次推送提交或建立 Pull Request 時，GitHub Actions 都會自動執行 `npm test`。
 
+### 全流程演練
+
+執行 `node --test test/rehearse-competition.js`，從名單登記跑到頒獎及重新載入存檔。每場演練都會建立獨立的臨時目錄，使用模擬時鐘，結束後清理演練資料。Plan A 包括十人加賽、復活賽及決賽人工選曲。Plan B 包括由 A 組轉到 B 組、模擬投票及主持人裁決。兩種方案均會跑完 14 場對戰，無需 Google 憑證或 OBS。
+
+資格賽中途休息後按 **Resume Qualifiers**，比賽中斷時會先返回準備畫面。公布成績時請按 **Next Recommended** 離開成績頁，再切換批次或曲目。Plan B 在 A 組最後一批排名公布後按 **Start Group B**。多人加賽成績每頁最多四人，請為每頁預留八秒。
+
 ### 素材授權邊界說明
 
 `Arcaea-Broadcast-Research Gemini/` 完整保留於原路徑作為研究參考；`integration_kit/preview/sample-media/` 未複製進 `public/assets/`，正式曲繪與搭檔預設採用 `public/assets/placeholders/` 原創幾何 SVG 佔位圖，開賽時可由導播上傳／替換為經授權之賽事圖資。

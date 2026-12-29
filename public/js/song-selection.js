@@ -36,8 +36,10 @@
     const readyToReveal = onAir && finishedPair && state.tournament.currentSongSlot === 2;
     const wait = !final && onAir && !playing && !locked && !sel.requiresRedraw && !sel.hostRevealed && sel.hostPick && picks.every(Boolean) && sel.p2PreviewUntil > state.serverNow
       ? sel.p2PreviewUntil - state.serverNow : 0;
+    const allowed = state.derived?.finalHostOptions;
+    const hostCharts = final && allowed ? charts.filter(s => allowed.includes(s.id) || s.id === sel.hostPick) : charts;
     const hostField = `<form data-host-song class="selection-row">
-        ${field('Host track', 'hostPick', charts, lockedHost)}
+        ${field('Host track', 'hostPick', hostCharts, lockedHost)}
         <button type="submit" class="btn${sel.hostPick ? '' : ' primary'}"${lockedHost ? ' disabled' : ''}>Save privately</button>
         <button type="button" class="btn warn" data-reveal-host data-preview-wait="${wait}"${wait || !onAir || sel.requiresRedraw || locked || !sel.hostPick || !picks.every(Boolean) || sel.hostRevealed || (final && !readyToReveal) ? ' disabled' : ''}>
           ${playing ? 'Skip video' : sel.hostRevealed ? 'Revealed' : wait ? 'Playing P2 preview' : !final && onAir ? 'Start Host Choice' : video && onAir ? 'Reveal with video' : 'Reveal on air'}</button>
