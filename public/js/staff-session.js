@@ -1,9 +1,12 @@
 (function () {
   'use strict';
 
+  let connected = false;
+  const requestTimeout = () => AbortSignal.timeout(12_000);
+
   function connect(role, status, label, receive) {
     const eventTitle = document.querySelector('[data-event-title]');
-    let latestRevision = -1;
+    let latest;
     let stream;
     let dialog;
     let reconnectTimer = 0;
@@ -13,6 +16,12 @@
     let pausedForPageHide = false;
     const WATCHDOG_MS = 40_000;
     const endpoint = `/api/state?role=${role}`;
+
+    function offline() {
+      connected = false;
+      status.textContent = 'Reconnecting';
+      status.classList.add('offline');
+    }
 
     function clearTimers() {
       clearTimeout(reconnectTimer);
@@ -37,18 +46,28 @@
       clearTimeout(watchdogTimer);
       watchdogTimer = setTimeout(() => {
         if (gen !== generation || pausedForPageHide) return;
-        status.textContent = 'Reconnecting';
-        status.classList.add('offline');
+        offline();
         scheduleReconnect(0);
       }, WATCHDOG_MS);
       watchdogTimer?.unref?.();
     }
 
     function accept(state) {
-      if (state.revision < latestRevision) return;
-      latestRevision = state.revision;
+      // Only ordered, authoritative snapshots arrive here. A rollback makes
+      // the desks' revision filters and any local drafts unsafe to reuse.
+      if (latest && (state.revision < latest.revision ||
+          (state.revision === latest.revision && (state.eventId !== latest.eventId || state.updatedAt !== latest.updatedAt)))) {
+        offline();
+        clearTimers();
+        generation++;
+        stream?.close();
+        window.location.reload();
+        return false;
+      }
+      latest = state;
       if (eventTitle && eventTitle.textContent !== state.event.title) eventTitle.textContent = state.event.title;
       receive(state);
+      return true;
     }
 
     function pair() {
@@ -69,7 +88,7 @@
           const button = form.querySelector('button');
           button.disabled = true;
           try {
-            const response = await fetch(`/api/pair?role=${role}`, { method: 'POST',
+            const response = await fetch(`/api/pair?role=${role}`, { method: 'POST', signal: requestTimeout(),
               headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: form.elements.code.value.trim() }) });
             if (!response.ok) { message.textContent = (await response.json()).error; return; }
             message.textContent = '';
@@ -94,14 +113,13 @@
       stream = null;
       const gen = ++generation;
       try {
-        const response = await fetch(endpoint, { cache: 'no-store' });
+        const response = await fetch(endpoint, { cache: 'no-store', signal: requestTimeout() });
         if (gen !== generation) return;
         if (response.status === 401) { pair(); return; }
         if (!response.ok) throw new Error('Staff state unavailable.');
-        latestRevision = -1;
         const initialState = await response.json();
         if (gen !== generation) return;
-        accept(initialState);
+        if (!accept(initialState)) return;
         const es = new EventSource(`/api/events?scope=operator&role=${role}`);
         stream = es;
         resetWatchdog(gen);
@@ -118,25 +136,26 @@
           if (gen !== generation) return;
           reconnectAttempt = 0;
           resetWatchdog(gen);
+          if (!accept(JSON.parse(event.data))) return;
+          connected = true;
           status.textContent = label;
           status.classList.remove('offline');
-          accept(JSON.parse(event.data));
         });
         es.onerror = () => {
           if (gen !== generation) return;
-          status.textContent = 'Reconnecting';
-          status.classList.add('offline');
+          offline();
           if (es.readyState === EventSource.CLOSED) scheduleReconnect();
         };
       } catch {
         if (gen !== generation) return;
-        status.textContent = 'Reconnecting';
-        status.classList.add('offline');
+        offline();
         scheduleReconnect();
       }
     }
 
+    window.addEventListener('offline', offline);
     window.addEventListener('pagehide', () => {
+      offline();
       pausedForPageHide = true;
       clearTimers();
       stream?.close?.();
@@ -160,9 +179,16 @@
   }
 
   async function post(role, type, payload) {
-    const response = await fetch(`/api/actions?role=${role}`, { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, payload }) });
-    const data = await response.json();
+    if (!connected) throw new Error('Wait for the desk to reconnect before making changes.');
+    let response, data;
+    try {
+      response = await fetch(`/api/actions?role=${role}`, { method: 'POST', signal: requestTimeout(),
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, payload }) });
+      data = await response.json();
+    } catch {
+      // A lost response does not mean the server failed to commit. Never replay.
+      throw new Error('Save unconfirmed. Check the latest state before retrying.');
+    }
     if (!response.ok || !data.ok) throw new Error(data.error || 'The action could not be saved.');
     return data.state;
   }

@@ -63,7 +63,7 @@
   function tiebreak(st, qualifier) {
     const round = st.derived.activeRound;
     const m = match(st);
-    const tb = qualifier ? st.qualifier.tiebreaks.findLast((t) => t.round === round) : m.tiebreaks.at(-1);
+    const tb = qualifier ? st.qualifier.tiebreaks.filter(t => t.round === round).at(-1) : m.tiebreaks.at(-1);
     const song = chart(st, tb?.songId);
     const competitors = (qualifier ? tb?.playerIds || [] : m.players).map((id) => player(st, id)).filter(Boolean);
     const duel = !qualifier && competitors.length === 2;
@@ -78,7 +78,7 @@
         </div>`;
     }).join('');
     return `${top(st, section, detail)}
-      <section class="feature tiebreak-feature">
+      <section class="feature tiebreak-feature" data-compact="${competitors.length >= 5}">
         ${song ? art(song) : '<div class="orb"><i></i></div>'}
         <div class="feature-copy">
           ${song ? matchLevel(song) : ''}
@@ -658,7 +658,7 @@
     const wrapEls = new Set();
     const sizes = probes.map(el => {
       // Wrapped footer titles can overflow vertically even when their width fits.
-      if (el.matches('.draw-footer .draw-lock:has(img) span')) {
+      if (el.matches('.draw-footer .draw-lock.has-jacket span')) {
         if (el.scrollHeight <= el.clientHeight) return null;
         let low = 10, high = parseInt(getComputedStyle(el).fontSize, 10);
         while (low < high) {
@@ -795,7 +795,7 @@
       !(st.tournament.currentSongSlot === 2 && m.scores.every(row => row[0] != null && row[1] != null));
     const tracks = audienceOnly ? picks : m.songs;
     return `${top(st, heading, m.title)}
-      <section class="selection" data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
+      <section class="selection" data-curtain="${pv?.centerAt != null}" data-draw="${sel.drawStartedAt || ''}" data-reveal="${sel.revealedAt || ''}">
         ${pv?.centerAt != null ? `<div class="pv-curtain" data-return="${pv.returnAt}"></div>` : ''}
         <div class="draw-main">${m.isGrandFinal && lineup ? '' : `
           <aside class="focus-chart">${active ? focusChart(active) : '<div class="draw-wait">Awaiting draw</div>'}</aside>
@@ -803,7 +803,7 @@
         `}</div>
         ${audienceOnly ? '' : `<footer class="draw-footer">
           ${playerPanel(m.players[0], 0)}
-          <div class="draw-lock">${secret ? art(secret) : '<b></b>'}<span>${esc(secret?.title || 'Secret Track')}</span></div>
+          <div class="draw-lock${secret ? ' has-jacket' : ''}">${secret ? art(secret) : '<b></b>'}<span>${esc(secret?.title || 'Secret Track')}</span></div>
           ${playerPanel(m.players[1], 1)}
         </footer>`}
         ${lineup ? `<div class="draw-lineup${audienceOnly ? ' audience-pair' : m.isGrandFinal ? ' final-lineup' : ''}">${tracks.map((_, i) => {
@@ -1341,7 +1341,8 @@
     if (winner < 0) return;
     const elapsed = now() - spin.startedAt;
     const last = spinTimes.length - 1;
-    const step = cfg.reducedMotion ? last : Math.max(0, spinTimes.findLastIndex(t => t <= elapsed));
+    let step = last;
+    if (!cfg.reducedMotion) while (step > 0 && spinTimes[step] > elapsed) step--;
     const active = (winner + (step - last) % cards.length + cards.length) % cards.length;
     cards.forEach((card, i) => {
       card.classList.toggle('active', i === active);

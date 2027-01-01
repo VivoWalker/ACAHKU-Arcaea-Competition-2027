@@ -129,3 +129,12 @@
   .sk-metrics output { font-size: 23px; }
   .sk-judge-grid .field :is(input, select) { padding: 6px; font-size: 16px; }
 }
+.sk-preview [data-discard] {
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -328,8 +328,17 @@
   padding: 8px 14px;
   font-size: 13px;
 }
+#btnBreak { margin-left: auto; }
+#btnBreak[hidden] + .all-scenes-btn { margin-left: auto; }
+#connectionWarning {
+  padding: 8px 12px;
+  background: #693149;
+  color: #fff;
+  font-weight: 600;
+}
+.is-disconnected .onair-pill { display: none; }
+.is-disconnected .monitor-frame, .is-disconnected .primary-next-btn { opacity: .55; }
 .all-scenes-btn {
-  margin-left: auto;
   border: 1px solid var(--studio-border);
 }
 
@@ -1247,3 +1256,7 @@ dialog.studio-card.scenes-modal::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#sourceBuilder summary { cursor: pointer; font-weight: 600; }
+#sourceBuilder p { margin: 12px 0; color: var(--studio-muted); }
+#sourceBuilder > .field { margin: 12px 0; }

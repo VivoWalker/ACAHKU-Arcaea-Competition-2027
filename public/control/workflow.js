@@ -108,8 +108,16 @@ function productionStep(state) {
     if (scene === 'grand-final-announcement' && slot === 2)
       return match.songSelection.hostRevealed
         ? { ...ready, matchId:match.id, songSlot:2 } : go('Wait for Host to Reveal Track 3', 'songs');
-    if (scene === 'song-vote') return match.songs[0] && match.songs[1]
-      ? { ...ready, matchId:match.id, songSlot:0 } : go('Confirm Audience Tracks', 'songs');
+    if (scene === 'song-vote') {
+      if (match.songs[0] && match.songs[1]) return { ...ready, matchId:match.id, songSlot:0 };
+      const vote = state.vote;
+      if (vote?.phase === 'Draft') return go(vote.seconds ? 'Review Voting Setup' : 'Set Up Voting', 'songs');
+      if (vote?.phase === 'Open') return go('Monitor Live Voting', 'songs');
+      if (vote?.phase === 'Verifying') return go('Check Vote Verification', 'songs');
+      if (vote?.phase === 'Manual') return go('Select Audience Tracks', 'songs');
+      if (vote?.phase === 'Ready' && vote.tie?.length && !vote.picks) return go('Review MC Ruling', 'songs');
+      return go('Confirm Audience Tracks', 'songs');
+    }
     if (scene === 'grand-final-totals') {
       if (!match.scores.every(row => row[0] != null && row[1] != null)) return go('Check First Two Track Scores', 'bracket');
       return cue('Return to Spectator Room · Track 3 Ready', 'grand-final-announcement', { matchId:match.id, songSlot:2 });

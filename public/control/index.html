@@ -40,6 +40,7 @@
               <a class="preview-ext" href="/overlay/live.html?audio=0" target="_blank" rel="noopener">Open ↗</a>
             </div>
           </div>
+          <div id="connectionWarning" role="alert" hidden>Connection lost · Last known scene. Wait for sync before taking a cue.</div>
           <div class="monitor-frame">
             <iframe id="livePreviewFrame" title="Live broadcast preview" src="/overlay/live.html?preview=1&amp;audio=0"></iframe>
           </div>
@@ -52,6 +53,7 @@
           </button>
           <div class="cue-utility-row">
             <div id="sceneQuickTools" class="actions"></div>
+            <button type="button" class="btn" id="btnBreak" hidden>Break…</button>
             <button type="button" class="btn all-scenes-btn" id="btnAllScenes" aria-haspopup="dialog" aria-controls="modalScenes">All Scenes ▾</button>
           </div>
         </div>
@@ -88,6 +90,30 @@
       </div>
       <div class="drawer-body">
         <div id="obsDisplayOptions"></div>
+        <details class="deck-card" id="sourceBuilder">
+          <summary>Custom Browser Source · 1920 × 1080</summary>
+          <p>These options apply only to the copied URL. Use Follow Program for live output.</p>
+          <div class="sub-grid">
+            <label class="field">Scene<select id="sourceScene"><option value="">Follow Program</option></select></label>
+            <label class="field">Theme<select id="sourceTheme">
+              <option value="">Follow Program</option>
+              <option value="light">Light</option><option value="conflict">Conflict</option><option value="beyond">Beyond</option>
+            </select></label>
+            <label class="field">Motion<select id="sourceMotion">
+              <option value="">Standard</option><option value="1">Reduced</option>
+            </select></label>
+            <label class="field">Audio<select id="sourceAudio">
+              <option value="">Program audio</option><option value="audio">Silent</option>
+              <option value="bgm">Disable BGM</option><option value="sfx">Disable effects</option>
+            </select></label>
+          </div>
+          <label class="field">Browser Source URL<input id="sourceURL" readonly></label>
+          <div class="actions">
+            <button class="btn primary" type="button" id="copySource">Copy URL</button>
+            <a class="btn" id="previewSource" target="_blank" rel="noopener">Silent preview ↗</a>
+            <button class="btn" type="button" id="resetSource">Reset options</button>
+          </div>
+        </details>
         <div id="obsSources"></div>
       </div>
     </aside>
