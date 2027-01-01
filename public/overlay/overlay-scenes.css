@@ -399,7 +399,7 @@ img { display: block; object-fit: cover; }
   outline: 1px solid #d1abed; outline-offset: 9px;
   box-shadow: 0 14px 42px #17092352;
 }
-.tiebreak-feature:has(.tb-player:nth-of-type(n+5)) .jacket { width: 300px }
+.tiebreak-feature[data-compact="true"] .jacket { width: 300px }
 .tiebreak-feature .orb { width: 230px; height: 230px; }
 .tiebreak-feature .feature-copy { padding: 20px 60px 0; }
 .tiebreak-feature .feature-copy > .title { font-size: 76px; margin: 8px 0; }
@@ -843,9 +843,9 @@ img { display: block; object-fit: cover; }
 .draw-lock {--shine:#eca6ff;text-align:center}
 .draw-lock b {display:block;position:relative;width:68px;height:68px;margin:12px auto 26px;background:url('/assets/arcaea/song-select/song_cell_lock.png') center/contain no-repeat}
 .reveal-emblem {position:absolute;z-index:3;left:calc(50% - 34px);bottom:38px;color:white;pointer-events:none}
-.draw-footer .draw-lock:has(img) {min-width:0;display:grid;justify-items:center;gap:6px}
+.draw-footer .draw-lock.has-jacket {min-width:0;display:grid;justify-items:center;gap:6px}
 .draw-footer .draw-lock img {width:88px;height:88px;object-fit:cover}
-#sceneViewport .draw-footer .draw-lock:has(img) span {
+#sceneViewport .draw-footer .draw-lock.has-jacket span {
   width:100%;max-height:68px;padding-bottom:5px;font-size:24px;line-height:1.18;text-wrap:balance;
 }
 #sceneViewport .draw-lock span {display:block;color:white;font-size:26px;white-space:normal;overflow-wrap:anywhere;line-height:1.1}
@@ -1353,7 +1353,7 @@ img { display: block; object-fit: cover; }
 .tb-board .tb-many .qr-counts small {font-size:16px}
 .tb-board .tb-many .qr-counts b {font-size:30px}
 
-.selection:has(.pv-curtain) .draw-footer .draw-lock {position:relative;z-index:3}
+.selection[data-curtain="true"] .draw-footer .draw-lock {position:relative;z-index:3}
 .pv-curtain {position:absolute;inset:-62px 0 0;background:#100e1b;z-index:6;pointer-events:none;opacity:0}
 
 /* The two bracket identities remain on screen until the desk opens selection. */

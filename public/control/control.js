@@ -25,6 +25,11 @@
   let setupSubTab = 'event';
   let editingSongId = null;
   let busy = false;
+  let lastPrimaryTake = -Infinity;
+  const contextChanges = new Set(['set-qualifier-group', 'set-qualifier-round', 'select-match',
+    'confirm-qualifier-stage1', 'lock-qualifier-top8', 'complete-match', 'set-match-forfeit']);
+  const liveChanges = new Set(['set-scene', 'trigger-countdown', 'clear-countdown',
+    'trigger-roulette', 'clear-roulette', 'set-player-dq', 'adjudicate-qualifier', 'draw-vacancy-byes']);
   let clockOffset = 0;
   let clockCalibrated = false;
   let standingsTimer = 0;
@@ -81,11 +86,19 @@
   }
 
   async function postAction(type, payload = {}) {
+    const changesContext = contextChanges.has(type) || (type === 'update-event' && payload.stage);
+    if (changesContext && hasUnsavedScoreDraft()) {
+      setDeckOverride('scores');
+      showToast('Save or discard your score entries before changing the lineup.', true);
+      return null;
+    }
+    if (changesContext || liveChanges.has(type)) payload = { expectedRevision: state.revision, ...payload };
     try {
       const next = await window.StudioStaff.post('control', type, payload);
       receive(next);
       return state;
     } catch (err) {
+      if (changesContext) renderDeck();
       showToast(err.message || 'Network error', true);
       return null;
     }
@@ -341,6 +354,15 @@
     }
     if (step.scores) {
       setDeckOverride('scores');
+      const scores = $('deckScores');
+      const selector = scores.querySelector('[data-track]');
+      const slot = state.stage === 'qualifier' ? state.qualifier.currentSongSlot : state.tournament.currentSongSlot;
+      if (selector && !selector.disabled && Number(selector.value) !== slot) {
+        selector.value = String(slot);
+        selector.dispatchEvent(new Event('change', { bubbles: true }));
+        if (Number(selector.value) !== slot) return;
+      }
+      scores.querySelector('[data-pending] [name="manualScore"]:enabled')?.focus();
       return;
     }
     if (step.tab) {
@@ -350,6 +372,10 @@
         setDeckOverride('bracket');
       } else if (step.tab === 'songs') {
         setDeckOverride('selection');
+        if (state.scene === 'song-vote') {
+          const target = state.vote?.phase === 'Manual' ? $('selectionBoard') : $('voteDesk');
+          target.scrollIntoView({ block: 'start' });
+        }
       } else if (step.tab === 'event') {
         openDrawerPanel('setup', 'event');
       }
@@ -480,8 +506,17 @@
           detail: players.length ? saved + '/' + players.length + ' scored' : 'No active players' };
       });
     }
-    if (st.scene !== 'song-selection') return [];
     const match = st.tournament.matches.find(m => m.id === st.tournament.currentMatchId);
+    if (match && ['double-elimination-waiting', 'double-elimination-match', 'double-elimination-processing',
+        'song-result', 'grand-final-totals', 'result'].includes(st.scene)) {
+      return match.songs.map((id, i) => {
+        const hidden = i === 2 && !match.songSelection.hostRevealed;
+        const saved = match.scores.filter(row => Number.isFinite(row[i])).length;
+        return { id: hidden ? null : id, label: 'Track ' + (i + 1), active: i === st.tournament.currentSongSlot,
+          detail: hidden ? 'Secret Track' : id ? saved + '/2 scored' : 'Pending' };
+      });
+    }
+    if (st.scene !== 'song-selection') return [];
     const sel = match?.songSelection;
     if (match?.isGrandFinal || !sel?.drawnPool?.length || sel.requiresRedraw) return [];
     // Only the four public decisions belong here. Never read the private host pick.
@@ -536,7 +571,20 @@
       nextBtn.onclick = advanceBriefingPreviewNext;
     } else {
       const step = productionStep(state);
-      kicker.textContent = 'Next Recommended';
+      kicker.textContent = step.scene || step.briefingAction || step.startHostChoice
+        ? 'Take to Program' : step.tab || step.scores || step.briefingMissingPlan ? 'Desk only' : 'Tournament action';
+      if (['qualifier-match','double-elimination-match'].includes(step.scene) && state.captureStatus?.confirmedAt == null) {
+        kicker.textContent = 'Take to Program · Check OBS sources';
+      }
+      if (step.scores && !state.derived.tie?.onAir) {
+        const q = state.qualifier;
+        const group = state.derived.linkPlayGroups[q.currentGroupIndex];
+        const match = currentMatch();
+        const missing = state.stage === 'qualifier'
+          ? group?.players.filter(p => !p.dq && p.scores[state.derived.activeRound][q.currentSongSlot] == null)
+          : match?.players.map(playerById).filter((p, i) => p && match.scores[i][state.tournament.currentSongSlot] == null);
+        if (missing?.length) kicker.textContent = 'Desk only · Missing ' + missing.map(p => '#' + p.checkInNo).join(' / ');
+      }
       label.textContent = step.label;
       nextBtn.disabled = false;
       if (step.startHostChoice && step.waitUntil > serverNow()) {
@@ -544,12 +592,19 @@
         label.textContent = 'Playing P2 Preview';
       }
       nextBtn.classList.remove('is-preview-btn');
-      nextBtn.onclick = () => take(step);
+      nextBtn.onclick = () => {
+        // The SSE response can relabel this same button between two taps.
+        const now = performance.now();
+        if (busy || now - lastPrimaryTake < 600) return;
+        if (step.scene || step.briefingAction || step.startHostChoice) lastPrimaryTake = now;
+        take(step);
+      };
     }
 
     const tools = $('sceneQuickTools');
     tools.innerHTML = '';
     $('btnAllScenes').disabled = isPreview;
+    $('btnBreak').hidden = isPreview || ['start','intermission','final-standings','rules-briefing'].includes(state.scene);
     if (isPreview) return;
     if (state.scene === 'qualifier-match' || state.scene === 'double-elimination-match') {
       const cd = state.broadcast.countdown;
@@ -646,6 +701,9 @@
       const round = d.activeRound || 'stage1';
       const groups = d.linkPlayGroups || [];
       const group = groups[q.currentGroupIndex];
+      const incomplete = groups.findIndex(g => g.players.some(p => !p.dq &&
+        !p.scores[round].every(Number.isFinite)));
+      const canCall = index => incomplete < 0 || index <= incomplete;
       const slot = q.currentSongSlot || 0;
       const songs = ['stage1', 'groupA'].includes(round) ? q.stage1Songs : q.stage2Songs;
       const activeSong = songById(songs[slot]);
@@ -658,9 +716,9 @@
           <div class="stepper">
             <button type="button" class="btn" id="btnPrevGroup" aria-label="Previous batch"${q.currentGroupIndex <= 0 ? ' disabled' : ''}>◀</button>
             <select id="liveGroup" aria-label="Active LinkPlay batch"${groups.length ? '' : ' disabled'}>
-              ${groups.map((g) => `<option value="${g.groupIndex}"${g === group ? ' selected' : ''}>${esc(g.label)} · ${esc(g.players.map((p) => p.name).join(', '))}</option>`).join('') || '<option>No batches</option>'}
+              ${groups.map((g) => `<option value="${g.groupIndex}"${canCall(g.groupIndex) ? '' : ' disabled'}${g === group ? ' selected' : ''}>${esc(g.label)} · ${esc(g.players.map((p) => p.name).join(', '))}</option>`).join('') || '<option>No batches</option>'}
             </select>
-            <button type="button" class="btn" id="btnNextGroup" aria-label="Next batch"${q.currentGroupIndex + 1 >= groups.length ? ' disabled' : ''}>▶</button>
+            <button type="button" class="btn" id="btnNextGroup" aria-label="Next batch"${q.currentGroupIndex + 1 >= groups.length || !canCall(q.currentGroupIndex + 1) ? ' disabled' : ''}>▶</button>
           </div>
           <div class="track-pills" role="group" aria-label="On-air track">
             ${[0, 1, 2].map((i) => `<button type="button" class="track-pill${i === slot ? ' active' : ''}" data-onair-slot="${i}">T${i + 1}</button>`).join('')}
@@ -1644,6 +1702,43 @@
     else if (view === 'match-live') renderMatchLiveView(dyn);
   }
 
+  // Keep per-source settings outside the SSE-rendered live controls.
+  function bindSourceBuilder() {
+    const builder = $('sourceBuilder');
+    for (const [group, scenes] of Object.entries(StudioScenes)) {
+      const options = document.createElement('optgroup');
+      options.label = group;
+      for (const [id, label] of Object.entries(scenes)) options.append(new Option(label, id));
+      $('sourceScene').append(options);
+    }
+    const field = $('sourceURL');
+    function updateURL() {
+      const url = new URL('/overlay/live.html?obs=1', location.origin);
+      if ($('sourceScene').value) url.searchParams.set('scene', $('sourceScene').value);
+      if ($('sourceTheme').value) url.searchParams.set('theme', $('sourceTheme').value);
+      if ($('sourceMotion').value) url.searchParams.set('reduced', '1');
+      if ($('sourceAudio').value) url.searchParams.set($('sourceAudio').value, '0');
+      field.value = url.href;
+      url.searchParams.set('audio', '0');
+      $('previewSource').href = url.href;
+    }
+    builder.onchange = updateURL;
+    $('resetSource').onclick = () => {
+      for (const select of builder.querySelectorAll('select')) select.selectedIndex = 0;
+      updateURL();
+    };
+    $('copySource').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(field.value);
+        showToast('Browser Source URL copied.');
+      } catch {
+        field.select();
+        showToast('URL selected. Copy it to your OBS Browser Source.');
+      }
+    };
+    updateURL();
+  }
+
   function renderObsDrawer() {
     const b = state.broadcast;
     $('obsDisplayOptions').innerHTML = `<div class="deck-card">
@@ -1969,6 +2064,10 @@
     });
   });
 
+  $('btnBreak').addEventListener('click', () => {
+    if (confirm('Take Intermission to Program now? Active playback will stop.')) take({ scene:'intermission' });
+  });
+
   $('btnAllScenes').addEventListener('click', () => {
     renderScenesModal();
     $('modalScenes').showModal();
@@ -2004,6 +2103,15 @@
     updateScoreNote();
   });
 
+  bindSourceBuilder();
+  const connection = $('connStatus');
+  function syncConnection() {
+    const offline = connection.classList.contains('offline');
+    $('programPane').classList.toggle('is-disconnected', offline);
+    $('connectionWarning').hidden = !offline;
+    $('btnPrimaryNext').inert = offline;
+  }
+  new MutationObserver(syncConnection).observe(connection, { attributes:true, attributeFilter:['class'] });
   window.StudioStaff.connect('control', $('connStatus'), 'Connected', receive);
   setInterval(() => {
     updateWaitLabels();

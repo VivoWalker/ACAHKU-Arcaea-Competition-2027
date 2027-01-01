@@ -29,7 +29,8 @@
   // A draft belongs to one chart and competitor, independent of who is on air.
   function bindEntry(form, entry, song, post, toast) {
     const { key, player, saved, judgement, payload, type } = entry;
-    const baseline = JSON.stringify([saved, judgement, song.totalNotes]);
+    const expectedEntry = [saved, judgement, song.totalNotes];
+    const baseline = JSON.stringify(expectedEntry);
     const draft = drafts.get(key);
     if (draft && draft.baseline !== baseline) {
       drafts.delete(key);
@@ -55,6 +56,7 @@
         `${R.computeGrade(score).code} · ${R.computeClearType(input, input).code}`;
       form.querySelector('[data-source]').textContent = input.manualScore ? 'Game score' : 'Formula';
       form.querySelector('[data-draft]').hidden = !drafts.has(key) || entry.locked;
+      form.querySelector('fieldset').disabled = entry.locked || saving.has(key);
       submit.disabled = entry.locked || saving.has(key) || score == null;
       if (clear) clear.disabled = entry.locked || saving.has(key) || saved == null;
     }
@@ -66,7 +68,7 @@
       saving.add(key);
       preview();
       try {
-        const result = await post(type, { ...payload, ...data });
+        const result = await post(type, { ...payload, ...data, expectedEntry });
         if (!result) return;
         if (drafts.get(key) === currentDraft) drafts.delete(key);
         toast(`${player.name} · ${song.title} · ${clearScore ? 'Score cleared' : 'Score saved'}`);
@@ -78,6 +80,12 @@
       }
     }
 
+    form.querySelector('[data-discard]').onclick = () => {
+      if (saving.has(key) || !window.confirm('Discard the unsaved entry for ' + player.name + '?')) return;
+      drafts.delete(key);
+      form.reset();
+      preview();
+    };
     form.addEventListener('score-settled', preview);
     form.addEventListener('input', () => {
       drafts.set(key, { baseline, values: Object.fromEntries(new FormData(form)) });
@@ -99,7 +107,7 @@
     const gauge = j.gaugeFailed ? 'lost' : (j.hardMode ? 'hard' : (j.easyMode ? 'easy' : 'normal'));
     const manual = !judgement || j.manualScore;
     const reason = player.dq ? 'Disqualified' : player.absentUntil ? 'Absent' : locked ? 'Locked' : '';
-    return `<form class="sk-player-card" data-entry-form="${esc(key)}" aria-label="${esc(player.name)}">
+    return `<form class="sk-player-card"${saved == null && !locked ? ' data-pending' : ''} data-entry-form="${esc(key)}" aria-label="${esc(player.name)}">
       <div class="sk-player-head">
         <div class="sk-name"><small>${esc(subtitle)}</small><strong>${esc(player.name)}</strong></div>
         <div class="sk-saved"><small>${reason || (saved == null ? 'Pending' : 'Saved')}</small>${R.formatScore(saved)}</div>
@@ -115,7 +123,7 @@
         </label>`).join('')}
       </fieldset>
       <div class="sk-preview">
-        <small><span data-source></span><span data-draft hidden> · Unsaved</span></small>
+        <small><span data-source></span><span data-draft hidden> · <button type="button" data-discard>Discard draft</button></span></small>
         <div class="sk-metrics"><output data-preview-score></output><strong data-preview-meta></strong></div>
         <div class="sk-note-warn" data-note-warn role="status"></div>
       </div>
@@ -172,6 +180,7 @@
   function mount(root, state, post, toast, mode = state.stage === 'qualifier' ? 'qualifier' : 'de') {
     if (lastEventId !== null && lastEventId !== state.eventId) drafts.clear();
     lastEventId = state.eventId;
+    root.scoreState = state;
     const model = sheet(state, mode);
     const signature = JSON.stringify(model);
     if (root.scoreSignature === signature && root.childElementCount) return;
@@ -198,8 +207,12 @@
     </section>`;
     const selector = root.querySelector('[data-track]');
     selector.addEventListener('change', () => {
+      if (entries.some(({ key, locked }) => !locked && (drafts.has(key) || saving.has(key)))) {
+        selector.value = String(slot);
+        return toast('Save or discard your entries before changing the scoring track.', true);
+      }
       localSlot = Number(selector.value);
-      mount(root, state, post, toast, mode);
+      mount(root, root.scoreState, post, toast, mode);
       root.querySelector('[data-track]').focus({ preventScroll: true });
     });
     root.querySelectorAll('[data-entry-form]').forEach((form, i) => {
@@ -208,7 +221,7 @@
     });
     root.querySelector('[data-confirm-tie]')?.addEventListener('click', async () => {
       if (entries.some(({ key }) => drafts.has(key) || saving.has(key))) return toast('Save the tiebreak scores first.', true);
-      if (window.confirm('Confirm and lock the saved tiebreak scores?') && await post(type, { ...common, confirmed: true })) toast('Tiebreak confirmed.');
+      if (window.confirm('Confirm and lock the saved tiebreak scores?') && await post(type, { ...common, confirmed: true, expectedRevision: root.scoreState.revision })) toast('Tiebreak confirmed.');
     });
   }
 
